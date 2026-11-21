@@ -1,0 +1,6 @@
+{
+  "name": "AtlasCraft — World Geography",
+  "description": "Offline-first interactive world map, capitals, and flags trainer with local SQLite mastery tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
