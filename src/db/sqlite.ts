@@ -613,6 +613,11 @@ export async function getDashboardSummary(attemptLimit = 120): Promise<Dashboard
   return queryDashboardSummary(db, attemptLimit);
 }
 
+export function getTotalAnsweredCountries(summary: DashboardSummary | null): number {
+  if (!summary) return 0;
+  return summary.byContinent.reduce((sum, item) => sum + item.masteredCountries, 0);
+}
+
 function safeParseRegions(raw: string): Continent[] {
   try {
     const parsed = JSON.parse(raw);

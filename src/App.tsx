@@ -11,6 +11,7 @@ import {
   getCountryMasteryMap,
   getDashboardSummary,
   getProfile,
+  getTotalAnsweredCountries,
   initDatabase,
   resetAllProgress,
   toggleCountryLearned,
@@ -150,18 +151,12 @@ export default function App() {
   });
 
   if (screen === 'title') {
-    const totalMastered = summary
-      ? Math.max(
-          summary.byMode.countries.masteredCountries,
-          summary.byMode.capitals.masteredCountries,
-          summary.byMode.flags.masteredCountries
-        )
-      : 0;
+    const totalAnswered = getTotalAnsweredCountries(summary);
     return (
       <TitleScreen
         username={profile.username}
         learnedCount={summary?.learnedCount ?? 0}
-        totalMastered={totalMastered}
+        totalAnswered={totalAnswered}
         onStart={() => {
           setActiveTab('play');
           setScreen('hub');

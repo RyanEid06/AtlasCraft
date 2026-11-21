@@ -5,7 +5,7 @@ import { WorldMap } from './WorldMap';
 interface TitleScreenProps {
   username: string;
   learnedCount: number;
-  totalMastered: number;
+  totalAnswered: number;
   onStart: () => void;
   onOpenLearn: () => void;
 }
@@ -13,7 +13,7 @@ interface TitleScreenProps {
 export function TitleScreen({
   username,
   learnedCount,
-  totalMastered,
+  totalAnswered,
   onStart,
   onOpenLearn,
 }: TitleScreenProps) {
@@ -72,7 +72,7 @@ export function TitleScreen({
           </div>
 
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300 tabular-nums">
-            {username} · {totalMastered}/195 answered
+            {username} · {totalAnswered}/195 answered
           </span>
         </div>
 

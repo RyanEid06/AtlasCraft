@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import initSqlJs from 'sql.js';
-import { ensureSchema, queryDashboardSummary } from './sqlite';
+import { ensureSchema, getTotalAnsweredCountries, queryDashboardSummary } from './sqlite';
 
 async function createTestDb() {
   const SQL = await initSqlJs({
@@ -47,5 +47,29 @@ test('totalSessions reports lifetime count beyond the 40-session recent history 
   assert.equal(summary.sessions.length, 40);
   assert.equal(summary.sessions[0].id, 'sess_47');
   assert.equal(summary.sessions[39].id, 'sess_8');
+  db.close();
+});
+
+test('getTotalAnsweredCountries counts unique countries across all modes instead of per-mode max', async () => {
+  const db = await createTestDb();
+  // Countries mode: Lebanon (422), France (250)
+  // Capitals mode: Japan (392), Brazil (076), plus overlapping France (250)
+  // Flags mode: Canada (124)
+  db.run(
+    `INSERT INTO country_mastery (country_iso, countries_correct, countries_attempts, capitals_correct, capitals_attempts, flags_correct, flags_attempts)
+     VALUES
+       ('422', 1, 1, 0, 0, 0, 0),
+       ('250', 1, 1, 1, 1, 0, 0),
+       ('392', 0, 0, 1, 1, 0, 0),
+       ('076', 0, 0, 1, 1, 0, 0),
+       ('124', 0, 0, 0, 0, 1, 1)`
+  );
+
+  const summary = queryDashboardSummary(db);
+  assert.equal(summary.byMode.countries.masteredCountries, 2);
+  assert.equal(summary.byMode.capitals.masteredCountries, 3);
+  assert.equal(summary.byMode.flags.masteredCountries, 1);
+  assert.equal(getTotalAnsweredCountries(summary), 5);
+  assert.equal(getTotalAnsweredCountries(null), 0);
   db.close();
 });
