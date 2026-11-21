@@ -85,7 +85,7 @@ export function HistoryView({ summary, onQuickPractice }: HistoryViewProps) {
       {/* Mode Breakdown & Continent Progress */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-6 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
-          <h2 className="font-display text-lg font-bold">Mastery by Game Mode</h2>
+          <h2 className="font-display text-lg font-bold">Quiz Coverage by Mode</h2>
           <div className="space-y-3">
             {(['countries', 'capitals', 'flags'] as GameMode[]).map((modeId) => {
               const stat = summary.byMode[modeId];
@@ -135,7 +135,7 @@ export function HistoryView({ summary, onQuickPractice }: HistoryViewProps) {
                   <div className="flex items-center justify-between text-sm">
                     <span className="font-medium">{item.continent}</span>
                     <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                      {item.masteredCountries}/{item.totalCountries} quizzed · {item.learnedCountries} studied
+                      {item.masteredCountries}/{item.totalCountries} answered · {item.learnedCountries} studied
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">

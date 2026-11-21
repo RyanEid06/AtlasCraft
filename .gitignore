@@ -1,8 +1,29 @@
+# Dependencies
 node_modules/
-build/
+
+# Build & PWA dev artifacts
 dist/
-coverage/
-.DS_Store
+dev-dist/
+build/
+
+# Logs & coverage
 *.log
-.env*
-!.env.example
+npm-debug.log*
+coverage/
+
+# Local environment & secrets
+.env
+.env.*
+
+# Local databases & test outputs
+*.sqlite
+*.sqlite3
+*.db
+.playwright-cli/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/

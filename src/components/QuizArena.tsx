@@ -27,6 +27,17 @@ import {
   type QuizQuestion,
 } from '../game/engine';
 import {
+  createPendingAdvance,
+  createStopwatch,
+  getStopwatchElapsedMs,
+  pausePendingAdvance,
+  pauseStopwatch,
+  resumePendingAdvance,
+  resumeStopwatch,
+  type PendingAdvanceState,
+  type StopwatchState,
+} from '../game/timer';
+import {
   playCorrectSound,
   playTapFeedback,
   playVictorySound,
@@ -78,37 +89,165 @@ export function QuizArena({
   const [finished, setFinished] = useState(false);
   const [unlockedBadges, setUnlockedBadges] = useState<string[]>([]);
 
-  const sessionStartRef = useRef<number>(Date.now());
-  const questionStartRef = useRef<number>(Date.now());
+  const sessionTimerRef = useRef<StopwatchState>(createStopwatch());
+  const questionTimerRef = useRef<StopwatchState>(createStopwatch());
   const advanceTimerRef = useRef<number | null>(null);
+  const pausedRef = useRef(false);
+  const pendingAdvanceRef = useRef<
+    PendingAdvanceState<{
+      outcomes: QuestionOutcome[];
+      score: number;
+      maxStreak: number;
+    }> | null
+  >(null);
 
   const currentQuestion = questions[currentIndex] ?? null;
+
+  const clearAdvanceTimeout = useCallback(() => {
+    if (advanceTimerRef.current !== null) {
+      window.clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     document.body.dataset.state = finished ? 'gameover' : paused ? 'paused' : 'playing';
   }, [finished, paused]);
 
   useEffect(() => {
+    return () => {
+      clearAdvanceTimeout();
+    };
+  }, [clearAdvanceTimeout]);
+
+  const finishSession = useCallback(
+    async (finalOutcomes: QuestionOutcome[], finalScore: number, finalMaxStreak: number) => {
+      clearAdvanceTimeout();
+      pendingAdvanceRef.current = null;
+      pausedRef.current = false;
+      setPaused(false);
+      setFinished(true);
+      playVictorySound(soundEnabled);
+      const correctCount = finalOutcomes.filter((o) => o.isCorrect).length;
+      const durationMs = Math.round(getStopwatchElapsedMs(sessionTimerRef.current, Date.now()));
+      const newly = await recordSessionAndCheckAchievements({
+        id: sessionId,
+        mode: config.mode,
+        subMode: config.subMode,
+        regions: config.regions,
+        totalQuestions: finalOutcomes.length,
+        correctCount,
+        score: finalScore,
+        streakMax: finalMaxStreak,
+        durationMs,
+        createdAt: new Date().toISOString(),
+      });
+      setUnlockedBadges(newly);
+      onQuizCompleted();
+    },
+    [
+      clearAdvanceTimeout,
+      config.mode,
+      config.regions,
+      config.subMode,
+      onQuizCompleted,
+      sessionId,
+      soundEnabled,
+    ]
+  );
+
+  const advanceNext = useCallback(
+    (nextOutcomes: QuestionOutcome[], nextScore: number, nextMaxStreak: number) => {
+      clearAdvanceTimeout();
+      pendingAdvanceRef.current = null;
+      setWrongFlashIsos([]);
+      setRevealIso(null);
+      setSelectedChoiceIso(null);
+      setFeedback(null);
+
+      if (currentIndex + 1 >= questions.length) {
+        void finishSession(nextOutcomes, nextScore, nextMaxStreak);
+      } else {
+        setCurrentIndex((i) => i + 1);
+        questionTimerRef.current = createStopwatch(Date.now());
+      }
+    },
+    [clearAdvanceTimeout, currentIndex, finishSession, questions.length]
+  );
+
+  const scheduleAdvance = useCallback(
+    (
+      pending: PendingAdvanceState<{
+        outcomes: QuestionOutcome[];
+        score: number;
+        maxStreak: number;
+      }>
+    ) => {
+      clearAdvanceTimeout();
+      pendingAdvanceRef.current = pending;
+      advanceTimerRef.current = window.setTimeout(() => {
+        advanceTimerRef.current = null;
+        const activePending = pendingAdvanceRef.current;
+        if (!activePending || pausedRef.current) return;
+        pendingAdvanceRef.current = null;
+        advanceNext(
+          activePending.payload.outcomes,
+          activePending.payload.score,
+          activePending.payload.maxStreak
+        );
+      }, pending.remainingMs);
+    },
+    [advanceNext, clearAdvanceTimeout]
+  );
+
+  const pauseQuiz = useCallback(() => {
+    if (pausedRef.current || finished) return;
+    const now = Date.now();
+    pausedRef.current = true;
+    setPaused(true);
+    clearAdvanceTimeout();
+    sessionTimerRef.current = pauseStopwatch(sessionTimerRef.current, now);
+    questionTimerRef.current = pauseStopwatch(questionTimerRef.current, now);
+    pendingAdvanceRef.current = pausePendingAdvance(pendingAdvanceRef.current, now);
+  }, [clearAdvanceTimeout, finished]);
+
+  const resumeQuiz = useCallback(() => {
+    if (!pausedRef.current || finished) return;
+    const now = Date.now();
+    pausedRef.current = false;
+    setPaused(false);
+    sessionTimerRef.current = resumeStopwatch(sessionTimerRef.current, now);
+    questionTimerRef.current = resumeStopwatch(questionTimerRef.current, now);
+    if (pendingAdvanceRef.current) {
+      const resumed = resumePendingAdvance(pendingAdvanceRef.current, now);
+      if (resumed) {
+        scheduleAdvance(resumed);
+      }
+    }
+  }, [finished, scheduleAdvance]);
+
+  useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
         if (!finished) {
-          setPaused((prev) => !prev);
+          if (pausedRef.current) {
+            resumeQuiz();
+          } else {
+            pauseQuiz();
+          }
         }
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [finished]);
-
-  useEffect(() => {
-    return () => {
-      if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
-    };
-  }, []);
+  }, [finished, pauseQuiz, resumeQuiz]);
 
   const restartQuiz = useCallback(() => {
-    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
-    setSessionId(`sess_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+    const now = Date.now();
+    clearAdvanceTimeout();
+    pendingAdvanceRef.current = null;
+    pausedRef.current = false;
+    setSessionId(`sess_${now}_${Math.random().toString(36).slice(2, 7)}`);
     setQuestions(buildQuizQuestions(config));
     setCurrentIndex(0);
     setScore(0);
@@ -123,55 +262,26 @@ export function QuizArena({
     setPaused(false);
     setFinished(false);
     setUnlockedBadges([]);
-    sessionStartRef.current = Date.now();
-    questionStartRef.current = Date.now();
-  }, [config]);
+    sessionTimerRef.current = createStopwatch(now);
+    questionTimerRef.current = createStopwatch(now);
+  }, [clearAdvanceTimeout, config]);
 
-  const finishSession = useCallback(
-    async (finalOutcomes: QuestionOutcome[], finalScore: number, finalMaxStreak: number) => {
-      setFinished(true);
-      playVictorySound(soundEnabled);
-      const correctCount = finalOutcomes.filter((o) => o.isCorrect).length;
-      const newly = await recordSessionAndCheckAchievements({
-        id: sessionId,
-        mode: config.mode,
-        subMode: config.subMode,
-        regions: config.regions,
-        totalQuestions: finalOutcomes.length,
-        correctCount,
-        score: finalScore,
-        streakMax: finalMaxStreak,
-        durationMs: Date.now() - sessionStartRef.current,
-        createdAt: new Date().toISOString(),
-      });
-      setUnlockedBadges(newly);
-      onQuizCompleted();
-    },
-    [config.mode, config.regions, config.subMode, onQuizCompleted, sessionId, soundEnabled]
-  );
-
-  const advanceNext = useCallback(
-    (nextOutcomes: QuestionOutcome[], nextScore: number, nextMaxStreak: number) => {
-      setWrongFlashIsos([]);
-      setRevealIso(null);
-      setSelectedChoiceIso(null);
-      setFeedback(null);
-
-      if (currentIndex + 1 >= questions.length) {
-        void finishSession(nextOutcomes, nextScore, nextMaxStreak);
-      } else {
-        setCurrentIndex((i) => i + 1);
-        questionStartRef.current = Date.now();
-      }
-    },
-    [currentIndex, finishSession, questions.length]
-  );
+  const handleExit = useCallback(() => {
+    clearAdvanceTimeout();
+    pendingAdvanceRef.current = null;
+    pausedRef.current = false;
+    onExit();
+  }, [clearAdvanceTimeout, onExit]);
 
   const submitAnswer = useCallback(
     async (pickedCountry: Country) => {
-      if (!currentQuestion || feedback || paused || finished) return;
+      if (!currentQuestion || feedback || pausedRef.current || paused || finished) return;
 
-      const responseMs = Math.max(100, Date.now() - questionStartRef.current);
+      const now = Date.now();
+      const responseMs = Math.max(
+        100,
+        Math.round(getStopwatchElapsedMs(questionTimerRef.current, now))
+      );
       const target = currentQuestion.target;
       const isCorrect = pickedCountry.iso === target.iso;
 
@@ -254,12 +364,19 @@ export function QuizArena({
       });
 
       const delayMs = isCorrect ? 950 : 1650;
-      advanceTimerRef.current = window.setTimeout(() => {
-        advanceNext(nextOutcomes, nextScore, nextMaxStreak);
-      }, delayMs);
+      scheduleAdvance(
+        createPendingAdvance(
+          delayMs,
+          {
+            outcomes: nextOutcomes,
+            score: nextScore,
+            maxStreak: nextMaxStreak,
+          },
+          now
+        )
+      );
     },
     [
-      advanceNext,
       config.mode,
       config.regions,
       config.subMode,
@@ -269,6 +386,7 @@ export function QuizArena({
       finished,
       outcomes,
       paused,
+      scheduleAdvance,
       score,
       sessionId,
       soundEnabled,
@@ -279,7 +397,6 @@ export function QuizArena({
 
   const handleManualNext = () => {
     if (!feedback) return;
-    if (advanceTimerRef.current) window.clearTimeout(advanceTimerRef.current);
     advanceNext(outcomes, score, streakMax);
   };
 
@@ -303,7 +420,7 @@ export function QuizArena({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setPaused(true)}
+            onClick={pauseQuiz}
             aria-label="Pause quiz"
             className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
           >
@@ -623,7 +740,7 @@ export function QuizArena({
             <div className="space-y-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setPaused(false)}
+                onClick={resumeQuiz}
                 className="w-full min-h-[48px] rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
@@ -639,7 +756,7 @@ export function QuizArena({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={handleExit}
                 className="w-full min-h-[48px] rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4" />

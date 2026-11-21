@@ -144,7 +144,7 @@ async function persistDatabaseBytes(bytes: Uint8Array): Promise<void> {
   }
 }
 
-function createSchema(db: Database): void {
+export function ensureSchema(db: Database): void {
   db.run(`
     CREATE TABLE IF NOT EXISTS profiles (
       id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -239,7 +239,7 @@ export async function initDatabase(): Promise<Database> {
     });
     const savedBytes = await readSavedBytes();
     const db = savedBytes ? new SQL.Database(savedBytes) : new SQL.Database();
-    createSchema(db);
+    ensureSchema(db);
     dbInstance = db;
     await persistDatabaseBytes(db.export());
     return db;
@@ -450,8 +450,7 @@ export async function toggleCountryLearned(
   return newly;
 }
 
-export async function getCountryMasteryMap(): Promise<Record<string, CountryMastery>> {
-  const db = await initDatabase();
+export function queryCountryMasteryMap(db: Database): Record<string, CountryMastery> {
   const res = db.exec(`
     SELECT country_iso, countries_correct, countries_attempts,
            capitals_correct, capitals_attempts, flags_correct, flags_attempts,
@@ -477,9 +476,13 @@ export async function getCountryMasteryMap(): Promise<Record<string, CountryMast
   return map;
 }
 
-export async function getDashboardSummary(attemptLimit = 120): Promise<DashboardSummary> {
+export async function getCountryMasteryMap(): Promise<Record<string, CountryMastery>> {
   const db = await initDatabase();
-  const masteryMap = await getCountryMasteryMap();
+  return queryCountryMasteryMap(db);
+}
+
+export function queryDashboardSummary(db: Database, attemptLimit = 120): DashboardSummary {
+  const masteryMap = queryCountryMasteryMap(db);
 
   // Overall & per-mode attempt aggregates
   const modeTotals: Record<GameMode, ModeStats> = {
@@ -533,6 +536,9 @@ export async function getDashboardSummary(attemptLimit = 120): Promise<Dashboard
       learnedCountries,
     };
   });
+
+  const totalSessRes = db.exec('SELECT COUNT(*) FROM sessions');
+  const totalSessions = Number(totalSessRes[0]?.values[0]?.[0] ?? 0);
 
   const sessRes = db.exec(`
     SELECT id, mode, sub_mode, regions_json, total_questions, correct_count,
@@ -592,7 +598,7 @@ export async function getDashboardSummary(attemptLimit = 120): Promise<Dashboard
     totalAttempts,
     totalCorrect,
     overallAccuracy: totalAttempts > 0 ? Math.round((totalCorrect / totalAttempts) * 100) : 0,
-    totalSessions: sessions.length,
+    totalSessions,
     learnedCount,
     byMode: modeTotals,
     byContinent,
@@ -600,6 +606,11 @@ export async function getDashboardSummary(attemptLimit = 120): Promise<Dashboard
     recentAttempts,
     achievements,
   };
+}
+
+export async function getDashboardSummary(attemptLimit = 120): Promise<DashboardSummary> {
+  const db = await initDatabase();
+  return queryDashboardSummary(db, attemptLimit);
 }
 
 function safeParseRegions(raw: string): Continent[] {
