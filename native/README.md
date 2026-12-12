@@ -17,3 +17,5 @@ The HTML supplies the 197-country roster, names, regions and aliases. The existi
 The map import retains both projected path sets, draw order, marker coordinates and the 28 reference frames. The reusable native renderer consumes these assets directly. `native/tools/reference-hits.mjs` regenerates the independent browser hit-test fixtures from the same HTML with an existing Chromium executable and Playwright installation, specified by `CHROMIUM_EXECUTABLE` and `PLAYWRIGHT_MODULE`.
 
 The Phase 1 smoke script tests a fresh install in airplane mode on the existing `steadfast-qa-api37` AVD. Use a disposable emulator session and supply its verified ADB serial. The script enables airplane mode on that session and installs the native app and test APK.
+
+`geography-sources.json` records the URLs and SHA-256 digests for the offline country statistics and projected geography layers. To regenerate these assets, save the pinned input files together and pass the directory to `node native/tools/import-geography.mjs`. The importer checks nine geographically referenced city locations and all 14 paired Oceania map controls.

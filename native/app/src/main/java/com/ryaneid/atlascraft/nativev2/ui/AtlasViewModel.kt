@@ -6,6 +6,7 @@ import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.CapitalAttempt
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
+import com.ryaneid.atlascraft.nativev2.data.GeographyData
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.domain.CapitalQuestion
@@ -28,6 +29,7 @@ import kotlinx.coroutines.withContext
 
 data class CatalogState(val countries: List<Country> = emptyList(), val failed: Boolean = false)
 data class MapContent(val geometry: AtlasGeometry? = null, val failed: Boolean = false)
+data class GeographyContent(val data: GeographyData? = null, val failed: Boolean = false)
 
 data class CapitalRound(
     val id: String,
@@ -41,6 +43,9 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     val catalog = _catalog.asStateFlow()
     private val _map = MutableStateFlow(MapContent())
     val map = _map.asStateFlow()
+    private val _geography = MutableStateFlow(GeographyContent())
+    val geography = _geography.asStateFlow()
+    private var loadingGeography = false
     val camera = AtlasMapState()
     private var loadingMap = false
     private val _round = MutableStateFlow<CapitalRound?>(null)
@@ -54,6 +59,25 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     val totals: StateFlow<AttemptTotals?> = app.learning.totals().stateIn(viewModelScope, sharing, null)
 
     init { loadCatalog() }
+
+    fun loadGeography() {
+        if (loadingGeography || _geography.value.data != null) return
+        loadingGeography = true
+        viewModelScope.launch {
+            _geography.value = GeographyContent()
+            try {
+                _geography.value = GeographyContent(withContext(Dispatchers.IO) { app.geography.load() })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                _geography.value = GeographyContent(failed = true)
+            } catch (_: org.json.JSONException) {
+                _geography.value = GeographyContent(failed = true)
+            } finally {
+                loadingGeography = false
+            }
+        }
+    }
 
     fun loadMap() {
         if (loadingMap || _map.value.geometry != null) return

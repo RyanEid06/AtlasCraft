@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { geoArea, geoNaturalEarth1, geoPath } from 'd3-geo'
+
+const input = process.argv[2]
+assert(input, 'Usage: node native/tools/import-geography.mjs <source-directory>')
+const assets = new URL('../app/src/main/assets/', import.meta.url)
+const year = 2023
+const version = 'v5.1.2'
+const sourceRecords = []
+const world = geoNaturalEarth1().scale(1000 / (2 * Math.PI * 0.8707)).translate([500, 260])
+const pacific = geoNaturalEarth1().scale(world.scale()).translate(world.translate()).rotate([-165, 0])
+const projectors = [geoPath(world).digits(1), geoPath(pacific).digits(1)]
+const countries = JSON.parse(readFileSync(new URL('countries.json', assets)))
+const countryCodes = new Set(countries.map(country => country.code))
+
+function read(filename, url) {
+  const bytes = readFileSync(join(input, filename))
+  sourceRecords.push({ filename, url, sha256: createHash('sha256').update(bytes).digest('hex') })
+  return JSON.parse(bytes)
+}
+
+function naturalEarth(layer) {
+  const filename = layer + '.geojson'
+  const url = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/${version}/geojson/${filename}`
+  return read(filename, url).features.map(feature => ({
+    ...feature,
+    properties: Object.fromEntries(Object.entries(feature.properties).map(([key, value]) => [key.toLowerCase(), value])),
+  }))
+}
+
+function worldBank(filename, indicator) {
+  const url = `https://api.worldbank.org/v2/country/all/indicator/${indicator}?date=${year}&format=json&per_page=500`
+  const [page, rows] = read(filename, url)
+  assert.equal(page.pages, 1)
+  const values = new Map()
+  for (const row of rows) {
+    if (!countryCodes.has(row.country.id) || !Number.isFinite(row.value)) continue
+    assert.equal(row.date, String(year))
+    assert(!values.has(row.country.id), `Duplicate World Bank country code ${row.country.id}`)
+    values.set(row.country.id, row.value)
+  }
+  return values
+}
+
+const population = worldBank('population.json', 'SP.POP.TOTL')
+const land = worldBank('land-area.json', 'AG.LND.TOTL.K2')
+const admin = naturalEarth('ne_50m_admin_0_countries')
+const edges = new Map()
+const neighbors = new Map(countries.map(country => [country.code, new Set()]))
+for (const { geometry, properties: p } of admin) {
+  const code = [p.iso_a2, p.iso_a2_eh, p.adm0_a3 === 'KOS' && 'XK'].find(value => countryCodes.has(value))
+  if (!code) continue
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
+  for (const polygon of polygons) {
+    for (const ring of polygon) {
+      for (let i = 1; i < ring.length; i++) {
+        const endpoints = [ring[i - 1], ring[i]].map(point => point.map(n => n.toFixed(5)).join(',')).sort()
+        const key = endpoints.join('|')
+        const other = edges.get(key)
+        if (!other) edges.set(key, code)
+        else if (other !== code) {
+          neighbors.get(other).add(code)
+          neighbors.get(code).add(other)
+        }
+      }
+    }
+  }
+}
+
+const facts = Object.fromEntries(countries.map(({ code }) => [code, {
+  population: population.get(code) ?? null,
+  landKm2: land.get(code) ?? null,
+  neighbors: [...neighbors.get(code)].sort(),
+}]))
+
+function rounded(number) { return Number(number.toFixed(1)) }
+function shape(feature, path) {
+  if (feature.geometry.type === 'Point') {
+    const [x, y] = path.projection()(feature.geometry.coordinates).map(rounded)
+    return [x, y, 28, 28, '']
+  }
+  const [lo, hi] = path.bounds(feature)
+  assert(lo.every(Number.isFinite) && hi.every(Number.isFinite), 'Missing projected bounds')
+  return [rounded((lo[0] + hi[0]) / 2), rounded((lo[1] + hi[1]) / 2),
+    Math.max(28, rounded((hi[0] - lo[0]) * 1.22)), Math.max(28, rounded((hi[1] - lo[1]) * 1.22)),
+    path(feature) ?? '']
+}
+
+const physical = []
+const featureIds = new Set()
+function add(features, categories, options = {}) {
+  for (const feature of features) {
+    const p = feature.properties
+    const category = categories[p.featurecla?.toLowerCase()] ?? options.category
+    const name = p.name_en || p.name
+    if (!category || !name || !feature.geometry?.coordinates?.length || (options.filter && !options.filter(p))) continue
+    const fingerprint = createHash('sha256').update(JSON.stringify(feature.geometry)).digest('hex').slice(0, 12)
+    const prefix = category.toLowerCase().replace(/[^a-z]+/g, '-')
+    const baseId = `${prefix}-${p.ne_id || fingerprint}`
+    const id = featureIds.has(baseId) ? `${baseId}-${fingerprint}` : baseId
+    if (featureIds.has(id)) continue
+    featureIds.add(id)
+    physical.push({
+      id,
+      name, category, region: p.region || p.adm0name || null,
+      ...(options.metric?.(feature) ?? {}),
+      maps: projectors.map(path => shape(feature, path)),
+    })
+  }
+}
+
+add(naturalEarth('ne_50m_rivers_lake_centerlines'), { river: 'Rivers' })
+add(naturalEarth('ne_50m_lakes'), {}, {
+  category: 'Lakes and reservoirs',
+  metric: feature => ({ mappedAreaKm2: rounded(geoArea(feature) * 6371.0088 ** 2) }),
+})
+add(naturalEarth('ne_10m_geography_regions_elevation_points'), { mountain: 'Mountain peaks' }, {
+  metric: ({ properties: p }) => Number.isFinite(p.elevation) && p.elevation > 0 ? { elevationM: p.elevation } : {},
+})
+add(naturalEarth('ne_10m_geography_regions_polys'), {
+  'range/mtn': 'Mountain ranges', island: 'Islands', 'island group': 'Islands',
+  desert: 'Deserts', 'pen/cape': 'Peninsulas and capes', peninsula: 'Peninsulas and capes',
+})
+add(naturalEarth('ne_10m_geography_marine_polys'), {
+  ocean: 'Oceans', sea: 'Seas', bay: 'Bays and gulfs', gulf: 'Bays and gulfs',
+  strait: 'Straits and channels', channel: 'Straits and channels',
+})
+const cities = naturalEarth('ne_50m_populated_places_simple')
+add(cities, {}, { category: 'Cities', filter: p => p.adm0cap === 1 || p.scalerank <= 5 })
+
+const reference = JSON.parse(readFileSync(new URL('reference-map.json', assets)))
+for (const [code, , x, y] of reference.projections[1].countries) {
+  const [, , wx, wy] = reference.projections[0].countries.find(row => row[0] === code)
+  const [px, py] = pacific(world.invert([wx, wy]))
+  assert(Math.hypot(px - x, py - y) <= 1, `Pacific projection differs for ${code}`)
+}
+for (const code of ['VA', 'MC', 'SG', 'SM', 'TV', 'AD', 'LI', 'MT', 'GD']) {
+  const city = cities.find(({ properties: p }) => p.iso_a2 === code && p.adm0cap === 1)
+    ?? cities.find(({ properties: p }) => p.iso_a2 === code)
+  const [, , x, y] = reference.projections[0].countries.find(row => row[0] === code)
+  const [px, py] = world(city.geometry.coordinates)
+  assert(Math.hypot(px - x, py - y) <= 0.5, `Independent city control differs for ${code}`)
+}
+assert.equal(Object.keys(facts).length, 197)
+assert(population.size >= 180 && land.size >= 180)
+assert.equal(new Set(physical.map(feature => feature.id)).size, physical.length)
+physical.sort((a, b) => a.category.localeCompare(b.category, 'en') || a.name.localeCompare(b.name, 'en'))
+writeFileSync(new URL('geography.json', assets), JSON.stringify({ year, facts, features: physical }))
+writeFileSync(new URL('geography-sources.json', assets), JSON.stringify({ worldBankYear: year, naturalEarth: version, sources: sourceRecords }, null, 2) + '\n')
+console.log(`Population ${population.size}/197, land area ${land.size}/197, ${physical.length} projected features`)

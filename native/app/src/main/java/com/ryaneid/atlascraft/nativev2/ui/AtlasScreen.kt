@@ -83,6 +83,7 @@ import com.ryaneid.atlascraft.nativev2.widget.canNotify
 import com.ryaneid.atlascraft.nativev2.widget.scheduleReminder
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.text.NumberFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -113,6 +114,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val profile by model.profile.collectAsStateWithLifecycle()
     val catalog by model.catalog.collectAsStateWithLifecycle()
     val map by model.map.collectAsStateWithLifecycle()
+    val geography by model.geography.collectAsStateWithLifecycle()
     val studied by model.introductions.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
     val practiceTotals by practice.totals.collectAsStateWithLifecycle()
@@ -163,7 +165,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     LaunchedEffect(route) { if (route != Destination.Practice.name) practice.pause() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
-    val active = if (route == "country/{code}" || route == "flashcards" || fullMap) Destination.Atlas
+    val active = if (route == "country/{code}" || route == "flashcards" || fullMap ||
+        route == "geography" || route == "geography/{id}") Destination.Atlas
         else if (route == "skill-progress") Destination.Progress
         else Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
     val openReview = {
@@ -251,17 +254,33 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                         modifier = Modifier.weight(1.3f).padding(vertical = 16.dp, horizontal = 12.dp),
                                     )
                                     AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, Modifier.weight(1f),
-                                        model.camera.scope, onFlashcards = { nav.navigate("flashcards") })
+                                        model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
+                                        onGeography = { nav.navigate("geography") })
                                 }
                             } else {
                                 AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, scope = model.camera.scope,
-                                    onFlashcards = { nav.navigate("flashcards") }) {
+                                    onFlashcards = { nav.navigate("flashcards") },
+                                    onGeography = { nav.navigate("geography") }) {
                                     AtlasMapPanel(
                                         map, catalog.countries, model.camera, model::loadMap, openCountry,
                                         toggleFullScreen = { nav.navigate("atlas-map") },
                                     )
                                 }
                             }
+                        }
+                        composable("geography") {
+                            LaunchedEffect(Unit) { model.loadGeography() }
+                            GeographyDirectory(geography, model::loadGeography, back = { nav.popBackStack() }) { id ->
+                                nav.navigate("geography/$id")
+                            }
+                        }
+                        composable("geography/{id}") { detail ->
+                            LaunchedEffect(Unit) {
+                                model.loadGeography()
+                                model.loadMap()
+                            }
+                            val feature = geography.data?.features?.firstOrNull { it.id == detail.arguments?.getString("id") }
+                            GeographyDetails(feature, map, catalog.countries, model::loadMap) { nav.popBackStack() }
                         }
                         composable("flashcards") {
                             Flashcards(catalog.countries, model.camera.scope, studied.orEmpty(), model::introduce) {
@@ -279,6 +298,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             )
                         }
                         composable("country/{code}") { detail ->
+                            LaunchedEffect(Unit) { model.loadGeography() }
                             val country = catalog.countries.firstOrNull { it.code == detail.arguments?.getString("code") }
                             Page {
                                 TextButton(onClick = { nav.popBackStack() }) { Text("Back to Atlas") }
@@ -294,6 +314,25 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             introductions == null -> Text("Opening progress…")
                                             country.capitalSkill in introductions -> Text("Capital studied")
                                             else -> Button(onClick = { model.introduce(country) }) { Text("Mark capital studied") }
+                                        }
+                                    }
+                                    geography.data?.let { data ->
+                                        val stats = data.countries[country.code]
+                                        if (stats != null) {
+                                            val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
+                                            val population = stats.population
+                                            val landKm2 = stats.landKm2
+                                            val neighbors = stats.neighbors.mapNotNull { code -> catalog.countries.firstOrNull { it.code == code }?.name }
+                                            StudyCard {
+                                                Text("Geography", style = MaterialTheme.typography.titleMedium)
+                                                population?.let { Text("Population (${data.year}) ${format.format(it)}") }
+                                                landKm2?.let { Text("Land area (${data.year}) ${format.format(it)} km²") }
+                                                if (population != null && landKm2 != null && landKm2 > 0) {
+                                                    Text("Density ${format.format(population / landKm2)} people/km² of land")
+                                                }
+                                                if (neighbors.isNotEmpty()) Text("Mapped land neighbors · ${neighbors.joinToString(", ")}")
+                                                if (population != null || landKm2 != null) Text("Source: World Bank")
+                                            }
                                         }
                                     }
                                     StudyCard {
@@ -390,6 +429,7 @@ private fun AtlasDirectory(
     modifier: Modifier = Modifier,
     scope: String = "",
     onFlashcards: () -> Unit,
+    onGeography: () -> Unit,
     map: (@Composable () -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -406,7 +446,10 @@ private fun AtlasDirectory(
             Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Heading("Atlas")
                 map?.invoke()
-                TextButton(onClick = onFlashcards) { Text("Flashcards") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onFlashcards) { Text("Flashcards") }
+                    TextButton(onClick = onGeography) { Text("Geography") }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
                     FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })

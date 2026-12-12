@@ -7,6 +7,7 @@ import com.ryaneid.atlascraft.nativev2.data.AtlasDatabase
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.CapitalAttempt
 import com.ryaneid.atlascraft.nativev2.data.CountryCatalog
+import com.ryaneid.atlascraft.nativev2.data.GeographyCatalog
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -28,6 +29,24 @@ class FoundationTest {
         assertTrue(countries.all { it.capital.isNotBlank() })
         assertEquals("Taipei", countries.single { it.code == "TW" }.capital)
         assertEquals("Pristina", countries.single { it.code == "XK" }.capital)
+    }
+
+    @Test
+    fun geographyStatisticsMatchTheCatalogAndBothMapProjectionsAreBundled() {
+        val data = GeographyCatalog(context.assets).load()
+        val catalog = CountryCatalog(context.assets).load()
+        assertEquals(2023, data.year)
+        assertEquals(catalog.map { it.code }.toSet(), data.countries.keys)
+        assertEquals(195, data.countries.values.count { it.population != null })
+        assertEquals(194, data.countries.values.count { it.landKm2 != null })
+        assertTrue(data.countries.getValue("LB").neighbors.contains("SY"))
+        assertTrue(data.countries.getValue("SY").neighbors.contains("LB"))
+        assertEquals(data.features.size, data.features.map { it.id }.distinct().size)
+        assertTrue(data.features.all { item ->
+            item.maps.size == 2 && item.maps.all { shape -> shape.anchor.x.isFinite() && shape.anchor.y.isFinite() }
+        })
+        assertTrue(data.features.any { it.name == "Mount Everest" && it.elevationM == 8848 })
+        assertTrue(data.features.any { it.name == "Pacific Ocean" && it.maps.all { map -> map.path.isNotBlank() } })
     }
 
     @Test

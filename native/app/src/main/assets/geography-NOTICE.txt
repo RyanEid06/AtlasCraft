@@ -1,0 +1,17 @@
+AtlasCraft reference geography
+
+World Bank, World Development Indicators (CC BY 4.0)
+2023 total population: https://data.worldbank.org/indicator/SP.POP.TOTL
+2023 land area: https://data.worldbank.org/indicator/AG.LND.TOTL.K2
+License: https://creativecommons.org/licenses/by/4.0/
+AtlasCraft has selected the app roster and calculated density from these two indicators.
+Missing source values remain unavailable.
+
+Made with Natural Earth, version 5.1.2
+https://www.naturalearthdata.com/about/terms-of-use/
+The bundled geographic features were selected and projected from the source geometries.
+Lake areas are approximate measurements of the generalized mapped polygons.
+Neighbor relationships represent shared edges in the Natural Earth boundaries.
+Coarse boundaries can omit short or disputed borders.
+
+See geography-sources.json for input snapshots, locations and checksums.

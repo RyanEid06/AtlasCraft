@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -52,6 +54,7 @@ import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
+import com.ryaneid.atlascraft.nativev2.data.GeographyShape
 
 class AtlasMapState {
     var scope by mutableStateOf("")
@@ -101,6 +104,21 @@ fun QuizMap(
 }
 
 private data class RegionOption(val key: String, val label: String)
+
+@Composable
+fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: GeographyShape, pacific: Boolean) {
+    val scopes = if (pacific) setOf("c:Oceania") else emptySet()
+    val tint = remember(countries) {
+        val regions = countries.map { it.continent }.distinct()
+        countries.associate { it.code to regions.indexOf(it.continent) }
+    }
+    val allowed = remember(countries, pacific) {
+        countries.filter { !pacific || it.continent == "Oceania" }.mapTo(mutableSetOf()) { it.code }
+    }
+    var frame by remember(overlay) { mutableStateOf<MapFrame?>(null) }
+    ReferenceMap(geometry, scopes, tint, allowed, MapHighlights(), { frame }, { frame = it }, {},
+        Modifier.fillMaxWidth().aspectRatio(4f / 3f), overlay = overlay, regionPicker = {})
+}
 
 internal fun Country.inScope(scope: String): Boolean {
     return scope.isEmpty() || scope == "c:$continent" || scope == "r:$continent|$subregion"
@@ -211,12 +229,16 @@ private fun ReferenceMap(
     writeFrame: (MapFrame?) -> Unit,
     onSelect: (String?) -> Unit,
     modifier: Modifier,
+    overlay: GeographyShape? = null,
     regionPicker: @Composable () -> Unit,
 ) {
     val scene = remember(geometry, scopes) { geometry.scene(scopes) }
-    val initial = remember(geometry, scopes) { geometry.frame(scopes) }
+    val initial = remember(geometry, scopes, overlay) { overlay?.frame ?: geometry.frame(scopes) }
     val backdrop = remember(scene) { scene.context.map { it.androidPath() } }
     val shapes = remember(scene) { scene.countries.map { it.polygon?.androidPath() } }
+    val overlayPath = remember(overlay) {
+        overlay?.path?.takeIf { it.isNotEmpty() }?.let { PathParser().parsePathString(it).toPath().asAndroidPath() }
+    }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.24f
     val colors = remember(dark) { MapColors(dark) }
@@ -342,6 +364,21 @@ private fun ReferenceMap(
                     scene.countries.firstOrNull { it.code == hintedCode && it.needsRing }?.let { country ->
                         outline(colors.ring, 3.dp.toPx() / scale)
                         target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
+                    }
+                    if (overlay != null) {
+                        if (overlayPath != null) {
+                            if (overlay.path.endsWith('Z')) {
+                                fill(colors.selected.copy(alpha = 0.33f))
+                                target.drawPath(overlayPath, paint)
+                            }
+                            outline(colors.ring, 2.6.dp.toPx() / scale)
+                            target.drawPath(overlayPath, paint)
+                        } else {
+                            fill(colors.selected)
+                            target.drawCircle(overlay.anchor.x, overlay.anchor.y, 5.dp.toPx() / scale, paint)
+                            outline(colors.ring, 2.dp.toPx() / scale)
+                            target.drawCircle(overlay.anchor.x, overlay.anchor.y, 7.dp.toPx() / scale, paint)
+                        }
                     }
                 } finally {
                     target.restore()
