@@ -1,0 +1,107 @@
+package com.ryaneid.atlascraft.nativev2.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ryaneid.atlascraft.nativev2.AtlasApplication
+import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
+import com.ryaneid.atlascraft.nativev2.data.CapitalAttempt
+import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
+import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
+import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
+import com.ryaneid.atlascraft.nativev2.domain.CapitalQuestion
+import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.capitalQuestion
+import java.io.IOException
+import java.util.UUID
+import kotlin.random.Random
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class CatalogState(val countries: List<Country> = emptyList(), val failed: Boolean = false)
+
+data class CapitalRound(
+    val id: String,
+    val question: CapitalQuestion,
+    val submitted: String? = null,
+    val saving: Boolean = false,
+)
+
+class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
+    private val _catalog = MutableStateFlow(CatalogState())
+    val catalog = _catalog.asStateFlow()
+    private val _round = MutableStateFlow<CapitalRound?>(null)
+    val round = _round.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error = _error.asStateFlow()
+
+    private val sharing = SharingStarted.WhileSubscribed(5_000)
+    val profile = app.preferences.profile.stateIn(viewModelScope, sharing, ProfilePreferences())
+    val introductions: StateFlow<List<String>?> = app.learning.introductions().stateIn(viewModelScope, sharing, null)
+    val totals: StateFlow<AttemptTotals?> = app.learning.totals().stateIn(viewModelScope, sharing, null)
+
+    init { loadCatalog() }
+
+    fun loadCatalog() {
+        viewModelScope.launch {
+            _catalog.value = CatalogState()
+            try {
+                _catalog.value = CatalogState(countries = withContext(Dispatchers.IO) { app.catalog.load() })
+            } catch (_: IOException) {
+                _catalog.value = CatalogState(failed = true)
+            } catch (_: org.json.JSONException) {
+                _catalog.value = CatalogState(failed = true)
+            }
+        }
+    }
+
+    fun introduce(country: Country) = persist {
+        app.learning.introduce(SkillIntroduction(country.capitalSkill, System.currentTimeMillis()))
+    }
+
+    fun rename(name: String) = persist { app.preferences.rename(name) }
+    fun setTheme(choice: ThemeChoice) = persist { app.preferences.setTheme(choice) }
+
+    fun nextCapital() {
+        if (_round.value?.saving == true) return
+        val countries = _catalog.value.countries
+        val previous = _round.value?.question?.country
+        val target = countries.filter { it != previous }.randomOrNull() ?: return
+        _round.value = CapitalRound(UUID.randomUUID().toString(), capitalQuestion(countries, target, Random.Default))
+    }
+
+    fun answerCapital(choice: String) {
+        val round = _round.value ?: return
+        if (round.saving || round.submitted != null || choice !in round.question.options) return
+        _round.value = round.copy(saving = true)
+        persist(onFailure = { _round.value = round }) {
+            val expected = round.question.country.capital
+            app.learning.record(
+                CapitalAttempt(round.id, round.question.country.capitalSkill, choice, expected,
+                    choice == expected, System.currentTimeMillis()),
+            )
+            _round.value = round.copy(submitted = choice)
+        }
+    }
+
+    fun dismissError() { _error.value = null }
+
+    private fun persist(onFailure: () -> Unit = {}, operation: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (_: android.database.SQLException) {
+                onFailure()
+                _error.value = "AtlasCraft couldn’t save this change. Try again."
+            } catch (_: IOException) {
+                onFailure()
+                _error.value = "AtlasCraft couldn’t save this change. Try again."
+            }
+        }
+    }
+}

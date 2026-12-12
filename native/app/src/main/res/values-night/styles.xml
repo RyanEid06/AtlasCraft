@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.AtlasCraft" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0D1526</item>
+    </style>
+</resources>
