@@ -7,6 +7,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.ryaneid.atlascraft.nativev2.data.AtlasDatabase
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.BackupMigration
+import com.ryaneid.atlascraft.nativev2.data.SessionMigration
+import com.ryaneid.atlascraft.nativev2.data.PausedRoundsMigration
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.DailyMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
@@ -36,7 +38,7 @@ class PracticePersistenceTest {
 
     @Test
     fun migratesEveryPriorSchemaAndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
-        for (version in 1..4) verifyMigration(version)
+        for (version in 1..6) verifyMigration(version)
     }
 
     private suspend fun verifyMigration(version: Int) {
@@ -102,7 +104,7 @@ class PracticePersistenceTest {
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
         val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
-            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration).build()
+            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration).build()
         try {
             verify(db)
         } finally {
@@ -128,7 +130,7 @@ class PracticePersistenceTest {
             practice.recordAnswer(session, answer)
             practice.completeRound(complete, ActivityTime(21L, "UTC", 2L))
             practice.completeRound(complete.copy(correct = 0), ActivityTime(22L, "UTC", 3L))
-            val reward = practice.rewards().first().single()
+            val reward = practice.rewards().first().single { it.xp > 0 }
             assertEquals(21L, reward.day)
             assertEquals(13, reward.xp)
             assertEquals(1, practice.assignment(20L, kind)?.correct)
@@ -138,5 +140,42 @@ class PracticePersistenceTest {
             db.close()
         }
         Unit
+    }
+
+    @Test
+    fun skipOnlyChallengeCanRestartAndLeavingKeepsCommittedAttempts() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val practice = db.practice()
+            val kind = DailyKind.LESSON
+            val assignment = DailyAssignment(20L, kind, "UTC", 1, "[]", "frozen", guidedCount = 1)
+            val first = PracticeSessionRow("skip", null, kind.mode.name, null, "[]", "[]", 1, 0, 0, 0, 0, 0, 0, 1)
+            practice.createAssignment(assignment)
+            assertTrue(practice.startAssignment(assignment, first))
+            val skip = PracticeAttemptRow(first.id, 0, "LB", "Capital", "Beirut", null, false, 0, 0, 2)
+            practice.recordAnswer(first, skip)
+            practice.completeRound(first.copy(endedAt = 3), ActivityTime(20, "UTC", 3))
+            assertEquals(null, practice.assignment(20, kind)?.endedAt)
+            assertEquals(null, practice.assignment(20, kind)?.sessionId)
+            assertTrue(practice.rewards().first().isEmpty())
+            assertTrue(practice.history().first().isEmpty())
+
+            val retry = first.copy(id = "retry", startedAt = 4)
+            assertTrue(practice.startAssignment(assignment, retry))
+            val answer = skip.copy(sessionId = retry.id, submitted = "Beirut", correct = true, answeredAt = 5)
+            practice.recordAnswer(retry, answer)
+            practice.update(retry.copy(shelved = true))
+            assertEquals(retry.id, practice.pausedRounds().first().single().id)
+            assertEquals(null, practice.resumable())
+            assertEquals(retry, practice.resume(retry.id))
+            assertEquals(listOf(answer), practice.answers(retry.id))
+            practice.discard(retry.id, 6)
+            assertEquals(listOf(answer), practice.answers(retry.id))
+            assertEquals(null, practice.resumable())
+            assertTrue(practice.history().first().isEmpty())
+            assertTrue(practice.startAssignment(assignment, retry.copy(id = "third")))
+        } finally {
+            db.close()
+        }
     }
 }

@@ -1,6 +1,6 @@
 # AtlasCraft for Android
 
-The native debug app uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
+AtlasCraft 2.0 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
 
 ```powershell
 .\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
@@ -22,8 +22,12 @@ The Phase 1 smoke script tests a fresh install in airplane mode on the existing 
 
 Country details use Unicode CLDR 48 language classifications and currencies in use on January 1, 2025, plus geographic time zone identifiers from IANA tzdb 2025b. `geography-NOTICE.txt` and the Unicode license ship with those assets.
 
-Antarctica appears on the World map and under Atlas → Geography → Polar regions. It is outside the 197-country quiz roster. The geography directory includes mapped rivers, and Practice offers a river location quiz. The river paths are generalized and carry no measured lengths or longest-river rankings.
+Antarctica appears on the World map and under Atlas → More → Polar regions. The country quiz roster stays at 197. The directory groups audited segments for the same geographic entity while keeping both projected shapes. The six-river learning collection uses rounded lengths from the 2024 World Factbook and keeps those reference values separate from generalized map paths. [World Factbook 2024 archive](https://www.thefactbook.org/fields/major-rivers-by-length-in-km/2024?order=az)
 
-Profile exports and restores a checksummed AtlasCraft JSON backup through Android’s document picker. Restore previews the profile and round counts before replacing the local data. The previous Capacitor app has a separate package and its SQLite exports use a different format.
+The curated directory also includes the 14 classic eight-thousanders and 21 wonders in three named collections. Summit position and reference elevation follow the linked summit table. The three wonders collections stay separate. Large sites use representative map markers, including a marker at the traditional Babylon site for the uncertain Hanging Gardens. Rebuild the bundled curriculum with `node native/tools/import-curriculum.mjs`. [UIAA](https://www.theuiaa.org/uiaa-position-on-8000m-peaks/) [Summit data](https://8000ers.com/cms/en/8000ers-mainmenu-205.html) [New Seven Wonders](https://world.new7wonders.com/lisbon-on-07-07-2007/) [New7Wonders of Nature](https://nature.new7wonders.com/wonders/) [Ancient Wonders](https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/)
 
-The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. The side-by-side development APK uses debug signing. Production signing and the original HTML map’s redistribution provenance are release decisions.
+Progress → Preferences exports and restores a checksummed backup through Android’s document picker. Large exports use compressed JSON in the backup document. AtlasCraft accepts original backups and checks the payload before replacing local data. The previous Capacitor app has a separate package and its SQLite exports use a different format.
+
+All learning and atlas data ships with the app. Android notifications use a local WorkManager job and the widget derives activity from the same Room records as Progress.
+
+The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. Its debug signer differs from the local development signer. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.

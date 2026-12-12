@@ -38,9 +38,20 @@ enum class PracticeMode(val title: String, val answerKind: PracticeAnswerKind) {
     FIND_LAKE("Find a lake", PracticeAnswerKind.CHOICE),
     FIND_PEAK("Find a mountain peak", PracticeAnswerKind.CHOICE),
     IDENTIFY_FEATURE("Identify a highlighted feature", PracticeAnswerKind.CHOICE),
+    WONDER_LOCATION("Where is this wonder?", PracticeAnswerKind.CHOICE),
+    IDENTIFY_WONDER("Identify a highlighted wonder", PracticeAnswerKind.CHOICE),
+    ESTIMATE_ELEVATION("Estimate peak elevation", PracticeAnswerKind.NUMBER),
+    ESTIMATE_RIVER_LENGTH("Estimate river length", PracticeAnswerKind.NUMBER),
+    ESTIMATE_LAKE_AREA("Estimate mapped lake area", PracticeAnswerKind.NUMBER),
+    RANK_ELEVATION("Rank peak elevations", PracticeAnswerKind.ORDERED),
+    RANK_RIVER_LENGTH("Rank river lengths", PracticeAnswerKind.ORDERED),
+    COMPARE_ELEVATION("Compare peak elevations", PracticeAnswerKind.CHOICE),
+    RANK_AREA("Rank country land areas", PracticeAnswerKind.ORDERED),
+    RANK_DENSITY("Rank population density", PracticeAnswerKind.ORDERED),
     REVIEW("Skill review", PracticeAnswerKind.CHOICE),
     DAILY_LESSON("Daily challenge", PracticeAnswerKind.CHOICE),
     DAILY_PUZZLE("Daily puzzle", PracticeAnswerKind.CHOICE),
+    DAILY_REPLAY("Daily review", PracticeAnswerKind.CHOICE),
 }
 
 data class PracticeConfig(
@@ -49,7 +60,18 @@ data class PracticeConfig(
     val questionCount: Int? = null,
     val countryCodes: Set<String> = emptySet(),
     val focus: PracticeFocus = PracticeFocus.ALL,
+    val additionalModes: Set<PracticeMode> = emptySet(),
+    val difficulty: PracticeDifficulty = PracticeDifficulty.STANDARD,
+    val oneMinute: Boolean = false,
 )
+
+enum class PracticeDifficulty(val label: String, val choices: Int) {
+    BEGINNER("Beginner", 3), STANDARD("Standard", 4), ADVANCED("Advanced", 5),
+}
+
+val ordinaryModes = PracticeMode.entries.filter { it !in setOf(PracticeMode.REVIEW, PracticeMode.DAILY_REPLAY) &&
+    DailyKind.entries.none { daily -> daily.mode == it } }
+val standaloneModes = setOf(PracticeMode.TYPE_ALL, PracticeMode.TYPE_ALL_CAPITALS, PracticeMode.TIMED, PracticeMode.SURVIVAL)
 
 data class PracticeChoice(val value: String, val label: String, val flagCode: String? = null)
 
@@ -108,18 +130,26 @@ fun practiceQuestions(
     config: PracticeConfig,
     random: Random = Random.Default,
     reference: PracticeReference = PracticeReference(),
+    eligibleSkills: Set<String>? = null,
 ): List<PracticeQuestion> {
     val base = practicePool(countries, config)
     val typeAll = config.mode in setOf(PracticeMode.TYPE_ALL, PracticeMode.TYPE_ALL_CAPITALS)
-    val pool = if (config.mode == PracticeMode.TYPE_ALL_CAPITALS) base.distinctBy { normalize(it.capital) } else base
+    val pool = if (config.mode == PracticeMode.TYPE_ALL_CAPITALS) {
+        base.filter { eligibleSkills == null || "country.${it.code}.capital" in eligibleSkills }
+            .distinctBy { normalize(it.capital) }
+    } else base
     val count = if (typeAll) pool.size else config.questionCount ?: pool.size
     val mixed = config.mode in setOf(PracticeMode.MIXED_EXAM, PracticeMode.TIMED, PracticeMode.SURVIVAL)
     val modes = listOf(PracticeMode.FIND_COUNTRY, PracticeMode.CAPITAL_MATCH, PracticeMode.FLAG_TO_COUNTRY,
         PracticeMode.CAPITAL_TO_COUNTRY, PracticeMode.IDENTIFY_REGION)
     return pool.shuffled(random).asSequence().mapIndexedNotNull { index, country ->
-        val resolved = if (mixed) config.copy(mode = modes[index % modes.size]) else config
-        if (resolved.mode in referenceModes) advancedQuestion(resolved.mode, country, pool, countries, reference, random)
-        else makeQuestion(countries, pool, resolved, country, random)
+        val candidates = if (mixed) List(modes.size) { modes[(index + it) % modes.size] } else listOf(config.mode)
+        candidates.firstNotNullOfOrNull { mode ->
+            val question = if (mode in referenceModes) advancedQuestion(mode, country, pool, countries, reference, random)
+            else makeQuestion(countries, pool, config.copy(mode = mode), country, random)
+            question?.takeIf { eligibleSkills == null || it.skillId in eligibleSkills }
+                ?.adjustDifficulty(config.difficulty, random)
+        }
     }.take(count.coerceIn(0, pool.size)).toList()
 }
 
@@ -163,8 +193,12 @@ private fun makeQuestion(
     }
     val highlighted = if (mode == PracticeMode.NAME_HIGHLIGHT || mode == PracticeMode.TYPE_HIGHLIGHT) target.code else null
     val skill = when (mode) {
-        PracticeMode.CAPITAL_MATCH, PracticeMode.FIND_CAPITAL, PracticeMode.CAPITAL_TO_COUNTRY, PracticeMode.TYPE_ALL_CAPITALS -> "capital"
-        PracticeMode.FLAG_TO_COUNTRY, PracticeMode.COUNTRY_TO_FLAG, PracticeMode.FLAG_ON_MAP, PracticeMode.TYPE_FLAG -> "flag"
+        PracticeMode.CAPITAL_MATCH, PracticeMode.CAPITAL_TO_COUNTRY, PracticeMode.TYPE_ALL_CAPITALS -> "capital"
+        PracticeMode.FIND_CAPITAL -> "capitalOnMap"
+        PracticeMode.FLAG_TO_COUNTRY, PracticeMode.COUNTRY_TO_FLAG, PracticeMode.TYPE_FLAG -> "flag"
+        PracticeMode.FLAG_ON_MAP -> "flagOnMap"
+        PracticeMode.MYSTERY -> "clueIdentification"
+        PracticeMode.NAME_HIGHLIGHT, PracticeMode.TYPE_HIGHLIGHT -> "mapIdentity"
         PracticeMode.TYPE_ALL -> "name"
         else -> "location"
     }
@@ -180,7 +214,7 @@ private fun makeQuestion(
             .map { countryChoice(mode, it) }
             .filter { it.label.isNotBlank() && normalizeName(it.label) != normalizeName(actual.label) }
             .distinctBy { normalizeName(it.label) }
-            .take(3)
+            .take(config.difficulty.choices - 1)
             .toList()
         (distractors + actual).shuffled(random)
     } else emptyList()
@@ -196,6 +230,23 @@ private fun makeQuestion(
         skillId = "country.${target.code}.$skill",
         clues = if (mode == PracticeMode.MYSTERY) listOf(target.continent, target.subregion, "Capital: ${target.capital}") else emptyList(),
     )
+}
+
+fun PracticeQuestion.adjustDifficulty(difficulty: PracticeDifficulty, random: Random): PracticeQuestion {
+    val adjustedTolerance = when (difficulty) {
+        PracticeDifficulty.BEGINNER -> tolerance?.times(2)
+        PracticeDifficulty.ADVANCED -> tolerance?.div(2)
+        PracticeDifficulty.STANDARD -> tolerance
+    }
+    if (adjustedTolerance != null && tolerance != adjustedTolerance) {
+        val percent = if (difficulty == PracticeDifficulty.BEGINNER) "20%" else "5%"
+        return copy(tolerance = adjustedTolerance, prompt = prompt.replace("10%", percent))
+    }
+    if (mode.answerKind != PracticeAnswerKind.CHOICE || locations.size > 1 ||
+        choices.size <= difficulty.choices || choices.none { it.value == answer }) return this
+    val correct = choices.first { it.value == answer }
+    val options = choices.filterNot { it.value == answer }.take(difficulty.choices - 1) + correct
+    return copy(choices = options.shuffled(random))
 }
 
 private fun countryChoice(mode: PracticeMode, country: Country): PracticeChoice = PracticeChoice(

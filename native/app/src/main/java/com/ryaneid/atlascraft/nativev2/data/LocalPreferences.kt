@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -19,6 +20,7 @@ data class ProfilePreferences(
     val autoAdvance: Boolean = false,
     val dailyGoal: Int = 3,
     val reminderMinute: Int? = null,
+    val dailyFocus: DailyFocus = DailyFocus.COUNTRIES,
 )
 
 data class BackupProfile(val profile: ProfilePreferences, val notifiedDay: Long?)
@@ -32,6 +34,7 @@ class LocalPreferences(context: Context) {
     private val quizSound = booleanPreferencesKey("quiz_sound")
     private val autoAdvance = booleanPreferencesKey("quiz_advance")
     private val dailyGoal = intPreferencesKey("daily_goal")
+    private val dailyFocus = stringPreferencesKey("daily_focus")
     private val reminder = intPreferencesKey("reminder_minute")
     private val notifiedDay = androidx.datastore.preferences.core.longPreferencesKey("notified_day")
 
@@ -45,6 +48,7 @@ class LocalPreferences(context: Context) {
             autoAdvance = preferences[autoAdvance] ?: false,
             dailyGoal = preferences[dailyGoal] ?: 3,
             reminderMinute = preferences[reminder]?.takeIf { it in 0..1439 },
+            dailyFocus = DailyFocus.entries.firstOrNull { it.name == preferences[dailyFocus] } ?: DailyFocus.COUNTRIES,
         )
 
     suspend fun rename(value: String) {
@@ -65,6 +69,10 @@ class LocalPreferences(context: Context) {
 
     suspend fun setDailyGoal(goal: Int) {
         if (goal in com.ryaneid.atlascraft.nativev2.domain.dailyGoals) store.edit { it[dailyGoal] = goal }
+    }
+
+    suspend fun setDailyFocus(focus: DailyFocus) {
+        store.edit { it[dailyFocus] = focus.name }
     }
 
     suspend fun setReminder(minute: Int?) {
@@ -98,6 +106,7 @@ class LocalPreferences(context: Context) {
             preferences[quizSound] = profile.quizSound
             preferences[autoAdvance] = profile.autoAdvance
             preferences[dailyGoal] = profile.dailyGoal
+            preferences[dailyFocus] = profile.dailyFocus.name
             profile.reminderMinute?.let { preferences[reminder] = it } ?: preferences.remove(reminder)
             backup.notifiedDay?.let { preferences[notifiedDay] = it } ?: preferences.remove(notifiedDay)
         }

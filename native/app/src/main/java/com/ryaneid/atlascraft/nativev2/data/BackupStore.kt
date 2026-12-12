@@ -3,8 +3,10 @@ package com.ryaneid.atlascraft.nativev2.data
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
+import android.util.Base64
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import com.ryaneid.atlascraft.nativev2.domain.dailyGoals
@@ -15,6 +17,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.concurrent.Callable
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +31,8 @@ private val backupTables = listOf(
     "skill_progress", "skill_review", "daily_assignment", "daily_reward",
 )
 private const val maximumBytes = 24 * 1024 * 1024
+private const val maxExpandedBytes = 48 * 1024 * 1024
+private const val compactThreshold = 8 * 1024 * 1024
 private const val format = "AtlasCraft backup"
 private val pathCommands = Regex("^[MLZ0-9., +\\-]*$")
 
@@ -73,9 +79,17 @@ class BackupStore(
                 }
                 JSONObject().put("profile", encodeProfile(profile)).put("tables", tables).toString()
             }
-            val document = JSONObject().put("format", format).put("version", 1)
-                .put("sha256", digest(payload)).put("payload", payload).toString().toByteArray(Charsets.UTF_8)
-            require(document.size <= maximumBytes) { "Backup exceeds the supported size." }
+            val payloadBytes = payload.toByteArray(Charsets.UTF_8)
+            require(payloadBytes.size <= maxExpandedBytes) { "Backup exceeds the supported size. Your saved data is still in AtlasCraft." }
+            val envelope = JSONObject().put("format", format).put("sha256", digest(payloadBytes))
+            if (payloadBytes.size < compactThreshold) {
+                envelope.put("version", 1).put("payload", payload)
+            } else {
+                val compressed = ByteArrayOutputStream().also { bytes -> GZIPOutputStream(bytes).use { it.write(payloadBytes) } }
+                envelope.put("version", 2).put("gzip", Base64.encodeToString(compressed.toByteArray(), Base64.NO_WRAP))
+            }
+            val document = envelope.toString().toByteArray(Charsets.UTF_8)
+            require(document.size <= maximumBytes) { "Backup exceeds the supported size. Your saved data is still in AtlasCraft." }
             output.write(document)
             output.flush()
         }
@@ -83,10 +97,17 @@ class BackupStore(
 
     suspend fun preview(input: InputStream): BackupPreview = withContext(Dispatchers.IO) {
         val document = JSONObject(input.readBounded())
-        require(document.getString("format") == format && document.getInt("version") == 1) { "Unsupported backup format." }
-        val payload = document.getString("payload")
+        require(document.getString("format") == format) { "Unsupported backup format." }
+        val payload = when (document.getInt("version")) {
+            1 -> document.getString("payload").toByteArray(Charsets.UTF_8)
+            2 -> {
+                val compressed = Base64.decode(document.getString("gzip"), Base64.NO_WRAP)
+                GZIPInputStream(compressed.inputStream()).use { it.boundedBytes(maxExpandedBytes) }
+            }
+            else -> error("Unsupported backup format.")
+        }
         require(digest(payload) == document.getString("sha256")) { "The backup checksum does not match." }
-        val content = JSONObject(payload)
+        val content = JSONObject(payload.toString(Charsets.UTF_8))
         val profile = decodeProfile(content.getJSONObject("profile"))
         val tables = content.getJSONObject("tables")
         require(tables.keys().asSequence().toSet() == backupTables.toSet()) { "Unexpected backup tables." }
@@ -95,20 +116,25 @@ class BackupStore(
             val encoded = tables.getJSONObject(table)
             val columns = db.columns(table)
             val fields = encoded.getJSONArray("fields")
-            require(fields.length() == columns.size && columns.indices.all { fields.getString(it) == columns[it].name }) {
+            val previousColumns = if (table == "practice_session") columns.take(fields.length()) else columns
+            val missing = columns.drop(previousColumns.size)
+            require(missing.all { it.name in setOf("abandoned", "shelved") }) { "Incomplete backup fields." }
+            val storedColumns = previousColumns
+            require(fields.length() == storedColumns.size && storedColumns.indices.all { fields.getString(it) == storedColumns[it].name }) {
                 "The backup database layout is incompatible."
             }
             val rows = encoded.getJSONArray("rows")
             List(rows.length()) { position ->
                 val row = rows.getJSONArray(position)
-                require(row.length() == columns.size) { "Incomplete backup row." }
+                require(row.length() == storedColumns.size) { "Incomplete backup row." }
                 ContentValues(columns.size).apply {
-                    columns.forEachIndexed { index, column -> putChecked(column, row.get(index)) }
+                    storedColumns.forEachIndexed { index, column -> putChecked(column, row.get(index)) }
+                    missing.forEach { put(it.name, 0) }
                     validate(table, this)
                 }
             }
         }
-        require(parsed.getValue("practice_session").count { it.getAsLong("endedAt") == null } <= 1) {
+        require(parsed.getValue("practice_session").count { it.getAsLong("endedAt") == null && it.getAsInteger("shelved") == 0 } <= 1) {
             "The backup has multiple active rounds."
         }
         BackupPreview(profile, parsed.getValue("practice_session").size,
@@ -196,6 +222,8 @@ private fun validate(table: String, row: ContentValues) {
                 require(row.getAsInteger("length") in listOf(0, 10, 20))
             } else {
                 val count = row.getAsInteger("total")
+                require(row.getAsInteger("abandoned") == 0 || row.getAsInteger("abandoned") == 1 && row.getAsLong("endedAt") != null)
+                require(row.getAsInteger("shelved") == 0 || row.getAsInteger("shelved") == 1 && row.getAsLong("endedAt") == null)
                 require(count in 1..4000 && row.getAsInteger("position") in 0..count && row.getAsInteger("correct") in 0..count)
                 validateQuestions(row.getAsString("questions"), count)
             }
@@ -247,6 +275,7 @@ private fun encodeProfile(backup: BackupProfile) = JSONObject().apply {
     put("sound", backup.profile.quizSound)
     put("advance", backup.profile.autoAdvance)
     put("goal", backup.profile.dailyGoal)
+    put("focus", backup.profile.dailyFocus.name)
     put("reminder", backup.profile.reminderMinute)
     put("notifiedDay", backup.notifiedDay)
 }
@@ -258,22 +287,25 @@ private fun decodeProfile(profile: JSONObject): BackupProfile {
     require(name.isNotBlank() && name.length <= 32 && goal in dailyGoals && (minute == null || minute in 0..1439))
     return BackupProfile(
         ProfilePreferences(name, ThemeChoice.valueOf(profile.getString("theme")), profile.getBoolean("sound"),
-            profile.getBoolean("advance"), goal, minute),
+            profile.getBoolean("advance"), goal, minute,
+            DailyFocus.entries.firstOrNull { it.name == profile.optString("focus") } ?: DailyFocus.COUNTRIES),
         if (profile.isNull("notifiedDay")) null else profile.getLong("notifiedDay"),
     )
 }
 
-private fun InputStream.readBounded(): String {
+private fun InputStream.readBounded(): String = boundedBytes(maximumBytes).toString(Charsets.UTF_8)
+
+private fun InputStream.boundedBytes(limit: Int): ByteArray {
     val bytes = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     while (true) {
         val read = read(buffer)
         if (read < 0) break
-        require(bytes.size() + read <= maximumBytes) { "Backup exceeds the supported size." }
+        require(bytes.size() + read <= limit) { "Backup exceeds the supported size." }
         bytes.write(buffer, 0, read)
     }
-    return bytes.toString(Charsets.UTF_8.name())
+    return bytes.toByteArray()
 }
 
-private fun digest(text: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+private fun digest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+    .digest(bytes).joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }

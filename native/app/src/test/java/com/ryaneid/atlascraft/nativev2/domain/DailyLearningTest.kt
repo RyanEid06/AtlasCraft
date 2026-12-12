@@ -10,15 +10,28 @@ class DailyLearningTest {
     private val countries = listOf(lebanon, japan)
 
     @Test
-    fun lessonIntroducesUnseenCountriesThenReinforcesAnExhaustedCurriculum() {
+    fun lessonFillsPartialCountryGapsThenReinforcesAnExhaustedCurriculum() {
         val exposed = setOf("country.LB.capital")
         val lesson = dailyContent(DailyKind.LESSON, 10L, 1, countries, exposed, emptyMap())
-        assertEquals(listOf(japan), lesson.introductions)
-        assertEquals(setOf("country.JP.location", "country.JP.flag", "country.JP.capital"), lesson.questions.map { it.skillId }.toSet())
+        assertEquals(listOf(lebanon), lesson.introductions)
+        assertEquals(setOf("country.LB.location", "country.LB.flag"), lesson.questions.map { it.skillId }.toSet())
+        assertEquals(lesson.questions.map { it.skillId }.toSet(), lesson.newSkills)
         assertEquals(lesson, dailyContent(DailyKind.LESSON, 10L, 1, countries, exposed, emptyMap()))
-        val reinforced = dailyContent(DailyKind.LESSON, 11L, 3, countries, exposed + "country.JP.capital", emptyMap())
+        val all = countries.flatMap { country -> countryLessonSkills.map { "country.${country.code}.$it" } }.toSet()
+        val reinforced = dailyContent(DailyKind.LESSON, 11L, 3, countries, all, emptyMap())
         assertTrue(reinforced.introductions.isEmpty())
-        assertEquals(2, reinforced.questions.size)
+        assertEquals(3, reinforced.questions.size)
+    }
+
+    @Test
+    fun puzzleAvoidsYesterdayWhenAlternativesExistAndRetainsDueSkills() {
+        val bank = List(12) { index -> lebanon.copy(code = "T$index", name = "Country $index", capital = "Capital $index") }
+        val exposed = bank.map { "country.${it.code}.flag" }.toSet()
+        val before = dailyContent(DailyKind.PUZZLE, 10, 3, bank, exposed, emptyMap()).questions.map { it.skillId }.toSet()
+        val due = before.first()
+        val next = dailyContent(DailyKind.PUZZLE, 11, 3, bank, exposed,
+            mapOf(due to RecallState(dueDay = 11)), previousSkills = before).questions
+        assertEquals(setOf(due), next.map { it.skillId }.toSet().intersect(before))
     }
 
     @Test

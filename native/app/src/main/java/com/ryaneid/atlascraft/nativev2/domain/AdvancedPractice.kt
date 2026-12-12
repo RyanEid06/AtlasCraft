@@ -14,6 +14,7 @@ data class PracticeReference(
 val referenceModes = setOf(
     PracticeMode.SILHOUETTE, PracticeMode.NEIGHBOR, PracticeMode.POPULATION, PracticeMode.AREA,
     PracticeMode.HIGHER_LOWER, PracticeMode.RANK_POPULATION, PracticeMode.MATCH_CAPITALS, PracticeMode.ESTIMATE_POPULATION,
+    PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY,
 )
 
 fun advancedQuestion(
@@ -32,7 +33,11 @@ fun advancedQuestion(
     val comparable = if (mode == PracticeMode.AREA) "land area" else "population"
     val formatter = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 1 }
     fun value(item: Country) = populations[item.code]?.let { facts ->
-        if (mode == PracticeMode.AREA) facts.landKm2 else facts.population?.toDouble()
+        when (mode) {
+            PracticeMode.AREA, PracticeMode.RANK_AREA -> facts.landKm2
+            PracticeMode.RANK_DENSITY -> facts.landKm2?.takeIf { it > 0 }?.let { area -> facts.population?.div(area) }
+            else -> facts.population?.toDouble()
+        }
     }
     fun countriesWithDifferentValues(): List<Country> =
         others.filter { value(it) != null && value(it) != value(country) }.distinctBy(::value)
@@ -40,7 +45,7 @@ fun advancedQuestion(
         PracticeMode.SILHOUETTE -> {
             if (country.code !in reference.outlines) return null
             val options = choices((others.take(3) + country).shuffled(random))
-            question("Which country has this outline?", options, country.code, country.name, "location")
+            question("Which country has this outline?", options, country.code, country.name, "silhouette")
         }
         PracticeMode.NEIGHBOR -> {
             val known = populations[country.code]?.neighbors.orEmpty()
@@ -53,7 +58,7 @@ fun advancedQuestion(
             val current = value(country) ?: return null
             val other = countriesWithDifferentValues().firstOrNull() ?: return null
             val opponent = value(other) ?: return null
-            val skill = if (mode == PracticeMode.AREA) "area" else "population"
+            val skill = if (mode == PracticeMode.AREA) "areaComparison" else "populationComparison"
             val detail = "${country.name}: ${formatter.format(current)} · ${other.name}: ${formatter.format(opponent)}"
             if (mode == PracticeMode.HIGHER_LOWER) {
                 val correct = if (current > opponent) "Higher" else "Lower"
@@ -65,20 +70,25 @@ fun advancedQuestion(
                     choices(listOf(country, other).shuffled(random)), greater.code, "${greater.name} · $detail", skill)
             }
         }
-        PracticeMode.RANK_POPULATION -> {
+        PracticeMode.RANK_POPULATION, PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY -> {
             value(country) ?: return null
             val ranked = (listOf(country) + countriesWithDifferentValues().take(2)).sortedByDescending(::value)
             if (ranked.size < 3) return null
-            question("Order these countries from largest to smallest ${reference.year} population.",
+            val (metric, skill) = when (mode) {
+                PracticeMode.RANK_AREA -> "land area" to "areaRanking"
+                PracticeMode.RANK_DENSITY -> "population density per km² of land" to "densityRanking"
+                else -> "population" to "populationRanking"
+            }
+            question("Order these countries from highest to lowest $metric in ${reference.year}.",
                 choices(ranked.shuffled(random)), ranked.joinToString("|") { it.code },
-                ranked.joinToString(" → ") { it.name }, "population")
+                ranked.joinToString(" → ") { "${it.name} (${formatter.format(requireNotNull(value(it)))})" }, skill)
         }
         PracticeMode.MATCH_CAPITALS -> {
             val matched = (listOf(country) + others).distinctBy { normalize(it.capital) }.take(3)
             if (matched.size < 3) return null
             question("Choose the country for each capital in order: ${matched.joinToString(" → ") { it.capital }}.",
                 choices(matched.shuffled(random)), matched.joinToString("|") { it.code },
-                matched.joinToString(" → ") { it.name }, "capital")
+                matched.joinToString(" → ") { it.name }, "capitalMatching")
         }
         PracticeMode.ESTIMATE_POPULATION -> {
             val estimate = populations[country.code]?.population ?: return null

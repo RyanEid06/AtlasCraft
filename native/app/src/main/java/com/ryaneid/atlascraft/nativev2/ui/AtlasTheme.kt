@@ -1,12 +1,10 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -16,14 +14,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
-import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
+
+internal val atlasNavy = Color(0xFF123257)
 
 private val day = lightColorScheme(
-    primary = Color(0xFF0B765A),
+    primary = Color(0xFF0969DA),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFD9F7E8),
-    onPrimaryContainer = Color(0xFF07533F),
-    background = Color(0xFFEEF3FB),
+    primaryContainer = Color(0xFFE2EFFC),
+    onPrimaryContainer = atlasNavy,
+    secondaryContainer = Color(0xFFE2EFFC),
+    onSecondaryContainer = atlasNavy,
+    background = Color(0xFFF2F6FC),
     onBackground = Color(0xFF16213A),
     surface = Color.White,
     onSurface = Color(0xFF16213A),
@@ -36,24 +37,6 @@ private val day = lightColorScheme(
     onErrorContainer = Color(0xFF8A1F1F),
 )
 
-private val night = darkColorScheme(
-    primary = Color(0xFF4BE09A),
-    onPrimary = Color(0xFF073123),
-    primaryContainer = Color(0xFF123A2B),
-    onPrimaryContainer = Color(0xFFABF5CF),
-    background = Color(0xFF0D1526),
-    onBackground = Color(0xFFEAF0FF),
-    surface = Color(0xFF16213A),
-    onSurface = Color(0xFFEAF0FF),
-    surfaceVariant = Color(0xFF1E2C4D),
-    onSurfaceVariant = Color(0xFFB3C1E0),
-    outline = Color(0xFF94A4C8),
-    outlineVariant = Color(0xFF384767),
-    error = Color(0xFFFF8F8F),
-    errorContainer = Color(0xFF451D1D),
-    onErrorContainer = Color(0xFFFFBEBE),
-)
-
 private val baseline = Typography()
 private val typography = Typography(
     headlineMedium = baseline.headlineMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black),
@@ -63,24 +46,19 @@ private val typography = Typography(
 )
 
 @Composable
-fun AtlasTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
-    val dark = when (choice) {
-        ThemeChoice.System -> isSystemInDarkTheme()
-        ThemeChoice.Dark -> true
-        ThemeChoice.Light -> false
-    }
+fun AtlasTheme(content: @Composable () -> Unit) {
     val view = LocalView.current
     val window = (view.context as? Activity)?.window
     SideEffect {
         window?.let {
             WindowCompat.getInsetsController(it, view).apply {
-                isAppearanceLightStatusBars = !dark
-                isAppearanceLightNavigationBars = !dark
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = true
             }
         }
     }
     MaterialTheme(
-        colorScheme = if (dark) night else day,
+        colorScheme = day,
         typography = typography,
         shapes = Shapes(
             small = RoundedCornerShape(12.dp),

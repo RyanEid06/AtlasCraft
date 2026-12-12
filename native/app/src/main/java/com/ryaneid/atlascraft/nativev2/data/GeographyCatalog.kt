@@ -6,6 +6,8 @@ import com.ryaneid.atlascraft.nativev2.domain.MapPoint
 import com.ryaneid.atlascraft.nativev2.domain.CountryStatistics
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.canonicalFeatures
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class TerritoryDetails(
@@ -38,9 +40,18 @@ class GeographyCatalog(private val assets: AssetManager) {
             TerritoryDetails(row.strings("official"), row.strings("otherOfficial"),
                 row.strings("currencies"), row.strings("zones"))
         }
-        val features = data.getJSONArray("features")
-        val items = List(features.length()) { index ->
-            val row = features.getJSONObject(index)
+        val wonders = assets.open("wonders.json").bufferedReader().use { JSONArray(it.readText()) }
+        val peaks = assets.open("highest-peaks.json").bufferedReader().use { JSONArray(it.readText()) }
+            .features().associateBy { it.id }
+        val raw = canonicalFeatures(data.getJSONArray("features").features())
+        val rawIds = raw.mapTo(mutableSetOf()) { it.id }
+        val items = raw.map { feature -> peaks[feature.id]?.copy(maps = feature.maps) ?: feature } +
+            peaks.values.filterNot { it.id in rawIds } + wonders.features()
+        return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items)
+    }
+
+    private fun JSONArray.features() = List(length()) { index ->
+            val row = getJSONObject(index)
             val maps = row.getJSONArray("maps")
             GeographyFeature(
                 row.getString("id"), row.getString("name"), row.getString("category"),
@@ -55,11 +66,15 @@ class GeographyCatalog(private val assets: AssetManager) {
                     val anchor = MapPoint(shape.optDouble(5, center.x.toDouble()).toFloat(), shape.optDouble(6, center.y.toDouble()).toFloat())
                     GeographyShape(anchor, MapFrame(center.x - width / 2, center.y - height / 2, width, height), shape.getString(4))
                 },
+                continent = row.textOrNull("continent"),
+                collection = row.textOrNull("collection"),
+                fact = row.textOrNull("fact"),
+                source = row.textOrNull("source"),
             )
-        }
-        return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items)
     }
 }
+
+private fun JSONObject.textOrNull(name: String): String? = if (isNull(name)) null else getString(name)
 
 private fun JSONObject.strings(key: String): List<String> =
     getJSONArray(key).let { items -> List(items.length()) { items.getString(it) } }

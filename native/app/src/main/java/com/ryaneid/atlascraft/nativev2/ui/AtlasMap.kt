@@ -12,11 +12,14 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -163,6 +166,7 @@ internal fun Country.inScope(scope: String): Boolean {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun AtlasMapPanel(
     map: MapContent,
     countries: List<Country>,
@@ -172,6 +176,8 @@ fun AtlasMapPanel(
     toggleFullScreen: () -> Unit,
     modifier: Modifier = Modifier,
     fullScreen: Boolean = false,
+    startPractice: ((Country) -> Unit)? = null,
+    addToSet: ((Country) -> Unit)? = null,
 ) {
     val geometry = map.geometry
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,15 +242,25 @@ fun AtlasMapPanel(
             }
         }
         val selected = labels[state.selected]
-        Row(
+        Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface).padding(start = 12.dp, end = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
             if (selected == null) Text("Tap a country to see its name", Modifier.padding(vertical = 12.dp))
             else {
-                Text("${selected.name} · ${selected.subregion}", Modifier.weight(1f).padding(vertical = 12.dp))
-                TextButton(onClick = { openDetails(selected) }) { Text("Details") }
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CountryFlag(selected.code, Modifier.size(54.dp, 36.dp), "Flag of ${selected.name}")
+                    Column(Modifier.weight(1f)) {
+                        Text(selected.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${selected.capital} · ${selected.subregion}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { openDetails(selected) }) { Text("Details") }
+                }
+                if (startPractice != null || addToSet != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (startPractice != null) TextButton(onClick = { startPractice(selected) }) { Text("Practice") }
+                    if (addToSet != null) TextButton(onClick = { addToSet(selected) }) { Text("Add to set") }
+                }
             }
         }
     }

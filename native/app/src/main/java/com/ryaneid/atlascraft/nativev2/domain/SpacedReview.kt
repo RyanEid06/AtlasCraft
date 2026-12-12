@@ -43,9 +43,8 @@ data class RecallState(
             return timed.copy(incorrect = incorrect + 1, streak = 0, intervalStep = nextStep, dueDay = effectiveDay + shortDelay)
         }
         val counted = timed.copy(correct = correct + 1, streak = streak + 1)
-        if (lastQualifiedDay != null &&
-            (day < effectiveDay || day <= lastQualifiedDay || (dueDay != null && day < dueDay))
-        ) return counted
+        if (day < effectiveDay || (lastQualifiedDay != null && day <= lastQualifiedDay) ||
+            (dueDay != null && day < dueDay)) return counted
 
         val nextStep = (intervalStep + 1).coerceAtMost(recallIntervals.lastIndex)
         return counted.copy(intervalStep = nextStep, lastQualifiedDay = effectiveDay, dueDay = effectiveDay + recallIntervals[nextStep])
@@ -69,22 +68,37 @@ fun prioritizeReview(
 
 fun skillReviewQuestions(
     countries: List<Country>, skills: List<String>, limit: Int, random: Random, reference: PracticeReference = PracticeReference(),
+    distinctSubjects: Boolean = false,
+    recallChallenges: Set<String> = emptySet(),
 ): List<PracticeQuestion> {
     val byCode = countries.associateBy { it.code }
-    return skills.asSequence().mapNotNull { id ->
-        if (id.startsWith("feature.")) return@mapNotNull physicalQuestions(reference.features,
-            PracticeConfig(PracticeMode.IDENTIFY_FEATURE, questionCount = 1), random,
-            setOf(id.removePrefix("feature.").substringBeforeLast('.'))).firstOrNull()
+    val questions = skills.asSequence().distinct().mapNotNull { id ->
+        if (id.startsWith("feature.")) {
+            val featureId = id.removePrefix("feature.").substringBeforeLast('.')
+            val feature = reference.features.firstOrNull { it.id == featureId } ?: return@mapNotNull null
+            val mode = featureReviewMode(feature, id.substringAfterLast('.')) ?: return@mapNotNull null
+            return@mapNotNull physicalQuestions(reference.features, PracticeConfig(mode, questionCount = 1),
+                random, setOf(featureId), eligibleSkills = setOf(id)).firstOrNull()
+        }
         val target = byCode[id.substringAfter("country.").substringBefore('.')] ?: return@mapNotNull null
         val topic = id.substringAfterLast('.')
         val mode = when (topic) {
-            "capital" -> PracticeMode.CAPITAL_MATCH
+            "capital" -> if (id in recallChallenges) PracticeMode.CAPITAL_TO_COUNTRY else PracticeMode.CAPITAL_MATCH
+            "capitalOnMap" -> PracticeMode.FIND_CAPITAL
+            "capitalMatching" -> PracticeMode.MATCH_CAPITALS
             "location" -> PracticeMode.FIND_COUNTRY
-            "flag" -> PracticeMode.FLAG_TO_COUNTRY
-            "name" -> PracticeMode.TYPE_HIGHLIGHT
+            "mapIdentity" -> PracticeMode.NAME_HIGHLIGHT
+            "clueIdentification" -> PracticeMode.MYSTERY
+            "flag" -> if (id in recallChallenges) PracticeMode.TYPE_FLAG else PracticeMode.FLAG_TO_COUNTRY
+            "flagOnMap" -> PracticeMode.FLAG_ON_MAP
+            "silhouette" -> PracticeMode.SILHOUETTE
             "continent", "subregion" -> PracticeMode.IDENTIFY_REGION
             "neighbors" -> PracticeMode.NEIGHBOR
-            "area" -> PracticeMode.AREA
+            "areaComparison" -> PracticeMode.AREA
+            "populationComparison" -> PracticeMode.POPULATION
+            "populationRanking" -> PracticeMode.RANK_POPULATION
+            "areaRanking" -> PracticeMode.RANK_AREA
+            "densityRanking" -> PracticeMode.RANK_DENSITY
             "population" -> PracticeMode.ESTIMATE_POPULATION
             else -> return@mapNotNull null
         }
@@ -99,12 +113,19 @@ fun skillReviewQuestions(
         } else {
             practiceQuestion(countries, PracticeConfig(mode), target, random).copy(skillId = id)
         }
+    }
+    if (!distinctSubjects) return questions.take(limit).toList()
+    val deferred = mutableListOf<PracticeQuestion>()
+    val subjects = mutableSetOf<String>()
+    val distinct = questions.filter {
+        subjects.add(it.subjectId).also { added -> if (!added && deferred.size < limit) deferred += it }
     }.take(limit).toList()
+    return distinct + deferred.take(limit - distinct.size)
 }
 
 fun exposedSkills(introductions: List<String>, practiced: Set<String>): Set<String> = buildSet {
-    addAll(practiced)
-    introductions.forEach { id ->
+    practiced.mapTo(this, ::canonicalSkillId)
+    introductions.map(::canonicalSkillId).forEach { id ->
         if (id.endsWith(".region")) {
             val prefix = id.removeSuffix("region")
             add(prefix + "continent")

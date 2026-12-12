@@ -1,6 +1,18 @@
 # AtlasCraft — World Geography
 
-AtlasCraft is an offline-capable world geography trainer built for mobile, tablet, and desktop browsers. Practice all **195 sovereign countries**, their **capital cities**, and **national flags** with an interactive vector map and on-device SQLite progress tracking—no sign-in required.
+AtlasCraft 2.0 is an offline Android geography trainer. The native app covers **197 country entries** with bundled maps and flags, daily challenges and puzzles, saved practice sets, spaced review, local backups and a home-screen widget. Home, Atlas, Practice and Progress are available from first launch.
+
+Build the Android app with JDK 21 and Android SDK 36.
+
+```powershell
+.\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+```
+
+The local debug APK is written to `native/app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions packages separate native and legacy artifacts. See [native build and data notes](native/README.md) and the [verification report](native/VERIFICATION.md).
+
+## Legacy browser and Capacitor project
+
+The original browser trainer and Capacitor Android wrapper remain available for the 195-entry legacy catalog. Their browser SQLite data and exports use the original format.
 
 ## Features
 

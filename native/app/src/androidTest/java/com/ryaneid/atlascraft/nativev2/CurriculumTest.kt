@@ -1,0 +1,58 @@
+package com.ryaneid.atlascraft.nativev2
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ryaneid.atlascraft.nativev2.domain.PracticeAnswerKind
+import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
+import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
+import com.ryaneid.atlascraft.nativev2.domain.PracticeReference
+import com.ryaneid.atlascraft.nativev2.domain.ordinaryModes
+import com.ryaneid.atlascraft.nativev2.domain.physicalModes
+import com.ryaneid.atlascraft.nativev2.domain.physicalQuestions
+import com.ryaneid.atlascraft.nativev2.domain.practiceQuestions
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CurriculumTest {
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+
+    @Test
+    fun bundledCollectionsHaveCanonicalIdsAndEveryOrdinaryModeBuildsRealQuestions() {
+        val countries = app.catalog.load()
+        val data = app.geography.load()
+        val features = data.features
+        assertEquals(197, countries.size)
+        assertEquals(features.size, features.map { it.id }.toSet().size)
+        assertEquals(5, features.count { it.category == "Oceans" })
+        assertEquals(1, features.count { it.name == "Yangtze" })
+        assertEquals(3, features.count { it.name == "Mount Olympus" })
+        assertEquals(14, features.count { it.collection == "The 14 eight-thousanders" })
+        assertEquals(listOf(7, 7, 7), features.filter { it.category == "Wonders" }.groupingBy { it.collection }.eachCount().values.toList())
+        assertEquals(6, features.count { it.lengthKm != null })
+        assertEquals(195, data.countries.values.count { it.population != null })
+        assertEquals(194, data.countries.values.count { it.landKm2 != null })
+        assertTrue(features.all { feature -> feature.maps.size == 2 && feature.maps.all { it.anchor.x.isFinite() && it.anchor.y.isFinite() } })
+
+        val outlines = app.maps.load().scene(emptySet()).countries.filter { it.polygon != null }.mapTo(mutableSetOf()) { it.code }
+        val reference = PracticeReference(data.countries, outlines, data.year, features)
+        ordinaryModes.forEach { mode ->
+            val config = PracticeConfig(mode, questionCount = 3)
+            val questions = if (mode in physicalModes) physicalQuestions(features, config, Random(4))
+            else practiceQuestions(countries, config, Random(4), reference)
+            assertTrue("Eligible questions for ${mode.name}", questions.isNotEmpty())
+            assertEquals(mode.name, questions.size, questions.map { it.subjectId }.toSet().size)
+            questions.forEach { question ->
+                val answer = if (question.mode.answerKind == PracticeAnswerKind.TEXT && question.mode != PracticeMode.TYPE_ALL_CAPITALS)
+                    requireNotNull(question.target).name else question.answer
+                assertTrue(question.prompt, question.accepts(answer))
+                assertFalse(question.prompt, question.accepts("__invalid_answer__"))
+                assertEquals(question.choices.size, question.choices.map { it.value }.toSet().size)
+            }
+        }
+    }
+}

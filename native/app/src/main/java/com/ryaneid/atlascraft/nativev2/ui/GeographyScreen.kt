@@ -32,19 +32,19 @@ import com.ryaneid.atlascraft.nativev2.domain.normalize
 import java.text.NumberFormat
 
 @Composable
-fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () -> Unit, select: (String) -> Unit) {
-    var selected by rememberSaveable { mutableStateOf("") }
+fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () -> Unit, initialCategory: String = "", select: (String) -> Unit) {
+    var selected by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
     var query by rememberSaveable { mutableStateOf("") }
     var opened by remember { mutableStateOf(false) }
     val features = content.data?.features.orEmpty()
-    val categories = remember(features) { features.map { it.category }.distinct() }
+    val categories = remember(features) { features.flatMap { listOfNotNull(it.category, it.collection) }.distinct() }
     val matches = remember(features, selected, query) {
         val term = normalize(query)
-        val scoped = if (selected.isEmpty()) features else features.filter { it.category == selected }
+        val scoped = if (selected.isEmpty()) features else features.filter { it.category == selected || it.collection == selected }
         if (term.isEmpty()) scoped else {
             val (names, others) = scoped.partition { normalize(it.name).contains(term) }
             names.sortedBy { normalize(it.name) != term } +
-                others.filter { normalize(it.region.orEmpty()).contains(term) }
+                others.filter { normalize(it.region.orEmpty()).contains(term) || normalize(it.collection.orEmpty()).contains(term) }
         }
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,6 +89,7 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
 @Composable
 fun GeographyDetails(
     feature: GeographyFeature?, map: MapContent, countries: List<Country>, loadMap: () -> Unit, back: () -> Unit,
+    studied: Boolean, study: () -> Unit, practice: () -> Unit,
 ) {
     var pacific by rememberSaveable(feature?.id) { mutableStateOf(false) }
     val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
@@ -101,9 +102,19 @@ fun GeographyDetails(
         }
         Text(feature.name, style = MaterialTheme.typography.headlineMedium)
         Text(listOfNotNull(feature.category, feature.region).joinToString(" · "))
+        feature.collection?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+        feature.fact?.let { Text(it) }
+        feature.lengthKm?.let { Text("Reference length ${format.format(it)} km · 2024 World Factbook") }
         feature.elevationM?.let { Text("Elevation ${format.format(it)} m") }
         feature.mappedAreaKm2?.let { Text("Approximate mapped area ${format.format(it)} km²") }
-        Text("Source: Natural Earth")
+        Text(when {
+            feature.category == "Wonders" && feature.collection?.startsWith("Seven Wonders of the Ancient") == true -> "Source · National Geographic"
+            feature.category == "Wonders" -> "Source · New7Wonders Foundation"
+            feature.collection != null -> "Sources · UIAA and 8000ers.com"
+            else -> "Map source · Natural Earth"
+        })
+        TextButton(onClick = study, enabled = !studied) { Text(if (studied) "Studied" else "Mark studied") }
+        TextButton(onClick = practice) { Text("Practice this item") }
         FilterChip(selected = pacific, onClick = { pacific = !pacific }, label = { Text("Pacific projection") })
         val geometry = map.geometry
         if (geometry != null) GeographyMap(geometry, countries, feature.maps[if (pacific) 1 else 0], pacific)

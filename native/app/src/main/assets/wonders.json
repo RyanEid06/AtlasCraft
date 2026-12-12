@@ -1,0 +1,548 @@
+[
+  {
+    "id": "wonder-great-wall",
+    "name": "Great Wall of China",
+    "category": "Wonders",
+    "region": "China",
+    "continent": "Asia",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "A system of fortifications built and rebuilt across several dynasties. The marker is at Mutianyu.",
+    "maps": [
+      [
+        798.1,
+        129.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        376.1,
+        129.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-petra",
+    "name": "Petra",
+    "category": "Wonders",
+    "region": "Jordan",
+    "continent": "Asia",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "An ancient Nabataean city with monumental buildings carved into rock.",
+    "maps": [
+      [
+        594.1,
+        162.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        155.8,
+        162.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-chichen-itza",
+    "name": "Chichén Itzá",
+    "category": "Wonders",
+    "region": "Mexico",
+    "continent": "North America",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "The Maya city includes the stepped pyramid known as El Castillo.",
+    "maps": [
+      [
+        258.9,
+        193.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        789.7,
+        193.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-christ-redeemer",
+    "name": "Christ the Redeemer",
+    "category": "Wonders",
+    "region": "Brazil",
+    "continent": "South America",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "The statue stands on Corcovado above Rio de Janeiro.",
+    "maps": [
+      [
+        382.9,
+        333.9,
+        30,
+        23,
+        ""
+      ],
+      [
+        911.2,
+        333.9,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-colosseum",
+    "name": "Colosseum",
+    "category": "Wonders",
+    "region": "Italy",
+    "continent": "Europe",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "The Roman amphitheatre was used for public spectacles.",
+    "maps": [
+      [
+        531.7,
+        124.9,
+        30,
+        23,
+        ""
+      ],
+      [
+        112.5,
+        124.9,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-machu-picchu",
+    "name": "Machu Picchu",
+    "category": "Wonders",
+    "region": "Peru",
+    "continent": "South America",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "The Inca site occupies a ridge in the Andes.",
+    "maps": [
+      [
+        300.1,
+        302.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        837.4,
+        302.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-taj-mahal",
+    "name": "Taj Mahal",
+    "category": "Wonders",
+    "region": "India",
+    "continent": "Asia",
+    "collection": "New Seven Wonders of the World",
+    "source": "https://world.new7wonders.com/lisbon-on-07-07-2007/",
+    "fact": "The marble mausoleum stands on the Yamuna River in Agra.",
+    "maps": [
+      [
+        709.2,
+        172.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        266.9,
+        172.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-amazon",
+    "name": "Amazon",
+    "category": "Wonders",
+    "region": "South America",
+    "continent": "South America",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "The Amazon’s river and rainforest span a large basin across South America. The marker is near Manaus.",
+    "maps": [
+      [
+        333.3,
+        270,
+        30,
+        23,
+        ""
+      ],
+      [
+        874.7,
+        270,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-ha-long-bay",
+    "name": "Ha Long Bay",
+    "category": "Wonders",
+    "region": "Vietnam",
+    "continent": "Asia",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "Limestone islands and towers rise from the bay.",
+    "maps": [
+      [
+        791.3,
+        192.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        342.3,
+        192.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-iguazu-falls",
+    "name": "Iguazu Falls",
+    "category": "Wonders",
+    "region": "Argentina and Brazil",
+    "continent": "South America",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "A series of waterfalls straddles the border on the Iguazu River.",
+    "maps": [
+      [
+        353.5,
+        342.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        878.3,
+        342.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-jeju-island",
+    "name": "Jeju Island",
+    "category": "Wonders",
+    "region": "South Korea",
+    "continent": "Asia",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "The volcanic island includes Hallasan and lava tubes.",
+    "maps": [
+      [
+        832.8,
+        152.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        398.8,
+        152.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-komodo",
+    "name": "Komodo National Park",
+    "category": "Wonders",
+    "region": "Indonesia",
+    "continent": "Asia",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "The park protects islands that are home to Komodo dragons.",
+    "maps": [
+      [
+        830.8,
+        287.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        374,
+        287.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-puerto-princesa",
+    "name": "Puerto Princesa Underground River",
+    "category": "Wonders",
+    "region": "Philippines",
+    "continent": "Asia",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "This river flows through a limestone cave toward the sea.",
+    "maps": [
+      [
+        828.7,
+        227.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        372.6,
+        227.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-table-mountain",
+    "name": "Table Mountain",
+    "category": "Wonders",
+    "region": "South Africa",
+    "continent": "Africa",
+    "collection": "New7Wonders of Nature",
+    "source": "https://nature.new7wonders.com/wonders/",
+    "fact": "The flat-topped mountain overlooks Cape Town.",
+    "maps": [
+      [
+        548.3,
+        369.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        115.3,
+        369.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-giza",
+    "name": "Great Pyramid of Giza",
+    "category": "Wonders",
+    "region": "Egypt",
+    "continent": "Africa",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The pyramid was built for Khufu and is the only ancient wonder still standing.",
+    "maps": [
+      [
+        582.8,
+        163.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        144,
+        163.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-babylon",
+    "name": "Hanging Gardens of Babylon",
+    "category": "Wonders",
+    "region": "Iraq (traditional association)",
+    "continent": "Asia",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The gardens are described in ancient accounts. Their existence and location remain uncertain.",
+    "maps": [
+      [
+        617.2,
+        155.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        182,
+        155.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-olympia",
+    "name": "Statue of Zeus at Olympia",
+    "category": "Wonders",
+    "region": "Greece",
+    "continent": "Europe",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The statue once stood inside the Temple of Zeus at Olympia.",
+    "maps": [
+      [
+        556,
+        138.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        129,
+        138.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-artemis",
+    "name": "Temple of Artemis at Ephesus",
+    "category": "Wonders",
+    "region": "Türkiye",
+    "continent": "Asia",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The sanctuary was dedicated to Artemis. Ruins remain at the site.",
+    "maps": [
+      [
+        570.7,
+        137.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        144.2,
+        137.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-halicarnassus",
+    "name": "Mausoleum at Halicarnassus",
+    "category": "Wonders",
+    "region": "Türkiye",
+    "continent": "Asia",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The monument housed the tomb of Mausolus at what is now Bodrum.",
+    "maps": [
+      [
+        571.1,
+        140.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        143.1,
+        140.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-rhodes",
+    "name": "Colossus of Rhodes",
+    "category": "Wonders",
+    "region": "Greece",
+    "continent": "Europe",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The bronze statue represented Helios. The island marker does not locate the lost statue precisely.",
+    "maps": [
+      [
+        573.4,
+        142.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        144.4,
+        142.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "wonder-alexandria",
+    "name": "Lighthouse of Alexandria",
+    "category": "Wonders",
+    "region": "Egypt",
+    "continent": "Africa",
+    "collection": "Seven Wonders of the Ancient World",
+    "source": "https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/",
+    "fact": "The Pharos lighthouse guided ships into the ancient Egyptian port.",
+    "maps": [
+      [
+        579.2,
+        159.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        142.1,
+        159.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  }
+]

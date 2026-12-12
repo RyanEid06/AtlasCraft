@@ -119,11 +119,16 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
         app.learning.introduce(SkillIntroduction("country.${country.code}.$skill", System.currentTimeMillis()))
     }
 
+    fun introduceFeature(skill: String) = persist {
+        app.learning.introduce(SkillIntroduction(skill, System.currentTimeMillis()))
+    }
+
     fun rename(name: String) = persist { app.preferences.rename(name) }
     fun setTheme(choice: ThemeChoice) = persist { app.preferences.setTheme(choice) }
     fun setQuizSound(enabled: Boolean) = persist { app.preferences.setQuizSound(enabled) }
     fun setAutoAdvance(enabled: Boolean) = persist { app.preferences.setAutoAdvance(enabled) }
     fun setDailyGoal(goal: Int) = persist { app.preferences.setDailyGoal(goal) }
+    fun setDailyFocus(focus: com.ryaneid.atlascraft.nativev2.domain.DailyFocus) = persist { app.preferences.setDailyFocus(focus) }
     fun setReminder(minute: Int?) = persist {
         app.preferences.setReminder(minute)
         scheduleReminder(app, minute)

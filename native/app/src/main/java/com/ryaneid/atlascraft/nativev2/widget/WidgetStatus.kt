@@ -38,6 +38,8 @@ fun widgetStatus(
             WidgetStatus(MascotMood.WORRIED, "Keep your $streak-day streak going, $name.", primary)
         missedDay ->
             WidgetStatus(MascotMood.SAD, "Let’s start again, $name.", primary)
+        !activeToday && hour >= 22 ->
+            WidgetStatus(MascotMood.ENCOURAGING, "There’s still time to learn, $name.", primary)
         hour < 6 || hour >= 22 ->
             WidgetStatus(MascotMood.SLEEPING, "Rest up for tomorrow, $name.", primary)
         hour < 11 ->

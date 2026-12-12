@@ -1,0 +1,366 @@
+[
+  {
+    "id": "mountain-peaks-1159105715",
+    "name": "Mount Everest",
+    "category": "Mountain peaks",
+    "region": "Nepal and China",
+    "continent": "Asia",
+    "elevationM": 8848,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        732.5,
+        169.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        291.2,
+        169.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-1159105729",
+    "name": "K2",
+    "category": "Mountain peaks",
+    "region": "Pakistan and China",
+    "continent": "Asia",
+    "elevationM": 8611,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        699.4,
+        144.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        269.4,
+        144.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-1159105823",
+    "name": "Kangchenjunga",
+    "category": "Mountain peaks",
+    "region": "Nepal and India",
+    "continent": "Asia",
+    "elevationM": 8586,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        736,
+        170.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        294.3,
+        170.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-lhotse",
+    "name": "Lhotse",
+    "category": "Mountain peaks",
+    "region": "Nepal and China",
+    "continent": "Asia",
+    "elevationM": 8516,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        732.5,
+        169.9,
+        30,
+        23,
+        ""
+      ],
+      [
+        291.2,
+        169.9,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-makalu",
+    "name": "Makalu",
+    "category": "Mountain peaks",
+    "region": "Nepal and China",
+    "continent": "Asia",
+    "elevationM": 8485,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        733,
+        170.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        291.5,
+        170.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-cho-oyu",
+    "name": "Cho Oyu",
+    "category": "Mountain peaks",
+    "region": "Nepal and China",
+    "continent": "Asia",
+    "elevationM": 8188,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        731.7,
+        169.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        290.5,
+        169.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-1159105705",
+    "name": "Dhaulagiri I",
+    "category": "Mountain peaks",
+    "region": "Nepal",
+    "continent": "Asia",
+    "elevationM": 8167,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        722.9,
+        167.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        282.4,
+        167.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-manaslu",
+    "name": "Manaslu",
+    "category": "Mountain peaks",
+    "region": "Nepal",
+    "continent": "Asia",
+    "elevationM": 8163,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        725.8,
+        168,
+        30,
+        23,
+        ""
+      ],
+      [
+        285.2,
+        168,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-1159105791",
+    "name": "Nanga Parbat",
+    "category": "Mountain peaks",
+    "region": "Pakistan",
+    "continent": "Asia",
+    "elevationM": 8125,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        694.8,
+        146.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        263.8,
+        146.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-annapurna-i",
+    "name": "Annapurna I",
+    "category": "Mountain peaks",
+    "region": "Nepal",
+    "continent": "Asia",
+    "elevationM": 8091,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        723.8,
+        167.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        283.2,
+        167.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-gasherbrum-i",
+    "name": "Gasherbrum I",
+    "category": "Mountain peaks",
+    "region": "Pakistan and China",
+    "continent": "Asia",
+    "elevationM": 8080,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        700,
+        144.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        269.7,
+        144.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-broad-peak",
+    "name": "Broad Peak",
+    "category": "Mountain peaks",
+    "region": "Pakistan and China",
+    "continent": "Asia",
+    "elevationM": 8051,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        699.6,
+        144.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        269.5,
+        144.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-gasherbrum-ii",
+    "name": "Gasherbrum II",
+    "category": "Mountain peaks",
+    "region": "Pakistan and China",
+    "continent": "Asia",
+    "elevationM": 8034,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        699.9,
+        144.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        269.7,
+        144.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "mountain-peaks-shishapangma",
+    "name": "Shishapangma",
+    "category": "Mountain peaks",
+    "region": "China",
+    "continent": "Asia",
+    "elevationM": 8027,
+    "collection": "The 14 eight-thousanders",
+    "source": "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
+    "maps": [
+      [
+        729.2,
+        168.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        288.3,
+        168.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  }
+]

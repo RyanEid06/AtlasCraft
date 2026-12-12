@@ -1,5 +1,15 @@
 # AtlasCraft Codex worklog
 
+## Final implementation specification
+
+- Base `468960489c02ecc52f6803aca241dfa1a6c5e564`, one local worktree on `main`. Both local refs and the live `refs/heads/main` matched before edits. `APK/` and `Codex/` were already untracked and are user inputs. The latest direct instruction supersedes the branch name in the specification.
+- Canonical requirements are in `Codex/AtlasCraft_Final_Codex_Prompt.md`. The eight approved references are stored as numbered PNGs in `Codex/`: Home, puzzle, map quiz, practice, challenge, Atlas, Progress, widgets. Original HTML remains in Downloads. Neither geometry nor flags need replacement.
+- Implemented skill-aware daily introductions, exact country and physical skill filtering, independent composite evidence, non-credit skip/hint-only rounds, shelved/abandoned sessions, activity markers, one-time assignment rewards and a bounded compressed backup format. Version 2.0 increments the APK version code to 2 and migrates Room 5→6→7 without deleting old rows.
+- Added the three wonders lists, the 14 classic eight-thousanders, six reference-length rivers, audited segment grouping, statistics and feature modes, multi-mode sets and focused daily learning. Light-only Home, Atlas, Practice and Progress use the existing country map renderer and native architecture. Preferences live in Progress.
+- Existing SDK and JDK 21 compiled native debug, unsigned release and instrumentation packages. Native Gradle passed unit tests and lint, and the first shell and curriculum build passed nine instrumentation tests offline on disposable `steadfast-qa-api37`, serial `emulator-5562`. The legacy scripts passed 14 tests, TypeScript and the Vite build. Final runtime evidence is under `native/build/final-qa/`.
+- The historical native and legacy `main` workflows were green at base in runs `49013266071` and `49013266061`. The downloaded prior GitHub APK and the local debug APK have different signing certificates. Same-package in-place upgrade from the earlier GitHub artifact therefore needs its original key. Release signing and HTML map redistribution rights remain open.
+- The existing local Graphify index has partial Gradle/XML coverage. Its normal launcher fails with `uv trampoline failed to canonicalize script path`; source and test checks are available. Next check is to run the final instrumentation suite and UI smoke, then checkpoint and verify CI for the new `main`.
+
 ## Objective and status
 
 - The approved native rebuild reached Phase 9 release preparation. Phase 0–2 checkpoints are `5f49f94`, `2b07936`, and `6d272c5`. See the [audit and implementation plan](ATLASCRAFT_NATIVE_PLAN.md).

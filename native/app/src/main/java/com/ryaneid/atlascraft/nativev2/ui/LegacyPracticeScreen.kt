@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
@@ -19,8 +20,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,13 +45,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.domain.Country
-import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.PracticeAnswerKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
+import com.ryaneid.atlascraft.nativev2.domain.PracticeDifficulty
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
-import com.ryaneid.atlascraft.nativev2.domain.practicePool
-import com.ryaneid.atlascraft.nativev2.domain.resolveCountryName
+import com.ryaneid.atlascraft.nativev2.domain.ordinaryModes
+import com.ryaneid.atlascraft.nativev2.domain.standaloneModes
+import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.domain.physicalModes
 import kotlinx.coroutines.delay
 
@@ -72,10 +74,10 @@ fun LegacyPracticeScreen(
         scroll.scrollTo(0)
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Practice", style = MaterialTheme.typography.headlineMedium)
+        if (current == null) Text("Practice", style = MaterialTheme.typography.headlineMedium)
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         when {
             countries.isEmpty() -> Text("Opening the country catalog…")
@@ -91,65 +93,122 @@ fun LegacyPracticeScreen(
 private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, busy: Boolean) {
     val sets by model.sets.collectAsStateWithLifecycle()
     val records by model.setRecords.collectAsStateWithLifecycle()
+    val paused by model.pausedRounds.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(PracticeMode.CAPITAL_MATCH) }
     var scopeValue by rememberSaveable { mutableStateOf("[]") }
     var roundLength by rememberSaveable { mutableStateOf(10) }
-    var countrySelection by rememberSaveable { mutableStateOf("") }
+    var itemQuery by rememberSaveable { mutableStateOf("") }
+    var itemKeys by rememberSaveable { mutableStateOf("[]") }
+    var extraModeKeys by rememberSaveable { mutableStateOf("[]") }
     var focus by rememberSaveable { mutableStateOf(PracticeFocus.ALL) }
+    var difficulty by rememberSaveable { mutableStateOf(PracticeDifficulty.STANDARD) }
+    var oneMinute by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var name by rememberSaveable { mutableStateOf("") }
-    var showMode by remember { mutableStateOf(false) }
+    var category by rememberSaveable { mutableStateOf("Quick modes") }
+    var configuring by rememberSaveable { mutableStateOf(false) }
     var showRegions by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SavedPracticeSet?>(null) }
     val scopes = remember(scopeValue) { decodeScopes(scopeValue) }
-    val selections = remember(countries, countrySelection) {
-        countrySelection.split(',').map(String::trim).filter(String::isNotEmpty).associateWith { label ->
-            countries.firstOrNull { it.code.equals(label, ignoreCase = true) } ?: resolveCountryName(label, countries)
+    val codes = remember(itemKeys) { decodeScopes(itemKeys) }
+    val extras = remember(extraModeKeys) { decodeScopes(extraModeKeys).mapTo(mutableSetOf(), PracticeMode::valueOf) }
+    val config = PracticeConfig(mode, scopes, roundLength.takeIf { it > 0 }, codes, focus, extras, difficulty, oneMinute)
+    val physical = mode in physicalModes || extras.any { it in physicalModes }
+    val countryMode = mode !in physicalModes || extras.any { it !in physicalModes }
+    var features by remember { mutableStateOf<List<GeographyFeature>>(emptyList()) }
+    LaunchedEffect(configuring, physical, showFilters) {
+        if (configuring && physical && showFilters && features.isEmpty()) features = model.practiceFeatures()
+    }
+    var available by remember(config) { mutableStateOf<Int?>(null) }
+    val skills by model.skills.collectAsStateWithLifecycle()
+    val preset by model.preset.collectAsStateWithLifecycle()
+    LaunchedEffect(preset) {
+        preset?.let {
+            mode = it.mode
+            scopeValue = encodeScopes(it.scopes)
+            itemKeys = encodeScopes(it.countryCodes)
+            extraModeKeys = encodeScopes(it.additionalModes.mapTo(mutableSetOf()) { mode -> mode.name })
+            focus = it.focus
+            difficulty = it.difficulty
+            oneMinute = it.oneMinute
+            roundLength = it.questionCount ?: 0
+            configuring = true
+            showFilters = it.countryCodes.isNotEmpty()
+            model.consumePreset()
         }
     }
-    val unresolved = selections.filterValues { it == null }.keys
-    val codes = selections.values.filterNotNull().mapTo(mutableSetOf()) { it.code }
-    val config = PracticeConfig(mode, scopes, roundLength.takeIf { it > 0 }, codes, focus)
-    val physical = mode in physicalModes
-    val available = remember(countries, config) { practicePool(countries, config).size }
+    LaunchedEffect(configuring, config, countries, skills) {
+        if (configuring) available = model.previewCount(countries, config)
+    }
     val continents = remember(countries) { countries.groupBy { it.continent } }
     fun toggleScope(value: String) {
         scopeValue = encodeScopes(if (value in scopes) scopes - value else scopes + value)
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("New round", style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = { showMode = true }) { Text(mode.title) }
-            DropdownMenu(expanded = showMode, onDismissRequest = { showMode = false }) {
-                PracticeMode.entries.filter { it != PracticeMode.REVIEW && DailyKind.entries.none { daily -> daily.mode == it } }.forEach { item ->
-                    DropdownMenuItem(text = { Text(item.title) }, onClick = {
-                        mode = item
-                        if (item in physicalModes) {
-                            scopeValue = "[]"
-                            countrySelection = ""
-                            focus = PracticeFocus.ALL
-                            showFilters = false
-                        }
-                        showMode = false
-                    })
+    if (!configuring) {
+        if (paused.isNotEmpty()) {
+            Text("Paused rounds", style = MaterialTheme.typography.titleMedium)
+            paused.forEach { round ->
+                TextButton(onClick = { model.resumeStored(countries, round.id) }, enabled = !busy) {
+                    Text("${round.setName ?: PracticeMode.valueOf(round.mode).title} · ${round.position} of ${round.total}")
                 }
             }
-            if (!physical) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        }
+        val groups = remember {
+            val quick = listOf(PracticeMode.FIND_COUNTRY, PracticeMode.FLAG_TO_COUNTRY, PracticeMode.CAPITAL_MATCH,
+                PracticeMode.TYPE_ALL, PracticeMode.HIGHER_LOWER, PracticeMode.SURVIVAL)
+            mapOf(
+                "Quick modes" to quick,
+                "Countries" to ordinaryModes.filter { it in setOf(PracticeMode.FIND_COUNTRY, PracticeMode.NAME_HIGHLIGHT,
+                    PracticeMode.TYPE_HIGHLIGHT, PracticeMode.IDENTIFY_REGION, PracticeMode.SILHOUETTE,
+                    PracticeMode.NEIGHBOR, PracticeMode.TYPE_ALL, PracticeMode.MYSTERY) },
+                "Flags" to ordinaryModes.filter { it.name.contains("FLAG") },
+                "Capitals" to ordinaryModes.filter { it.name.contains("CAPITAL") },
+                "Physical" to ordinaryModes.filter { it in physicalModes },
+                "All modes" to ordinaryModes,
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            groups.keys.forEach { group ->
+                FilterChip(category == group, onClick = { category = group }, label = { Text(group) })
+            }
+        }
+        groups.getValue(category).chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { item ->
+                    Card(onClick = {
+                        if ((mode in physicalModes) != (item in physicalModes)) itemKeys = "[]"
+                        mode = item
+                        extraModeKeys = "[]"
+                        configuring = true
+                    }, modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                        Text(item.title, Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+        OutlinedButton(onClick = { configuring = true }) { Text("Customize practice") }
+    }
+    if (configuring) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = { configuring = false }) { Text("Browse modes") }
+            Text(mode.title, style = MaterialTheme.typography.titleLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick = { scopeValue = "[]" }) { Text("World") }
                 TextButton(onClick = { scopeValue = encodeScopes(setOf("c:North America", "c:South America")) }) { Text("Americas") }
                 TextButton(onClick = { scopeValue = encodeScopes(setOf("c:Europe", "c:Asia")) }) { Text("Europe + Asia") }
             }
-            if (!physical) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 continents.keys.forEach { label ->
                     val key = "c:$label"
                     FilterChip(selected = key in scopes, onClick = { toggleScope(key) }, label = { Text(label) })
                 }
             }
-            if (!physical) TextButton(onClick = { showRegions = !showRegions }) {
+            TextButton(onClick = { showRegions = !showRegions }) {
                 Text(if (showRegions) "Hide subregions" else "Choose subregions")
             }
-            if (!physical && showRegions) {
+            if (showRegions) {
                 for ((continent, members) in continents) {
                     val subregions = members.map { it.subregion }.distinct()
                     if (subregions.size < 2) continue
@@ -162,20 +221,58 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                     }
                 }
             }
-            if (!physical) TextButton(onClick = { showFilters = !showFilters }) {
+            TextButton(onClick = { showFilters = !showFilters }) {
                 Text(if (showFilters) "Hide practice filters" else "Choose practice filters")
             }
-            if (!physical && showFilters) {
+            if (showFilters) {
+                if (mode !in standaloneModes) {
+                    Text("Additional modes", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ordinaryModes.filter { it != mode && it !in standaloneModes }.forEach { item ->
+                            FilterChip(item in extras, onClick = {
+                                extraModeKeys = encodeScopes(if (item in extras) extras.map { it.name }.toSet() - item.name
+                                    else extras.map { it.name }.toSet() + item.name)
+                            }, label = { Text(item.title) })
+                        }
+                    }
+                }
                 OutlinedTextField(
-                    countrySelection, { countrySelection = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Country names or codes, separated by commas") },
-                    isError = unresolved.isNotEmpty(),
+                    itemQuery, { itemQuery = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Search items to include") }, singleLine = true,
                 )
-                if (unresolved.isNotEmpty()) Text("Unrecognized: ${unresolved.joinToString(", ")}")
+                val entries = remember(countries, features, physical, countryMode) {
+                    (if (countryMode) countries.map { it.code to it.name } else emptyList()) +
+                        (if (physical) features.map { it.id to it.name } else emptyList())
+                }
+                val matches = remember(entries, itemQuery, codes) {
+                    val term = normalize(itemQuery)
+                    entries.filter { it.first in codes } +
+                        if (term.isBlank()) emptyList() else entries.asSequence()
+                            .filter { (id, label) -> id !in codes && (normalize(label).contains(term) || normalize(id) == term) }
+                            .take(8).toList()
+                }
+                Text(if (codes.isEmpty()) "Dynamic set · all eligible items" else "Fixed items · ${codes.size} selected")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    matches.forEach { (id, label) ->
+                        FilterChip(id in codes, onClick = { itemKeys = encodeScopes(if (id in codes) codes - id else codes + id) },
+                            label = { Text(label) })
+                    }
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     PracticeFocus.entries.forEach { item ->
                         FilterChip(selected = focus == item, onClick = { focus = item }, label = { Text(item.label) })
                     }
+                }
+                if (mode.answerKind in setOf(PracticeAnswerKind.CHOICE, PracticeAnswerKind.NUMBER) || extras.isNotEmpty()) {
+                    Text("Difficulty", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PracticeDifficulty.entries.forEach { filter ->
+                            FilterChip(difficulty == filter, onClick = { difficulty = filter }, label = { Text(filter.label) })
+                        }
+                    }
+                }
+                if (mode !in standaloneModes) {
+                    FilterChip(oneMinute, onClick = { oneMinute = !oneMinute }, label = { Text("60-second timer") })
                 }
             }
             if (mode != PracticeMode.TYPE_ALL && mode != PracticeMode.TYPE_ALL_CAPITALS) {
@@ -187,18 +284,23 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                     }
                 }
             }
-            if (!physical) Text(if (focus == PracticeFocus.ALL) "$available countries available" else "$available countries before skill filtering")
-            Button(enabled = !busy && available > 0 && unresolved.isEmpty(),
+            Text(when (available) {
+                null -> "Checking eligible questions…"
+                0 -> "No eligible questions match these settings."
+                1 -> "1 question in this round"
+                else -> "$available questions in this round"
+            })
+            Button(enabled = !busy && (available ?: 0) > 0,
                 onClick = { model.start(countries, config) }) { Text("Start round") }
         }
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    if (configuring) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (editing == null) "Save this setup" else "Edit practice set", style = MaterialTheme.typography.titleLarge)
             OutlinedTextField(name, { if (it.length <= 60) name = it }, Modifier.fillMaxWidth(),
                 label = { Text("Set name") }, singleLine = true)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(enabled = !busy && name.isNotBlank() && available > 0 && unresolved.isEmpty(), onClick = {
+                Button(enabled = !busy && name.isNotBlank() && (available ?: 0) > 0, onClick = {
                     model.saveSet(editing, name, config)
                     editing = null
                     name = ""
@@ -207,7 +309,8 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             }
         }
     }
-    if (sets.isNotEmpty()) Text("Saved sets", style = MaterialTheme.typography.titleLarge)
+    Text("Saved sets", style = MaterialTheme.typography.titleLarge)
+    if (sets.isEmpty()) TextButton(onClick = { configuring = true }) { Text("Create a set") }
     for (set in sets) {
         val setConfig = remember(set) { savedConfig(set) }
         val setMode = setConfig.mode
@@ -216,11 +319,11 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(set.name, style = MaterialTheme.typography.titleLarge)
-                Text(setMode.title)
+                Text((listOf(setMode) + setConfig.additionalModes).joinToString(" · ") { it.title })
                 if (setScopes.isEmpty()) Text("World")
                 else Text(setScopes.joinToString(" · ") { it.substringAfter(':').substringAfterLast('|') })
                 if (setConfig.countryCodes.isNotEmpty()) {
-                    Text(countries.filter { it.code in setConfig.countryCodes }.joinToString(", ") { it.name })
+                    Text("${setConfig.countryCodes.size} fixed items")
                 }
                 if (setConfig.focus != PracticeFocus.ALL) Text(setConfig.focus.label)
                 record?.let {
@@ -233,12 +336,16 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                     TextButton(onClick = {
                         mode = setMode
                         scopeValue = encodeScopes(setScopes)
-                        countrySelection = setConfig.countryCodes.joinToString(", ")
+                        itemKeys = encodeScopes(setConfig.countryCodes)
+                        extraModeKeys = encodeScopes(setConfig.additionalModes.mapTo(mutableSetOf()) { it.name })
                         focus = setConfig.focus
+                        difficulty = setConfig.difficulty
+                        oneMinute = setConfig.oneMinute
                         if (setConfig.countryCodes.isNotEmpty() || focus != PracticeFocus.ALL) showFilters = true
                         roundLength = set.length
                         editing = set.id
                         name = set.name
+                        configuring = true
                     }) { Text("Edit") }
                     TextButton(enabled = !busy, onClick = { model.duplicate(set) }) { Text("Duplicate") }
                     TextButton(enabled = !busy, onClick = { deleting = set }) { Text("Delete") }
@@ -272,20 +379,21 @@ private fun LivePractice(
     var input by rememberSaveable(run.row.id, run.row.position) { mutableStateOf("") }
     var showHint by rememberSaveable { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         TextButton(enabled = !busy, onClick = model::togglePause) { Text(if (run.paused) "Resume" else "Pause") }
-        if (!run.daily) TextButton(enabled = !busy, onClick = { discard = true }) { Text("End round") }
+        TextButton(enabled = !busy, onClick = model::shelve) { Text("Save for later") }
+        TextButton(enabled = !busy, onClick = { discard = true }) { Text("End round") }
     }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },
             title = { Text("End this round?") },
-            text = { Text(if (run.typeAll) "See the countries you missed." else "Progress from this active round will be removed.") },
+            text = { Text(if (run.typeAll) "See the items you missed." else "Your answers stay in your learning history.") },
             confirmButton = {
                 TextButton(onClick = {
                     if (run.typeAll) model.finishTyping() else model.discard()
                     discard = false
-                }) { Text(if (run.typeAll) "Reveal missed countries" else "Discard round") }
+                }) { Text(if (run.typeAll) "Reveal missed items" else "Leave round") }
             },
             dismissButton = { TextButton(onClick = { discard = false }) { Text("Continue") } },
         )
@@ -395,7 +503,7 @@ private fun LivePractice(
         geography.geometry?.let { geometry ->
             QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries,
                 MapHighlights(
-                    selection = question.highlightedCode,
+                    selection = question.highlightedCode ?: question.answer.takeIf { map && run.row.guided && feedback == null },
                     correct = if (feedback == null) null else if (question.mode == PracticeMode.NEIGHBOR) question.answer
                         else question.subjectId,
                     incorrect = feedback?.submitted?.takeIf { map && !feedback.correct },
@@ -403,6 +511,9 @@ private fun LivePractice(
                 onSelect = { if (map && feedback == null && !busy) model.submit(it, sound) },
             )
         } ?: Text(if (geography.failed) "The map couldn’t open" else "Opening the map…")
+    }
+    if (map && feedback == null && !run.row.guided) {
+        TextButton(enabled = !busy, onClick = model::enableQuestionHint) { Text("Hint") }
     }
     if (feedback == null) {
         when (question.mode.answerKind) {
@@ -427,7 +538,7 @@ private fun LivePractice(
             PracticeAnswerKind.MAP -> Unit
             PracticeAnswerKind.NUMBER -> {
                 OutlinedTextField(input, { if (it.length <= 22) input = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Population estimate") }, singleLine = true,
+                    label = { Text("Your estimate") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Button(enabled = !busy && input.isNotBlank(), onClick = { model.submit(input, sound) }) { Text("Check estimate") }
             }
@@ -450,10 +561,24 @@ private fun LivePractice(
         }
         TextButton(enabled = !busy, onClick = { model.submit(null, sound) }) { Text("Skip question") }
     } else {
-        Text(if (feedback.correct) "Correct · ${feedback.points} points" else "Answer: ${feedback.expected}",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (feedback.correct) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
-        Button(enabled = !busy, onClick = model::next) {
+        val positive = Color(0xFF0B765A)
+        Card(colors = CardDefaults.cardColors(containerColor = if (feedback.correct) Color(0xFFE1F5EC)
+            else MaterialTheme.colorScheme.errorContainer)) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val title = when {
+                    feedback.correct && run.row.mode == PracticeMode.DAILY_REPLAY.name -> "Correct"
+                    feedback.correct -> "Correct · ${feedback.points} points"
+                    feedback.submitted == null -> "Skipped"
+                    else -> "Incorrect"
+                }
+                Text(title, style = MaterialTheme.typography.titleMedium,
+                    color = if (feedback.correct) positive else MaterialTheme.colorScheme.onErrorContainer)
+                if (!feedback.correct) feedback.submitted?.let { Text("Your answer · $it") }
+                Text("Answer · ${feedback.expected}")
+                if (run.row.guided) Text("Practiced with a hint")
+            }
+        }
+        Button(enabled = !busy, onClick = model::next, modifier = Modifier.fillMaxWidth()) {
             Text(if (run.row.position + 1 == run.row.total) "See results" else "Next question")
         }
     }
@@ -465,6 +590,7 @@ private fun PracticeResult(
     model: PracticeViewModel, busy: Boolean,
 ) {
     Text("Round results", style = MaterialTheme.typography.titleLarge)
+    if (run.row.abandoned) Text("This round earned no XP or streak credit. Submit at least one independent answer to qualify.")
     if (run.timed && run.row.position < run.row.total) Text("Time expired")
     if (run.survival && run.attempts.lastOrNull()?.correct == false) Text("Survival ended after a missed answer")
     Text("${run.row.correct} / ${run.row.total} correct · ${run.row.score} points")

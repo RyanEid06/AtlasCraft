@@ -15,7 +15,10 @@ import androidx.room.Upsert
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import com.ryaneid.atlascraft.nativev2.domain.RecallState
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
+import com.ryaneid.atlascraft.nativev2.domain.canonicalSkillId
+import com.ryaneid.atlascraft.nativev2.domain.featureAliases
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "practice_set")
@@ -47,6 +50,8 @@ data class PracticeSessionRow(
     val startedAt: Long,
     val endedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val guided: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val abandoned: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val shelved: Boolean = false,
 )
 
 @Entity(
@@ -73,6 +78,7 @@ data class PracticeAttemptRow(
 )
 
 data class PracticeSetRecord(val setId: String, val completions: Int, val bestScore: Int, val bestAccuracy: Int)
+data class PausedPracticeRound(val id: String, val mode: String, val setName: String?, val position: Int, val total: Int)
 
 data class PracticeHistoryRow(
     val id: String,
@@ -83,6 +89,7 @@ data class PracticeHistoryRow(
     val correct: Int,
     val score: Int,
     val bestStreak: Int,
+    val endedAt: Long,
 )
 
 @Dao
@@ -98,33 +105,43 @@ abstract class PracticeDao {
     @Query(
         "SELECT setId, COUNT(*) AS completions, MAX(score) AS bestScore, " +
             "MAX(CASE WHEN total > 0 THEN (correct * 100 / total) ELSE 0 END) AS bestAccuracy " +
-            "FROM practice_session WHERE endedAt IS NOT NULL AND setId IS NOT NULL GROUP BY setId",
+            "FROM practice_session WHERE endedAt IS NOT NULL AND abandoned = 0 AND setId IS NOT NULL GROUP BY setId",
     )
     abstract fun setRecords(): Flow<List<PracticeSetRecord>>
 
     @Query(
-        "SELECT id, mode, setName, scopeKeys, total, correct, score, bestStreak " +
-            "FROM practice_session WHERE endedAt IS NOT NULL ORDER BY endedAt DESC, id",
+        "SELECT id, mode, setName, scopeKeys, total, correct, score, bestStreak, endedAt " +
+            "FROM practice_session WHERE endedAt IS NOT NULL AND abandoned = 0 AND mode != 'DAILY_REPLAY' ORDER BY endedAt DESC, id",
     )
     abstract fun history(): Flow<List<PracticeHistoryRow>>
 
-    @Query("SELECT * FROM practice_session WHERE id = :id AND endedAt IS NOT NULL")
+    @Query("SELECT * FROM practice_session WHERE id = :id AND endedAt IS NOT NULL AND abandoned = 0")
     abstract suspend fun completed(id: String): PracticeSessionRow?
+
+    @Query("SELECT * FROM practice_session WHERE id = :id")
+    abstract suspend fun session(id: String): PracticeSessionRow?
 
     @Query(
         "SELECT COUNT(DISTINCT a.targetCode) FROM practice_attempt a JOIN practice_session s ON s.id = a.sessionId " +
-            "WHERE a.correct = 1 AND s.endedAt IS NOT NULL AND s.mode IN (:modes)",
+            "WHERE a.correct = 1 AND s.endedAt IS NOT NULL AND s.abandoned = 0 AND s.mode IN (:modes)",
     )
     abstract fun uniqueCorrect(modes: List<String>): Flow<Int>
 
     @Query(
         "SELECT COUNT(a.sessionId) AS total, COALESCE(SUM(a.correct), 0) AS correct " +
-            "FROM practice_attempt a",
+            "FROM practice_attempt a JOIN practice_session s ON s.id = a.sessionId " +
+            "WHERE a.submitted IS NOT NULL AND s.mode != 'DAILY_REPLAY'",
     )
     abstract fun totals(): Flow<AttemptTotals>
 
-    @Query("SELECT * FROM practice_session WHERE endedAt IS NULL ORDER BY startedAt DESC LIMIT 1")
+    @Query("SELECT * FROM practice_session WHERE endedAt IS NULL AND shelved = 0 ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun resumable(): PracticeSessionRow?
+
+    @Query("""
+        SELECT id, mode, setName, position, total FROM practice_session
+        WHERE endedAt IS NULL AND shelved = 1 ORDER BY startedAt DESC
+    """)
+    abstract fun pausedRounds(): Flow<List<PausedPracticeRound>>
 
     @Query("SELECT * FROM practice_attempt WHERE sessionId = :sessionId ORDER BY position")
     abstract suspend fun answers(sessionId: String): List<PracticeAttemptRow>
@@ -142,8 +159,14 @@ abstract class PracticeDao {
     @Query("SELECT * FROM skill_review ORDER BY answeredAt DESC, sessionId, position DESC LIMIT 50")
     abstract fun recentReviews(): Flow<List<SkillReview>>
 
+    @Query("SELECT DISTINCT skillId FROM skill_review WHERE answeredAt >= :cutoff AND outcome != 'OMITTED'")
+    abstract suspend fun practicedSince(cutoff: Long): List<String>
+
     @Query("SELECT * FROM skill_progress WHERE skillId = :id")
     abstract suspend fun skill(id: String): SkillProgress?
+
+    @Query("SELECT * FROM skill_progress WHERE skillId IN (:ids) ORDER BY intervalStep, dueDay LIMIT 1")
+    abstract suspend fun leastAdvancedSkill(ids: List<String>): SkillProgress?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertReview(review: SkillReview): Long
@@ -165,6 +188,9 @@ abstract class PracticeDao {
     @Query("SELECT * FROM daily_assignment WHERE day = :day AND kind = :kind")
     abstract suspend fun assignment(day: Long, kind: DailyKind): DailyAssignment?
 
+    @Query("SELECT * FROM daily_assignment WHERE day < :day AND kind = :kind ORDER BY day DESC LIMIT 1")
+    abstract suspend fun previousAssignment(day: Long, kind: DailyKind): DailyAssignment?
+
     @Query("SELECT * FROM daily_assignment WHERE sessionId = :id")
     abstract suspend fun assignmentForSession(id: String): DailyAssignment?
 
@@ -179,8 +205,24 @@ abstract class PracticeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun award(reward: DailyReward): Long
 
-    @Query("SELECT COUNT(*) FROM practice_attempt WHERE sessionId = :id AND submitted IS NOT NULL")
+    @Query("""
+        SELECT COUNT(*) FROM practice_attempt a
+        WHERE a.sessionId = :id AND a.submitted IS NOT NULL AND NOT EXISTS (
+            SELECT 1 FROM skill_review r
+            WHERE r.sessionId = a.sessionId AND r.position = a.position AND r.assisted = 1
+        )
+    """)
     abstract suspend fun scoredAttempts(id: String): Int
+
+    @Query("SELECT * FROM practice_session WHERE id = :id AND endedAt IS NULL")
+    abstract suspend fun active(id: String): PracticeSessionRow?
+
+    @Transaction
+    open suspend fun resume(id: String): PracticeSessionRow? {
+        if (resumable() != null) return null
+        val row = active(id)?.takeIf { it.shelved } ?: return null
+        return row.copy(shelved = false).also { update(it) }
+    }
 
     @Transaction
     open suspend fun advanceLesson(row: DailyAssignment, position: Int, studied: List<SkillIntroduction>) {
@@ -201,17 +243,23 @@ abstract class PracticeDao {
 
     @Transaction
     open suspend fun completeRound(row: PracticeSessionRow, time: ActivityTime) {
-        if (completed(row.id) != null) return
-        update(row)
+        if (active(row.id)?.shelved != false) return
         val assignment = assignmentForSession(row.id)
-        val day = maxOf(time.day, latestActivityDay() ?: time.day)
+        if (scoredAttempts(row.id) == 0) {
+            update(row.copy(abandoned = true))
+            assignment?.let { updateAssignment(it.copy(sessionId = null)) }
+            return
+        }
+        update(row)
+        if (row.mode == PracticeMode.DAILY_REPLAY.name) return
+        val day = time.day
+        award(DailyReward("activity:${row.id}", day, time.zone, time.instant, 0))
         if (assignment == null) {
-            if (row.correct > 0) award(DailyReward("practice:$day", day, time.zone, time.instant, 5))
+            award(DailyReward("practice:$day", day, time.zone, time.instant, 5))
             return
         }
         if (assignment.endedAt != null) return
         updateAssignment(assignment.copy(endedAt = time.instant, correct = row.correct, total = row.total))
-        if (assignment.guidedCount == 0 && scoredAttempts(row.id) == 0) return
         val xp = when (assignment.kind) {
             DailyKind.LESSON -> 15 + assignment.guidedCount * 3 + row.correct * 2
             DailyKind.PUZZLE -> 10 + row.correct * 3
@@ -223,13 +271,19 @@ abstract class PracticeDao {
     open suspend fun recordAnswer(
         session: PracticeSessionRow, answer: PracticeAttemptRow, review: SkillReview? = null, time: ActivityTime? = null,
     ): Boolean {
+        if (active(session.id)?.shelved != false) return false
         if (insertAnswer(answer) == -1L) return false
         if (review != null && insertReview(review) != -1L &&
             review.outcome != RecallOutcome.OMITTED && !review.assisted
         ) {
-            val current = skill(review.skillId)
+            val canonical = canonicalSkillId(review.skillId)
+            val current = skill(canonical) ?: if (canonical.startsWith("feature.")) {
+                val feature = canonical.removePrefix("feature.").substringBeforeLast('.')
+                val attribute = canonical.substringAfterLast('.')
+                leastAdvancedSkill(featureAliases.filterValues { it == feature }.keys.map { "feature.$it.$attribute" })
+            } else null
             val next = (current?.recall ?: RecallState()).answer(review.outcome, review.localDay, review.responseMs)
-            saveSkill(SkillProgress(review.skillId, next, current?.masteredBefore == true || next.intervalStep >= 4))
+            saveSkill(SkillProgress(canonical, next, current?.masteredBefore == true || next.intervalStep >= 4))
         }
         if (session.endedAt != null && time != null) completeRound(session, time)
         else update(session)
@@ -242,6 +296,10 @@ abstract class PracticeDao {
         completeRound(session, time)
     }
 
-    @Query("DELETE FROM practice_session WHERE id = :id AND endedAt IS NULL")
-    abstract suspend fun discard(id: String)
+    @Transaction
+    open suspend fun discard(id: String, time: Long) {
+        val row = active(id) ?: return
+        update(row.copy(endedAt = time, abandoned = true, shelved = false))
+        assignmentForSession(id)?.let { updateAssignment(it.copy(sessionId = null)) }
+    }
 }

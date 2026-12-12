@@ -80,8 +80,21 @@ class AdvancedPracticeTest {
             val review = skillReviewQuestions(countries, listOf(question.skillId), 1, Random(31),
                 PracticeReference(features = features)).single()
             assertEquals(question.subjectId, review.subjectId)
-            assertEquals(PracticeMode.IDENTIFY_FEATURE, review.mode)
+            assertEquals(PracticeMode.FIND_PEAK, review.mode)
         }
+    }
+
+    @Test
+    fun eligibilityMatchesExactSkillsAndCompositeQuestionsKeepSeparateEvidence() {
+        val due = setOf("country.AA.flag")
+        assertTrue(practiceQuestions(countries, PracticeConfig(PracticeMode.CAPITAL_MATCH), eligibleSkills = due).isEmpty())
+        assertEquals(due.single(), practiceQuestions(countries, PracticeConfig(PracticeMode.MIXED_EXAM),
+            eligibleSkills = due).single().skillId)
+        assertEquals("country.AA.capitalMatching", question(PracticeMode.MATCH_CAPITALS).skillId)
+        assertEquals("country.AA.populationComparison", question(PracticeMode.HIGHER_LOWER).skillId)
+        assertEquals("country.AA.populationRanking", question(PracticeMode.RANK_POPULATION).skillId)
+        assertEquals("country.AA.population", question(PracticeMode.ESTIMATE_POPULATION).skillId)
+        assertEquals("country.AA.flagOnMap", practiceQuestion(countries, PracticeConfig(PracticeMode.FLAG_ON_MAP), first).skillId)
     }
 
     private fun question(mode: PracticeMode) = requireNotNull(advancedQuestion(mode, first, countries, countries, reference, Random(9)))

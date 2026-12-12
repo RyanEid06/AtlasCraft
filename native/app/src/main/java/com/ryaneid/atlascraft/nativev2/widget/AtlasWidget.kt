@@ -19,6 +19,7 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.background
+import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
@@ -39,6 +40,8 @@ import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.MainActivity
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
+import com.ryaneid.atlascraft.nativev2.domain.canonicalSkillId
 import com.ryaneid.atlascraft.nativev2.domain.activityStreak
 import java.util.Calendar
 import kotlinx.coroutines.flow.combine
@@ -47,11 +50,11 @@ import kotlinx.coroutines.flow.first
 private val small = DpSize(110.dp, 110.dp)
 private val wide = DpSize(225.dp, 110.dp)
 private val tall = DpSize(225.dp, 165.dp)
-private val widgetInk = ColorProvider(day = Color(0xFF14364F), night = Color(0xFFD9F3FF))
-private val widgetSurface = ColorProvider(day = Color(0xFFE3F4FD), night = Color(0xFF16364B))
+private val widgetInk = ColorProvider(day = Color(0xFF14364F), night = Color(0xFF14364F))
+private val widgetSurface = ColorProvider(day = Color(0xFFE3F4FD), night = Color(0xFFE3F4FD))
 
 private data class WidgetData(
-    val status: WidgetStatus, val name: String, val streak: Int, val lessonDone: Boolean, val puzzleDone: Boolean, val due: Int,
+    val status: WidgetStatus, val streak: Int, val lessonDone: Boolean, val puzzleDone: Boolean, val goal: String,
 )
 
 class AtlasWidgetReceiver : GlanceAppWidgetReceiver() {
@@ -69,12 +72,16 @@ class AtlasWidget : GlanceAppWidget() {
             val today = maxOf(time.day, assignments.firstOrNull()?.day ?: time.day, rewards.firstOrNull()?.day ?: time.day)
             val lessonDone = assignments.any { it.day == today && it.kind == DailyKind.LESSON && it.endedAt != null }
             val puzzleDone = assignments.any { it.day == today && it.kind == DailyKind.PUZZLE && it.endedAt != null }
-            val active = rewards.any { it.day == today }
-            val streak = activityStreak(rewards.map { it.day }, today).current
-            val due = skills.count { (it.recall.dueDay ?: Long.MAX_VALUE) <= today }
+            val active = rewards.any { it.day == time.day }
+            val streak = activityStreak(rewards.map { it.day }, time.day).current
+            val due = skills.groupBy { canonicalSkillId(it.skillId) }.count { (id, entries) ->
+                val current = entries.firstOrNull { it.skillId == id } ?: entries.minBy { it.recall.intervalStep }
+                (current.recall.dueDay ?: Long.MAX_VALUE) <= time.day
+            }
             val status = widgetStatus(profile.name, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), streak, active,
-                missedDay = streak == 0 && rewards.isNotEmpty(), lessonDone, puzzleDone, due)
-            WidgetData(status, profile.name, streak, lessonDone, puzzleDone, due)
+                missedDay = streak == 0 && rewards.any { it.day < time.day }, lessonDone, puzzleDone, due)
+            val unit = if (profile.dailyFocus == DailyFocus.COUNTRIES) "country" else "skill"
+            WidgetData(status, streak, lessonDone, puzzleDone, "${profile.dailyGoal} $unit goal")
         }
         val initial = data.first()
         provideContent {
@@ -91,6 +98,19 @@ private fun AtlasWidgetContent(data: WidgetData) {
     val large = bounds.width >= wide.width
     val detailed = bounds.height >= tall.height
     val art = remember(data.status.mood) { earthMascot(data.status.mood) }
+    val launch = actionStartActivity(widgetIntent(context, data.status.primary))
+    if (!large) {
+        Column(
+            GlanceModifier.fillMaxSize().background(widgetSurface).cornerRadius(22.dp).padding(7.dp).clickable(launch),
+            verticalAlignment = Alignment.Vertical.CenterVertically,
+            horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
+        ) {
+            Image(ImageProvider(art), null, GlanceModifier.size(33.dp))
+            Text("${data.streak}-day streak", style = TextStyle(color = widgetInk, fontSize = 11.sp, fontWeight = FontWeight.Bold))
+            Text(data.status.message, maxLines = 3, style = TextStyle(color = widgetInk, fontSize = 11.sp))
+        }
+        return
+    }
     Column(
         GlanceModifier.fillMaxSize().background(widgetSurface).cornerRadius(22.dp).padding(if (large) 10.dp else 5.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically,
@@ -99,11 +119,10 @@ private fun AtlasWidgetContent(data: WidgetData) {
         Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
             Image(ImageProvider(art), contentDescription = null, modifier = GlanceModifier.size(if (large) 51.dp else 36.dp))
             Column(GlanceModifier.padding(start = if (large) 6.dp else 0.dp)) {
-                Text(if (large) data.status.message else data.name, maxLines = if (large) 2 else 1,
-                    style = TextStyle(color = widgetInk, fontSize = if (large) 14.sp else 12.sp, fontWeight = FontWeight.Bold))
+                Text(data.status.message, maxLines = 2,
+                    style = TextStyle(color = widgetInk, fontSize = 14.sp, fontWeight = FontWeight.Bold))
                 Text(
-                    if (large) "${data.streak}-day streak · ${data.due} due"
-                    else "${data.streak} ${if (data.streak == 1) "day" else "days"}",
+                    "${data.streak}-day streak · ${if (data.lessonDone) "Goal complete" else data.goal}",
                     maxLines = 1,
                     style = TextStyle(color = widgetInk, fontSize = 12.sp))
             }
@@ -118,7 +137,7 @@ private fun AtlasWidgetContent(data: WidgetData) {
             }
         } else {
             val route = data.status.primary
-            Button(route.compactLabel, actionStartActivity(widgetIntent(context, route)))
+            Button(route.compactLabel, launch)
         }
     }
 }
