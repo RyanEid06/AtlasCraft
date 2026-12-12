@@ -40,8 +40,12 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
     val categories = remember(features) { features.map { it.category }.distinct() }
     val matches = remember(features, selected, query) {
         val term = normalize(query)
-        features.filter { (selected.isEmpty() || selected == it.category) &&
-            (normalize(it.name).contains(term) || normalize(it.region.orEmpty()).contains(term)) }
+        val scoped = if (selected.isEmpty()) features else features.filter { it.category == selected }
+        if (term.isEmpty()) scoped else {
+            val (names, others) = scoped.partition { normalize(it.name).contains(term) }
+            names.sortedBy { normalize(it.name) != term } +
+                others.filter { normalize(it.region.orEmpty()).contains(term) }
+        }
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
