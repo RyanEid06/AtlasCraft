@@ -1,0 +1,366 @@
+package com.ryaneid.atlascraft.nativev2.ui
+
+import android.graphics.Paint
+import android.graphics.Path
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
+import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.MapFrame
+import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
+
+class AtlasMapState {
+    var scope by mutableStateOf("")
+        private set
+    var frame by mutableStateOf<MapFrame?>(null)
+    var selected by mutableStateOf<String?>(null)
+
+    fun chooseScope(value: String) {
+        if (scope == value) return
+        scope = value
+        frame = null
+        selected = null
+    }
+}
+
+data class MapHighlights(val selection: String? = null, val correct: String? = null, val incorrect: String? = null)
+
+private data class RegionOption(val key: String, val label: String)
+
+internal fun Country.inScope(scope: String): Boolean {
+    return scope.isEmpty() || scope == "c:$continent" || scope == "r:$continent|$subregion"
+}
+
+@Composable
+fun AtlasMapPanel(
+    map: MapContent,
+    countries: List<Country>,
+    state: AtlasMapState,
+    retry: () -> Unit,
+    openDetails: (Country) -> Unit,
+    toggleFullScreen: () -> Unit,
+    modifier: Modifier = Modifier,
+    fullScreen: Boolean = false,
+) {
+    val geometry = map.geometry
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (geometry == null) {
+            Text(if (map.failed) "AtlasCraft couldn’t open the bundled map." else "Opening the map…")
+            if (map.failed) TextButton(onClick = retry) { Text("Retry map") }
+            return@Column
+        }
+        val options = remember(countries) {
+            buildList {
+                add(RegionOption("", "World (${countries.size})"))
+                for ((continent, members) in countries.groupBy { it.continent }) {
+                    add(RegionOption("c:$continent", "$continent (${members.size})"))
+                    if (members.map { it.subregion }.distinct().size > 1) {
+                        members.groupBy { it.subregion }.forEach { (subregion, regionCountries) ->
+                            add(RegionOption("r:$continent|$subregion", "$subregion (${regionCountries.size})"))
+                        }
+                    }
+                }
+            }
+        }
+        val scope = state.scope
+        val scopes = remember(scope) { if (scope.isEmpty()) emptySet() else setOf(scope) }
+        val visible = remember(countries, scope) { countries.filter { it.inScope(scope) } }
+        val labels = remember(countries) { countries.associateBy { it.code } }
+        val paletteIndex = remember(countries, scope) {
+            val regions = if (scope.isEmpty()) countries.map { it.continent }
+                else countries.filter { it.continent == visible.firstOrNull()?.continent }.map { it.subregion }
+            regions.distinct().withIndex().associate { (index, label) -> label to index }
+        }
+        val tint = remember(labels, paletteIndex, scope) {
+            labels.mapValues { (_, country) ->
+                paletteIndex[if (scope.isEmpty()) country.continent else country.subregion] ?: 0
+            }
+        }
+        val eligible = remember(visible) { visible.mapTo(mutableSetOf()) { it.code } }
+        val mapSize = if (fullScreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(4f / 3f)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(if (fullScreen) "Map" else "Explore the map", style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = toggleFullScreen) { Text(if (fullScreen) "Exit full screen" else "Full screen") }
+        }
+        ReferenceMap(
+            geometry, scopes, tint, eligible, MapHighlights(selection = state.selected),
+            readFrame = { state.frame }, writeFrame = { state.frame = it },
+            onSelect = { state.selected = it },
+            modifier = mapSize,
+        ) {
+            var showRegions by remember { mutableStateOf(false) }
+            Button(
+                onClick = { showRegions = true },
+                modifier = Modifier.sizeIn(minHeight = 48.dp),
+                colors = mapControlColors(),
+            ) { Text(options.firstOrNull { it.key == scope }?.label ?: "Region") }
+            DropdownMenu(expanded = showRegions, onDismissRequest = { showRegions = false }) {
+                for (option in options) {
+                    DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                        state.chooseScope(option.key)
+                        showRegions = false
+                    })
+                }
+            }
+        }
+        val selected = labels[state.selected]
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.surface).padding(start = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (selected == null) Text("Tap a country to see its name", Modifier.padding(vertical = 12.dp))
+            else {
+                Text("${selected.name} · ${selected.subregion}", Modifier.weight(1f).padding(vertical = 12.dp))
+                TextButton(onClick = { openDetails(selected) }) { Text("Details") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun mapControlColors() = ButtonDefaults.buttonColors(
+    containerColor = MaterialTheme.colorScheme.surface,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+)
+
+@Composable
+private fun ReferenceMap(
+    geometry: AtlasGeometry,
+    scopes: Set<String>,
+    tint: Map<String, Int>,
+    eligible: Set<String>,
+    highlights: MapHighlights,
+    readFrame: () -> MapFrame?,
+    writeFrame: (MapFrame?) -> Unit,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier,
+    regionPicker: @Composable () -> Unit,
+) {
+    val scene = remember(geometry, scopes) { geometry.scene(scopes) }
+    val initial = remember(geometry, scopes) { geometry.frame(scopes) }
+    val backdrop = remember(scene) { scene.context.map { it.androidPath() } }
+    val shapes = remember(scene) { scene.countries.map { it.polygon?.androidPath() } }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.24f
+    val colors = remember(dark) { MapColors(dark) }
+    val control = rememberUpdatedState(onSelect)
+    var measuredSize by remember { mutableStateOf(IntSize.Zero) }
+    fun frame(width: Int, height: Int) = (readFrame() ?: initial).fit(width.toFloat() / height)
+    fun zoom(factor: Float) {
+        if (measuredSize.width > 0 && measuredSize.height > 0) {
+            writeFrame(frame(measuredSize.width, measuredSize.height).zoom(factor, 0.5f, 0.5f))
+        }
+    }
+    Box(modifier.clip(RoundedCornerShape(24.dp)).background(colors.sea).onSizeChanged { measuredSize = it }) {
+        Canvas(
+            Modifier.fillMaxSize()
+                .semantics { contentDescription = if (geometry.usesPacific(scopes)) "Pacific country map" else "World country map" }
+                .pointerInput(scene, eligible, initial) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var moving = false
+                        var pinch = false
+                        var moved = Offset.Zero
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.changes.any { it.isConsumed }) break
+                            val count = event.changes.count { it.pressed }
+                            val width = size.width
+                            val height = size.height
+                            if (width <= 0 || height <= 0) break
+                            val current = frame(width, height)
+                            if (count == 0) {
+                                if (!moving && !pinch) {
+                                    val point = current.at(down.position.x / width, down.position.y / height)
+                                    control.value(scene.hit(point, 10.5.dp.toPx() * current.width / width, eligible))
+                                }
+                                break
+                            }
+                            val pan = event.calculatePan()
+                            moved += pan
+                            if (count >= 2) {
+                                pinch = true
+                                val focus = event.calculateCentroid(useCurrent = false)
+                                val scale = event.calculateZoom()
+                                if (focus != Offset.Unspecified && scale.isFinite() && scale > 0) {
+                                    writeFrame(current.zoom(1 / scale, focus.x / width, focus.y / height)
+                                        .pan(pan.x / width, pan.y / height))
+                                }
+                            } else if (moving || pinch || moved.getDistance() > viewConfiguration.touchSlop) {
+                                val delta = if (!moving && !pinch) moved else pan
+                                moving = true
+                                writeFrame(current.pan(delta.x / width, delta.y / height))
+                            }
+                            if (moving || pinch) event.changes.forEach { it.consume() }
+                        }
+                    }
+                }
+                .pointerInput(initial) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type != PointerEventType.Scroll || size.width <= 0 || size.height <= 0) continue
+                            val change = event.changes.firstOrNull() ?: continue
+                            val scroll = change.scrollDelta.y
+                            if (scroll == 0f || change.isConsumed) continue
+                            val current = frame(size.width, size.height)
+                            val next = current.zoom(
+                                if (scroll > 0f) 1.25f else 0.8f,
+                                change.position.x / size.width, change.position.y / size.height,
+                            )
+                            writeFrame(next)
+                            change.consume()
+                        }
+                    }
+                },
+        ) {
+            if (size.width <= 0 || size.height <= 0) return@Canvas
+            val viewport = (readFrame() ?: initial).fit(size.width / size.height)
+            val scale = size.width / viewport.width
+            val border = 0.6.dp.toPx() / scale
+            val dot = 3.5.dp.toPx() / scale
+            val ring = 16.dp.toPx() / scale
+            drawIntoCanvas { canvas ->
+                val target = canvas.nativeCanvas
+                target.save()
+                try {
+                    target.scale(scale, scale)
+                    target.translate(-viewport.x, -viewport.y)
+                    fun fill(color: Color) {
+                        paint.style = Paint.Style.FILL
+                        paint.color = color.toArgb()
+                    }
+                    fun outline(color: Color, stroke: Float) {
+                        paint.style = Paint.Style.STROKE
+                        paint.color = color.toArgb()
+                        paint.strokeWidth = stroke
+                    }
+                    fun paintPath(path: Path, color: Color) {
+                        fill(color)
+                        target.drawPath(path, paint)
+                        outline(colors.line, border)
+                        target.drawPath(path, paint)
+                    }
+                    backdrop.forEach { paintPath(it, colors.context) }
+                    for ((index, country) in scene.countries.withIndex()) {
+                        val path = shapes[index] ?: continue
+                        paintPath(path, when (country.code) {
+                            highlights.correct -> colors.correct
+                            highlights.incorrect -> colors.incorrect
+                            highlights.selection -> colors.selected
+                            else -> if (country.code in eligible) colors.regions[tint[country.code] ?: 0] else colors.outside
+                        })
+                    }
+                    for (country in scene.countries) if (country.hasDot && country.code in eligible) {
+                        fill(when (country.code) {
+                            highlights.correct -> colors.correct
+                            highlights.incorrect -> colors.incorrect
+                            highlights.selection -> colors.selected
+                            else -> colors.dot
+                        })
+                        target.drawCircle(country.anchor.x, country.anchor.y, dot, paint)
+                    }
+                    val hintedCode = highlights.correct ?: highlights.selection
+                    scene.countries.firstOrNull { it.code == hintedCode && it.needsRing }?.let { country ->
+                        outline(colors.ring, 3.dp.toPx() / scale)
+                        target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
+                    }
+                } finally {
+                    target.restore()
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { regionPicker() }
+        Column(
+            Modifier.align(Alignment.TopEnd).padding(8.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            MapButton("+", "Zoom in") { zoom(0.6f) }
+            MapButton("−", "Zoom out") { zoom(1.6f) }
+            MapButton("⌂", "Fit map to region") { writeFrame(null) }
+        }
+    }
+}
+
+@Composable
+private fun MapButton(symbol: String, action: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = mapControlColors(),
+        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .semantics { contentDescription = action },
+        contentPadding = ButtonDefaults.TextButtonContentPadding,
+    ) { Text(symbol) }
+}
+
+private fun MapPolygon.androidPath(): Path = Path().apply {
+    for (ring in rings) {
+        val first = ring.first()
+        moveTo(first.x, first.y)
+        for (index in 1 until ring.size) lineTo(ring[index].x, ring[index].y)
+        close()
+    }
+}
+
+private class MapColors(dark: Boolean) {
+    val sea = if (dark) Color(0xFF0E2A44) else Color(0xFFA8D5F2)
+    val context = if (dark) Color(0xFF1D2A40) else Color(0xFFE3EBE8)
+    val outside = if (dark) Color(0xFF1A273D) else Color(0xFFD5E3EC)
+    val line = if (dark) Color(0xFF4F6482) else Color(0xFF8FA9BF)
+    val dot = if (dark) Color(0xFF2B3A52) else Color(0xFFFBFAF4)
+    val selected = if (dark) Color(0xFFE09A14) else Color(0xFFFFB020)
+    val correct = if (dark) Color(0xFF25A56A) else Color(0xFF3CCF7E)
+    val incorrect = if (dark) Color(0xFFC94B4B) else Color(0xFFFF7B7B)
+    val ring = Color(0xFF0F9D78)
+    val regions = if (dark) {
+        listOf(0xFFA8761A, 0xFF1F8A58, 0xFF2F6FB8, 0xFFB55345, 0xFF6B55C2, 0xFFA89A1F)
+    } else {
+        listOf(0xFFFFC86B, 0xFF7FD6A0, 0xFF8EC5FF, 0xFFFF9A8B, 0xFFB9A2FF, 0xFFFFE36B)
+    }.map(::Color)
+}

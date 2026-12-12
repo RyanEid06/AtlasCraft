@@ -74,6 +74,7 @@ private fun NavHostController.visit(destination: Destination) {
 fun AtlasScreen(model: AtlasViewModel) {
     val profile by model.profile.collectAsStateWithLifecycle()
     val catalog by model.catalog.collectAsStateWithLifecycle()
+    val map by model.map.collectAsStateWithLifecycle()
     val studied by model.introductions.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
@@ -84,7 +85,8 @@ fun AtlasScreen(model: AtlasViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val active = if (route == "country/{code}") Destination.Atlas
+    val fullMap = route == "atlas-map"
+    val active = if (route == "country/{code}" || fullMap) Destination.Atlas
         else Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
 
     AtlasTheme(profile.theme) {
@@ -93,7 +95,7 @@ fun AtlasScreen(model: AtlasViewModel) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (!wide) NavigationBar {
+                    if (!wide && !fullMap) NavigationBar {
                         Destination.entries.forEach { destination ->
                             NavigationBarItem(
                                 selected = active == destination,
@@ -106,7 +108,7 @@ fun AtlasScreen(model: AtlasViewModel) {
                 },
             ) { insets ->
                 Row(Modifier.fillMaxSize().padding(insets)) {
-                    if (wide) NavigationRail {
+                    if (wide && !fullMap) NavigationRail {
                         Destination.entries.forEach { destination ->
                             NavigationRailItem(
                                 selected = active == destination,
@@ -138,7 +140,35 @@ fun AtlasScreen(model: AtlasViewModel) {
                             }
                         }
                         composable(Destination.Atlas.name) {
-                            AtlasDirectory(catalog, model::loadCatalog) { country -> nav.navigate("country/${country.code}") }
+                            LaunchedEffect(Unit) { model.loadMap() }
+                            val openCountry: (Country) -> Unit = { nav.navigate("country/${it.code}") }
+                            if (wide) {
+                                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
+                                    AtlasMapPanel(
+                                        map, catalog.countries, model.camera, model::loadMap, openCountry,
+                                        toggleFullScreen = { nav.navigate("atlas-map") },
+                                        modifier = Modifier.weight(1.3f).padding(vertical = 16.dp, horizontal = 12.dp),
+                                    )
+                                    AtlasDirectory(catalog, model::loadCatalog, openCountry, Modifier.weight(1f), model.camera.scope)
+                                }
+                            } else {
+                                AtlasDirectory(catalog, model::loadCatalog, openCountry, scope = model.camera.scope) {
+                                    AtlasMapPanel(
+                                        map, catalog.countries, model.camera, model::loadMap, openCountry,
+                                        toggleFullScreen = { nav.navigate("atlas-map") },
+                                    )
+                                }
+                            }
+                        }
+                        composable("atlas-map") {
+                            LaunchedEffect(Unit) { model.loadMap() }
+                            AtlasMapPanel(
+                                map, catalog.countries, model.camera, model::loadMap,
+                                openDetails = { nav.navigate("country/${it.code}") },
+                                toggleFullScreen = { nav.popBackStack() },
+                                modifier = Modifier.fillMaxSize().padding(12.dp),
+                                fullScreen = true,
+                            )
                         }
                         composable("country/{code}") { detail ->
                             val country = catalog.countries.firstOrNull { it.code == detail.arguments?.getString("code") }
@@ -179,16 +209,26 @@ fun AtlasScreen(model: AtlasViewModel) {
 }
 
 @Composable
-private fun AtlasDirectory(catalog: CatalogState, retry: () -> Unit, select: (Country) -> Unit) {
+private fun AtlasDirectory(
+    catalog: CatalogState,
+    retry: () -> Unit,
+    select: (Country) -> Unit,
+    modifier: Modifier = Modifier,
+    scope: String = "",
+    map: (@Composable () -> Unit)? = null,
+) {
     var query by rememberSaveable { mutableStateOf("") }
-    val results = remember(catalog.countries, query) { catalog.countries.filter { it.matches(query) } }
+    val results = remember(catalog.countries, query, scope) {
+        catalog.countries.filter { it.inScope(scope) && it.matches(query) }
+    }
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
             Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Heading("Atlas")
+                map?.invoke()
                 OutlinedTextField(
                     query, { query = it }, Modifier.fillMaxWidth(),
                     label = { Text("Search countries, capitals or regions") }, singleLine = true,

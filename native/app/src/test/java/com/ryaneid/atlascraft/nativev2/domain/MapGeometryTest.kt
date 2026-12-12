@@ -1,0 +1,46 @@
+package com.ryaneid.atlascraft.nativev2.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MapGeometryTest {
+    @Test
+    fun fittingKeepsCenterAndZoomKeepsPointerAnchor() {
+        val source = MapFrame(-39.7f, -10.2f, 1079.3f, 472.7f)
+        val fit = source.fit(4f / 3f)
+        assertEquals(4f / 3f, fit.width / fit.height, 0.0001f)
+        assertEquals(source.at(0.5f, 0.5f).x, fit.at(0.5f, 0.5f).x, 0.0001f)
+        assertEquals(source.at(0.5f, 0.5f).y, fit.at(0.5f, 0.5f).y, 0.0001f)
+        val zoom = fit.zoom(0.6f, 0.3f, 0.7f)
+        assertEquals(fit.at(0.3f, 0.7f).x, zoom.at(0.3f, 0.7f).x, 0.0001f)
+        assertEquals(fit.at(0.3f, 0.7f).y, zoom.at(0.3f, 0.7f).y, 0.0001f)
+        assertEquals(6f, zoom.zoom(0.001f, 0.5f, 0.5f).width, 0f)
+        assertEquals(2400f, zoom.zoom(100f, 0.5f, 0.5f).width, 0f)
+        assertEquals(zoom.x - zoom.width * 0.25f, zoom.pan(0.25f, 0f).x, 0f)
+    }
+
+    @Test
+    fun svgWindingExcludesHolesAndIncludesDisconnectedIslands() {
+        val path = MapPolygon.fromReferencePath("M0,0L10,0L10,10L0,10ZM3,3L3,7L7,7L7,3ZM20,20L24,20L24,24L20,24Z")
+        assertTrue(path.contains(MapPoint(1f, 1f)))
+        assertFalse(path.contains(MapPoint(5f, 5f)))
+        assertTrue(path.contains(MapPoint(21f, 22f)))
+        assertFalse(path.contains(MapPoint(15f, 15f)))
+    }
+
+    @Test
+    fun visibleNearbyMarkerPrecedesLandAndRespectsScope() {
+        val land = MapPolygon.fromReferencePath("M0,0L20,0L20,20L0,20Z")
+        val scene = MapScene(listOf(
+            MapCountry("AA", land, MapPoint(7f, 7f), 400f),
+            MapCountry("BB", null, MapPoint(8f, 8f), 0f),
+            MapCountry("CC", null, MapPoint(8.5f, 8.5f), 0f),
+        ), emptyList())
+        assertEquals("CC", scene.hit(MapPoint(8.4f, 8.4f), 1f, setOf("AA", "BB", "CC")))
+        assertEquals("AA", scene.hit(MapPoint(8f, 8f), 2f, setOf("AA")))
+        assertNull(scene.hit(MapPoint(8f, 8f), 2f, emptySet()))
+    }
+}

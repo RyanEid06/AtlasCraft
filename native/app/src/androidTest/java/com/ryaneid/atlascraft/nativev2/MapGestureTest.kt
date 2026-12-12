@@ -1,0 +1,135 @@
+package com.ryaneid.atlascraft.nativev2
+
+import android.app.UiAutomation
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MapGestureTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val automation get() = instrumentation.uiAutomation
+
+    @Test
+    fun aPinchAndDragMoveTheCanvasAndFitRestoresIt() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            click(awaitNode("Open Atlas"))
+            val map = awaitNode("World country map")
+            val frame = Rect().also { map.getBoundsInScreen(it) }
+            val original = sample(frame)
+            val centerX = frame.exactCenterX()
+            val centerY = frame.exactCenterY()
+            val half = frame.width() * 0.08f
+            val left = centerX - half
+            val right = centerX + half
+            val down = SystemClock.uptimeMillis()
+
+            send(down, MotionEvent.ACTION_DOWN, centerY, left)
+            send(down, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), centerY, left, right)
+            for (step in 1..5) {
+                val distance = half + step * half / 4f
+                send(down, MotionEvent.ACTION_MOVE, centerY, centerX - distance, centerX + distance)
+            }
+            send(down, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+                centerY, centerX - half * 2.25f, centerX + half * 2.25f)
+            send(down, MotionEvent.ACTION_UP, centerY, centerX - half * 2.25f)
+            assertTrue("Pinch did not change the map pixels", difference(original, sample(frame)) > 30)
+            awaitNode("Tap a country to see its name")
+
+            val beforeDrag = sample(frame)
+            val drag = SystemClock.uptimeMillis()
+            send(drag, MotionEvent.ACTION_DOWN, centerY, centerX)
+            for (step in 1..5) send(drag, MotionEvent.ACTION_MOVE, centerY, centerX + half * step / 3)
+            send(drag, MotionEvent.ACTION_UP, centerY, centerX + half * 5 / 3)
+            assertTrue("Drag did not change the map pixels", difference(beforeDrag, sample(frame)) > 30)
+            awaitNode("Tap a country to see its name")
+
+            click(awaitNode("Fit map to region"))
+            assertTrue("Fit did not restore the original map", difference(original, sample(frame)) < 8)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    private fun click(node: AccessibilityNodeInfo) {
+        var target: AccessibilityNodeInfo? = node
+        while (target != null && !target.isClickable) target = target.parent
+        check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
+    }
+
+    private fun awaitNode(label: String): AccessibilityNodeInfo {
+        repeat(80) {
+            val node = automation.rootInActiveWindow?.find(label)
+            if (node != null) return node
+            SystemClock.sleep(250)
+        }
+        val visible = mutableListOf<String>()
+        fun visit(node: AccessibilityNodeInfo) {
+            node.text?.toString()?.takeIf { it.isNotBlank() }?.let(visible::add)
+            node.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(visible::add)
+            for (index in 0 until node.childCount) node.getChild(index)?.let(::visit)
+        }
+        automation.rootInActiveWindow?.let(::visit)
+        error("Map UI did not show $label. Visible: ${visible.take(24)}")
+    }
+
+    private fun AccessibilityNodeInfo.find(label: String): AccessibilityNodeInfo? {
+        if (text?.toString() == label || contentDescription?.toString() == label) return this
+        for (index in 0 until childCount) {
+            getChild(index)?.find(label)?.let { return it }
+        }
+        return null
+    }
+
+    private fun sample(frame: Rect): IntArray {
+        instrumentation.waitForIdleSync()
+        SystemClock.sleep(350)
+        val screenshot = automation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
+        try {
+            return IntArray(1200) { i ->
+                val x = frame.left + (i % 40 + 1) * frame.width() / 41
+                val y = frame.top + (i / 40 + 5) * frame.height() / 35
+                screenshot.getPixel(x, y)
+            }
+        } finally {
+            screenshot.recycle()
+        }
+    }
+
+    private fun difference(before: IntArray, after: IntArray): Int = before.indices.count { i ->
+        val a = before[i]
+        val b = after[i]
+        abs((a and 0xff) - (b and 0xff)) + abs(((a shr 8) and 0xff) - ((b shr 8) and 0xff)) +
+            abs(((a shr 16) and 0xff) - ((b shr 16) and 0xff)) > 35
+    }
+
+    private fun send(down: Long, action: Int, y: Float, vararg x: Float) {
+        val properties = Array(x.size) { index ->
+            MotionEvent.PointerProperties().apply { id = index; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        }
+        val coords = Array(x.size) { index ->
+            MotionEvent.PointerCoords().apply { this.x = x[index]; this.y = y; pressure = 1f; size = 0.12f }
+        }
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x.size, properties, coords,
+            0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        try {
+            assertTrue(automation.injectInputEvent(event, true))
+        } finally {
+            event.recycle()
+        }
+        SystemClock.sleep(24)
+    }
+}

@@ -9,12 +9,14 @@ import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.domain.CapitalQuestion
+import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.capitalQuestion
 import java.io.IOException
 import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class CatalogState(val countries: List<Country> = emptyList(), val failed: Boolean = false)
+data class MapContent(val geometry: AtlasGeometry? = null, val failed: Boolean = false)
 
 data class CapitalRound(
     val id: String,
@@ -35,6 +38,10 @@ data class CapitalRound(
 class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     private val _catalog = MutableStateFlow(CatalogState())
     val catalog = _catalog.asStateFlow()
+    private val _map = MutableStateFlow(MapContent())
+    val map = _map.asStateFlow()
+    val camera = AtlasMapState()
+    private var loadingMap = false
     private val _round = MutableStateFlow<CapitalRound?>(null)
     val round = _round.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
@@ -46,6 +53,23 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     val totals: StateFlow<AttemptTotals?> = app.learning.totals().stateIn(viewModelScope, sharing, null)
 
     init { loadCatalog() }
+
+    fun loadMap() {
+        if (loadingMap || _map.value.geometry != null) return
+        loadingMap = true
+        viewModelScope.launch {
+            _map.value = MapContent()
+            try {
+                _map.value = MapContent(geometry = withContext(Dispatchers.IO) { app.maps.load() })
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _map.value = MapContent(failed = true)
+            } finally {
+                loadingMap = false
+            }
+        }
+    }
 
     fun loadCatalog() {
         viewModelScope.launch {
