@@ -84,12 +84,14 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
         }
     }
 
-    fun introduce(country: Country) = persist {
-        app.learning.introduce(SkillIntroduction(country.capitalSkill, System.currentTimeMillis()))
+    fun introduce(country: Country, skill: String = "capital") = persist {
+        app.learning.introduce(SkillIntroduction("country.${country.code}.$skill", System.currentTimeMillis()))
     }
 
     fun rename(name: String) = persist { app.preferences.rename(name) }
     fun setTheme(choice: ThemeChoice) = persist { app.preferences.setTheme(choice) }
+    fun setQuizSound(enabled: Boolean) = persist { app.preferences.setQuizSound(enabled) }
+    fun setAutoAdvance(enabled: Boolean) = persist { app.preferences.setAutoAdvance(enabled) }
 
     fun nextCapital() {
         if (_round.value?.saving == true) return

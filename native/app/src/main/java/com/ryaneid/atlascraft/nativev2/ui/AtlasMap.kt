@@ -67,7 +67,38 @@ class AtlasMapState {
     }
 }
 
-data class MapHighlights(val selection: String? = null, val correct: String? = null, val incorrect: String? = null)
+data class MapHighlights(
+    val selection: String? = null,
+    val correct: String? = null,
+    val incorrect: String? = null,
+    val found: Set<String> = emptySet(),
+    val missed: Set<String> = emptySet(),
+)
+
+@Composable
+fun QuizMap(
+    geometry: AtlasGeometry,
+    scopes: Set<String>,
+    countries: List<Country>,
+    highlights: MapHighlights,
+    onSelect: (String) -> Unit,
+) {
+    val visible = remember(countries, scopes) {
+        countries.filter { country -> scopes.isEmpty() || scopes.any(country::inScope) }
+    }
+    val allowed = remember(visible) { visible.mapTo(mutableSetOf()) { it.code } }
+    val tint = remember(countries) {
+        val regions = countries.map { it.continent }.distinct()
+        countries.associate { it.code to regions.indexOf(it.continent) }
+    }
+    var frame by remember(scopes) { mutableStateOf<MapFrame?>(null) }
+    ReferenceMap(
+        geometry, scopes, tint, allowed, highlights, { frame }, { frame = it },
+        onSelect = { code -> if (code != null) onSelect(code) },
+        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
+        regionPicker = {},
+    )
+}
 
 private data class RegionOption(val key: String, val label: String)
 
@@ -290,18 +321,19 @@ private fun ReferenceMap(
                     backdrop.forEach { paintPath(it, colors.context) }
                     for ((index, country) in scene.countries.withIndex()) {
                         val path = shapes[index] ?: continue
-                        paintPath(path, when (country.code) {
-                            highlights.correct -> colors.correct
-                            highlights.incorrect -> colors.incorrect
-                            highlights.selection -> colors.selected
-                            else -> if (country.code in eligible) colors.regions[tint[country.code] ?: 0] else colors.outside
+                        paintPath(path, when {
+                            country.code == highlights.correct || country.code in highlights.found -> colors.correct
+                            country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
+                            country.code == highlights.selection -> colors.selected
+                            country.code in eligible -> colors.regions[tint[country.code] ?: 0]
+                            else -> colors.outside
                         })
                     }
                     for (country in scene.countries) if (country.hasDot && country.code in eligible) {
-                        fill(when (country.code) {
-                            highlights.correct -> colors.correct
-                            highlights.incorrect -> colors.incorrect
-                            highlights.selection -> colors.selected
+                        fill(when {
+                            country.code == highlights.correct || country.code in highlights.found -> colors.correct
+                            country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
+                            country.code == highlights.selection -> colors.selected
                             else -> colors.dot
                         })
                         target.drawCircle(country.anchor.x, country.anchor.y, dot, paint)

@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,8 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -51,8 +56,10 @@ import androidx.navigation.compose.rememberNavController
 import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
+import com.ryaneid.atlascraft.nativev2.data.PracticeHistoryRow
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 
 private enum class Destination(val label: String, val symbol: String) {
     Home("Home", "⌂"),
@@ -71,12 +78,17 @@ private fun NavHostController.visit(destination: Destination) {
 }
 
 @Composable
-fun AtlasScreen(model: AtlasViewModel) {
+fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
     val profile by model.profile.collectAsStateWithLifecycle()
     val catalog by model.catalog.collectAsStateWithLifecycle()
     val map by model.map.collectAsStateWithLifecycle()
     val studied by model.introductions.collectAsStateWithLifecycle()
     val totals by model.totals.collectAsStateWithLifecycle()
+    val practiceTotals by practice.totals.collectAsStateWithLifecycle()
+    val history by practice.history.collectAsStateWithLifecycle()
+    val geographyBadges by practice.geographyBadges.collectAsStateWithLifecycle()
+    val run by practice.run.collectAsStateWithLifecycle()
+    val practiceBusy by practice.busy.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(error) {
@@ -85,8 +97,11 @@ fun AtlasScreen(model: AtlasViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    LaunchedEffect(catalog.countries) { practice.restore(catalog.countries) }
+    LaunchedEffect(route) { if (route != Destination.Practice.name) practice.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
-    val active = if (route == "country/{code}" || fullMap) Destination.Atlas
+    val active = if (route == "country/{code}" || route == "flashcards" || fullMap) Destination.Atlas
         else Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
 
     AtlasTheme(profile.theme) {
@@ -141,7 +156,13 @@ fun AtlasScreen(model: AtlasViewModel) {
                         }
                         composable(Destination.Atlas.name) {
                             LaunchedEffect(Unit) { model.loadMap() }
-                            val openCountry: (Country) -> Unit = { nav.navigate("country/${it.code}") }
+                            val openCountry: (Country) -> Unit = {
+                                model.camera.selected = it.code
+                                nav.navigate("country/${it.code}")
+                            }
+                            val studiedCountries = remember(studied) {
+                                studied.orEmpty().mapTo(mutableSetOf()) { it.substringAfter('.').substringBefore('.') }
+                            }
                             if (wide) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
                                     AtlasMapPanel(
@@ -149,15 +170,22 @@ fun AtlasScreen(model: AtlasViewModel) {
                                         toggleFullScreen = { nav.navigate("atlas-map") },
                                         modifier = Modifier.weight(1.3f).padding(vertical = 16.dp, horizontal = 12.dp),
                                     )
-                                    AtlasDirectory(catalog, model::loadCatalog, openCountry, Modifier.weight(1f), model.camera.scope)
+                                    AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, Modifier.weight(1f),
+                                        model.camera.scope, onFlashcards = { nav.navigate("flashcards") })
                                 }
                             } else {
-                                AtlasDirectory(catalog, model::loadCatalog, openCountry, scope = model.camera.scope) {
+                                AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, scope = model.camera.scope,
+                                    onFlashcards = { nav.navigate("flashcards") }) {
                                     AtlasMapPanel(
                                         map, catalog.countries, model.camera, model::loadMap, openCountry,
                                         toggleFullScreen = { nav.navigate("atlas-map") },
                                     )
                                 }
+                            }
+                        }
+                        composable("flashcards") {
+                            Flashcards(catalog.countries, model.camera.scope, studied.orEmpty(), model::introduce) {
+                                nav.popBackStack()
                             }
                         }
                         composable("atlas-map") {
@@ -176,6 +204,7 @@ fun AtlasScreen(model: AtlasViewModel) {
                                 TextButton(onClick = { nav.popBackStack() }) { Text("Back to Atlas") }
                                 if (country == null) CatalogStatus(catalog, model::loadCatalog) else {
                                     Heading(country.name)
+                                    CountryFlag(country.code, Modifier.size(144.dp, 90.dp), description = "Flag of ${country.name}")
                                     Text("${country.subregion} · ${country.continent}")
                                     StudyCard {
                                         Text("Capital", style = MaterialTheme.typography.titleMedium)
@@ -192,15 +221,34 @@ fun AtlasScreen(model: AtlasViewModel) {
                             }
                         }
                         composable(Destination.Practice.name) {
-                            val round by model.round.collectAsStateWithLifecycle()
-                            Page {
-                                Heading("Practice")
-                                if (catalog.countries.isEmpty()) CatalogStatus(catalog, model::loadCatalog)
-                                else CapitalPractice(round, model::answerCapital, model::nextCapital)
-                            }
+                            LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile)
                         }
-                        composable(Destination.Progress.name) { Progress(studied?.size, totals) }
-                        composable(Destination.Profile.name) { Profile(profile, model::rename, model::setTheme) }
+                        composable(Destination.Progress.name) {
+                            val merged = totals?.let { legacy -> practiceTotals?.let { newer ->
+                                AttemptTotals(legacy.total + newer.total, legacy.correct + newer.correct)
+                            } }
+                            val badges = buildList {
+                                if (history.isNotEmpty()) add("First Voyage")
+                                if (history.any { round ->
+                                    decodeScopes(round.scopeKeys).map { it.substringAfter(':').substringBefore('|') }
+                                        .distinct().size >= 2
+                                }) add("Cross-Continental")
+                                if (history.any { it.bestStreak >= 10 }) add("Unbroken Compass")
+                                if (history.any { it.total >= 10 && it.correct == it.total }) add("Precision Cartographer")
+                                addAll(geographyBadges)
+                                if (studied.orEmpty().map { it.substringBeforeLast('.') }.distinct().size >= 20) add("Field Researcher")
+                            }
+                            Progress(studied?.count { it.endsWith(".capital") }, merged, history, badges,
+                                canReplay = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
+                                replay = { id ->
+                                    practice.replay(catalog.countries, id)
+                                    nav.visit(Destination.Practice)
+                                },
+                            )
+                        }
+                        composable(Destination.Profile.name) {
+                            Profile(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance)
+                        }
                     }
                 }
             }
@@ -211,13 +259,17 @@ fun AtlasScreen(model: AtlasViewModel) {
 @Composable
 private fun AtlasDirectory(
     catalog: CatalogState,
+    studiedCountries: Set<String>,
     retry: () -> Unit,
     select: (Country) -> Unit,
     modifier: Modifier = Modifier,
     scope: String = "",
+    onFlashcards: () -> Unit,
     map: (@Composable () -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var hideNames by rememberSaveable { mutableStateOf(false) }
+    var hideFlags by rememberSaveable { mutableStateOf(false) }
     val results = remember(catalog.countries, query, scope) {
         catalog.countries.filter { it.inScope(scope) && it.matches(query) }
     }
@@ -229,6 +281,11 @@ private fun AtlasDirectory(
             Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Heading("Atlas")
                 map?.invoke()
+                TextButton(onClick = onFlashcards) { Text("Flashcards") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
+                    FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
+                }
                 OutlinedTextField(
                     query, { query = it }, Modifier.fillMaxWidth(),
                     label = { Text("Search countries, capitals or regions") }, singleLine = true,
@@ -244,8 +301,12 @@ private fun AtlasDirectory(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(country.name, style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!hideFlags) CountryFlag(country.code, Modifier.size(32.dp, 24.dp))
+                        Text(if (hideNames) "Reveal country" else country.name, style = MaterialTheme.typography.titleMedium)
+                    }
                     Text(country.subregion, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (country.code in studiedCountries) Text("Studied", color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -279,23 +340,49 @@ private fun CapitalPractice(round: CapitalRound?, answer: (String) -> Unit, next
 }
 
 @Composable
-private fun Progress(studiedCount: Int?, totals: AttemptTotals?) {
-    Page {
-        Heading("Progress")
-        StudyCard {
-            if (studiedCount == null || totals == null) {
-                Text("Opening progress…")
-            } else {
-                Text("Capitals studied: $studiedCount")
-                Text("Answers: ${totals.total}")
-                Text("Correct: ${totals.correct}")
+private fun Progress(
+    studiedCount: Int?, totals: AttemptTotals?, history: List<PracticeHistoryRow>, badges: List<String>,
+    canReplay: Boolean, replay: (String) -> Unit,
+) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Heading("Progress") }
+        item {
+            StudyCard {
+                if (studiedCount == null || totals == null) {
+                    Text("Opening progress…")
+                } else {
+                    Text("Capitals studied: $studiedCount")
+                    Text("Answers: ${totals.total}")
+                    Text("Correct: ${totals.correct}")
+                }
+            }
+        }
+        item {
+            StudyCard {
+                Text("Badges", style = MaterialTheme.typography.titleMedium)
+                if (badges.isEmpty()) Text("Complete a practice round to earn your first badge.")
+                badges.forEach { Text(it) }
+            }
+        }
+        item { Text("Round history", style = MaterialTheme.typography.titleLarge) }
+        if (history.isEmpty()) item { Text("Completed rounds appear here.") }
+        items(history, key = { it.id }) { round ->
+            StudyCard {
+                val mode = PracticeMode.valueOf(round.mode).title
+                Text(round.setName ?: mode, style = MaterialTheme.typography.titleMedium)
+                if (round.setName != null) Text(mode)
+                Text("${round.correct} / ${round.total} correct · ${round.score} points")
+                TextButton(onClick = { replay(round.id) }, enabled = canReplay) { Text("Replay round") }
             }
         }
     }
 }
 
 @Composable
-private fun Profile(profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit) {
+private fun Profile(
+    profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit,
+    setQuizSound: (Boolean) -> Unit, setAutoAdvance: (Boolean) -> Unit,
+) {
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     Page {
         Heading("Profile")
@@ -312,6 +399,22 @@ private fun Profile(profile: ProfilePreferences, save: (String) -> Unit, setThem
                 FilterChip(selected = profile.theme == theme, onClick = { setTheme(theme) }, label = { Text(theme.label) })
             }
         }
+        StudyCard {
+            ProfileSwitch("Quiz sound", profile.quizSound, setQuizSound)
+            ProfileSwitch("Auto-advance quiz questions", profile.autoAdvance, setAutoAdvance)
+        }
+    }
+}
+
+@Composable
+private fun ProfileSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange, modifier = Modifier.semantics { contentDescription = label })
     }
 }
 

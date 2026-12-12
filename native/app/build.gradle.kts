@@ -22,6 +22,7 @@ android {
     }
 
     buildFeatures { compose = true }
+    sourceSets.getByName("androidTest").assets.srcDir("schemas")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

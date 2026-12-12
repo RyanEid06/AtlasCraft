@@ -1,6 +1,7 @@
 """Verify the native foundation on a fresh install of the disposable test AVD."""
 
 import argparse
+import json
 import re
 import subprocess
 import time
@@ -45,6 +46,18 @@ def check(args):
     def tap_label(text):
         tap(find(text))
 
+    def scroll_to(label):
+        for _ in range(6):
+            current = nodes()
+            match = next((node for node in current if node.get("text") == label), None)
+            if match is not None:
+                return match
+            area = next(node for node in current if node.get("scrollable") == "true")
+            x1, y1, x2, y2 = bounds(area)
+            x = str((x1 + x2) // 2)
+            shell("input", "swipe", x, str(y2 - 90), x, str(y1 + 90), "330")
+        raise AssertionError(f"Missing scrolled-to text: {label}")
+
     def launch():
         shell("am", "start", "-W", "-n", f"{APP}/.MainActivity")
 
@@ -73,15 +86,14 @@ def check(args):
     find("Search countries, capitals or regions")
 
     tap_label("Practice")
-    tap_label("Practice capitals")
-    options = [
-        node for node in nodes()
-        if node.get("package") == APP and node.get("text") and node.get("text") not in {"Practice", "Capitals", "⌂", "◎", "◆", "▥", "●",
-                                                       "Home", "Atlas", "Progress", "Profile"}
-        and not node.get("text", "").startswith("What is the capital of ")
-    ]
-    assert len(options) == 4, [node.get("text") for node in options]
-    tap(options[0])
+    tap(scroll_to("Start round"))
+    find("Question 1 of 10")
+    prompt = next(node.get("text") for node in nodes() if node.get("text", "").startswith("What is the capital of "))
+    country_name = prompt.removeprefix("What is the capital of ").removesuffix("?")
+    catalog_path = Path(__file__).resolve().parents[1] / "app/src/main/assets/countries.json"
+    countries = json.loads(catalog_path.read_text(encoding="utf-8"))
+    capital = next(country["capital"] for country in countries if country["name"] == country_name)
+    tap(scroll_to(capital))
     find("Next question")
     tap_label("Progress")
     find("Capitals studied: 1")
@@ -123,7 +135,7 @@ def check(args):
     assert adb("install", str(args.test_apk)).endswith("Success")
     report = shell("am", "instrument", "-w", RUNNER)
     print(report)
-    assert "OK (2 tests)" in report
+    assert re.search(r"OK \(\d+ tests?\)", report), report
 
 
 if __name__ == "__main__":

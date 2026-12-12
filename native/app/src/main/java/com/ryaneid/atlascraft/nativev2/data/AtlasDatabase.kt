@@ -8,6 +8,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "skill_introduction")
@@ -40,7 +42,50 @@ interface LearningDao {
     suspend fun record(attempt: CapitalAttempt)
 }
 
-@Database(entities = [SkillIntroduction::class, CapitalAttempt::class], version = 1, exportSchema = true)
+@Database(
+    entities = [
+        SkillIntroduction::class, CapitalAttempt::class,
+        SavedPracticeSet::class, PracticeSessionRow::class, PracticeAttemptRow::class,
+    ],
+    version = 2,
+    exportSchema = true,
+)
 abstract class AtlasDatabase : RoomDatabase() {
     abstract fun learning(): LearningDao
+    abstract fun practice(): PracticeDao
+}
+
+val PracticeMigration = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS practice_set (
+                id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL, mode TEXT NOT NULL, scopeKeys TEXT NOT NULL,
+                length INTEGER NOT NULL, editedAt INTEGER NOT NULL, archived INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS practice_session (
+                id TEXT NOT NULL PRIMARY KEY, setId TEXT, mode TEXT NOT NULL, setName TEXT, scopeKeys TEXT NOT NULL,
+                questions TEXT NOT NULL, total INTEGER NOT NULL, position INTEGER NOT NULL, correct INTEGER NOT NULL,
+                score INTEGER NOT NULL, streak INTEGER NOT NULL, bestStreak INTEGER NOT NULL,
+                elapsedMs INTEGER NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_practice_session_setId ON practice_session(setId)")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS practice_attempt (
+                sessionId TEXT NOT NULL, position INTEGER NOT NULL, targetCode TEXT NOT NULL, label TEXT NOT NULL,
+                expected TEXT NOT NULL, submitted TEXT, correct INTEGER NOT NULL, points INTEGER NOT NULL,
+                responseMs INTEGER NOT NULL, answeredAt INTEGER NOT NULL,
+                PRIMARY KEY(sessionId, position),
+                FOREIGN KEY(sessionId) REFERENCES practice_session(id) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+    }
 }
