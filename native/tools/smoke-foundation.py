@@ -78,7 +78,7 @@ def check(args):
     find("197 countries to study")
     find("Hello, Explorer")
     tap_label("Open Atlas")
-    tap_label("Algeria")
+    tap(scroll_to("Algeria"))
     find("Algiers")
     tap_label("Mark capital studied")
     find("Capital studied")

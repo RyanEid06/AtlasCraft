@@ -9,8 +9,11 @@ import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.PracticeMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
+import com.ryaneid.atlascraft.nativev2.data.ReviewMigration
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
+import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
+import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,6 +38,8 @@ class PracticePersistenceTest {
         val session = PracticeSessionRow("round", set.id, mode, set.name, "[]", "[]", 1, 0, 0, 0, 0, 0, 0L, 1L)
         val answer = PracticeAttemptRow(session.id, 0, "LB", "Capital of Lebanon", "Beirut", "Beirut", true, 100, 250L, 2L)
         val complete = session.copy(position = 1, correct = 1, score = 100, endedAt = 2L)
+        val review = SkillReview(session.id, 0, "country.LB.capital", RecallOutcome.CORRECT, false, 10,
+            "Beirut", "Beirut", 250L, 2L)
         try {
             val schema = instrumentation.context.assets.open("com.ryaneid.atlascraft.nativev2.data.AtlasDatabase/1.json")
                 .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
@@ -58,8 +63,8 @@ class PracticePersistenceTest {
                 practice.save(set)
                 practice.create(session)
                 assertEquals(session, practice.resumable())
-                assertTrue(practice.recordAnswer(complete, answer))
-                assertFalse(practice.recordAnswer(complete.copy(score = 200), answer))
+                assertTrue(practice.recordAnswer(complete, answer, review))
+                assertFalse(practice.recordAnswer(complete.copy(score = 200), answer, review))
             }
             withDatabase(name) { db ->
                 val practice = db.practice()
@@ -67,6 +72,9 @@ class PracticePersistenceTest {
                 assertEquals(listOf(answer), practice.answers(session.id))
                 assertEquals(100, practice.setRecords().first().single().bestScore)
                 assertEquals(1, practice.uniqueCorrect(listOf(mode)).first())
+                assertEquals(1, practice.skill(review.skillId)?.recall?.correct)
+                assertEquals(11L, practice.skill(review.skillId)?.recall?.dueDay)
+                assertEquals(listOf(review), practice.recentReviews().first())
                 practice.archive(set.id)
                 assertTrue(practice.sets().first().isEmpty())
                 assertEquals(set.name, practice.history().first().single().setName)
@@ -78,7 +86,8 @@ class PracticePersistenceTest {
     }
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
-        val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name).addMigrations(PracticeMigration).build()
+        val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
+            .addMigrations(PracticeMigration, ReviewMigration).build()
         try {
             verify(db)
         } finally {

@@ -57,9 +57,16 @@ import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.data.PracticeHistoryRow
+import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
+import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
+import com.ryaneid.atlascraft.nativev2.domain.RecallState
+import com.ryaneid.atlascraft.nativev2.domain.exposedSkills
+import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
+import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
+import kotlinx.coroutines.delay
 
 private enum class Destination(val label: String, val symbol: String) {
     Home("Home", "⌂"),
@@ -89,6 +96,19 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
     val geographyBadges by practice.geographyBadges.collectAsStateWithLifecycle()
     val run by practice.run.collectAsStateWithLifecycle()
     val practiceBusy by practice.busy.collectAsStateWithLifecycle()
+    val skills by practice.skills.collectAsStateWithLifecycle()
+    val reviews by practice.reviews.collectAsStateWithLifecycle()
+    val skillProgress = remember(skills) { skills.associate { it.skillId to it.recall } }
+    val exposed = remember(studied, skillProgress) { exposedSkills(studied.orEmpty(), skillProgress.keys) }
+    var reviewDay by remember { mutableStateOf(localReviewDay(System.currentTimeMillis())) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            reviewDay = localReviewDay(System.currentTimeMillis())
+            delay(30_000)
+        }
+    }
+    val dueCount = remember(skills, reviewDay) { skills.count { (it.recall.dueDay ?: Long.MAX_VALUE) <= reviewDay } }
+    val reviewReady = exposed.isNotEmpty() && catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false
     val error by model.error.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(error) {
@@ -102,7 +122,12 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
     val active = if (route == "country/{code}" || route == "flashcards" || fullMap) Destination.Atlas
+        else if (route == "skill-progress") Destination.Progress
         else Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
+    val openReview = {
+        practice.startReview(catalog.countries)
+        nav.visit(Destination.Practice)
+    }
 
     AtlasTheme(profile.theme) {
         BoxWithConstraints {
@@ -148,8 +173,14 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
                                         Button(onClick = { nav.visit(Destination.Atlas) }) { Text("Open Atlas") }
                                     }
                                     StudyCard {
-                                        Text("Capital practice", style = MaterialTheme.typography.titleLarge)
+                                        Text("Practice", style = MaterialTheme.typography.titleLarge)
                                         Button(onClick = { nav.visit(Destination.Practice) }) { Text("Start practice") }
+                                    }
+                                    if (exposed.isNotEmpty()) {
+                                        StudyCard {
+                                            Text("Due for review: $dueCount")
+                                            Button(onClick = openReview, enabled = reviewReady) { Text("Review skills") }
+                                        }
                                     }
                                 } else CatalogStatus(catalog, model::loadCatalog)
                             }
@@ -216,6 +247,14 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
                                             else -> Button(onClick = { model.introduce(country) }) { Text("Mark capital studied") }
                                         }
                                     }
+                                    StudyCard {
+                                        Text("Learning progress", style = MaterialTheme.typography.titleMedium)
+                                        for (topic in listOf("location", "flag", "capital", "continent", "subregion")) {
+                                            val id = "country.${country.code}.$topic"
+                                            val recall = skillProgress[id] ?: RecallState()
+                                            Text("${topic.replaceFirstChar { it.titlecase() }} · ${recall.status(reviewDay, id in exposed).label}")
+                                        }
+                                    }
                                     if (country.fact.isNotBlank()) Text(country.fact)
                                 }
                             }
@@ -238,13 +277,18 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
                                 addAll(geographyBadges)
                                 if (studied.orEmpty().map { it.substringBeforeLast('.') }.distinct().size >= 20) add("Field Researcher")
                             }
-                            Progress(studied?.count { it.endsWith(".capital") }, merged, history, badges,
+                            Progress(studied?.count { it.endsWith(".capital") }, merged, history, badges, dueCount,
+                                openSkills = { nav.navigate("skill-progress") },
                                 canReplay = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
                                 replay = { id ->
                                     practice.replay(catalog.countries, id)
                                     nav.visit(Destination.Practice)
                                 },
                             )
+                        }
+                        composable("skill-progress") {
+                            SkillProgressPage(catalog.countries, skillProgress, exposed, reviews, reviewDay,
+                                reviewReady, openReview, back = { nav.popBackStack() })
                         }
                         composable(Destination.Profile.name) {
                             Profile(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance)
@@ -341,8 +385,8 @@ private fun CapitalPractice(round: CapitalRound?, answer: (String) -> Unit, next
 
 @Composable
 private fun Progress(
-    studiedCount: Int?, totals: AttemptTotals?, history: List<PracticeHistoryRow>, badges: List<String>,
-    canReplay: Boolean, replay: (String) -> Unit,
+    studiedCount: Int?, totals: AttemptTotals?, history: List<PracticeHistoryRow>, badges: List<String>, dueCount: Int,
+    openSkills: () -> Unit, canReplay: Boolean, replay: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Heading("Progress") }
@@ -355,6 +399,8 @@ private fun Progress(
                     Text("Answers: ${totals.total}")
                     Text("Correct: ${totals.correct}")
                 }
+                Text("Due for review: $dueCount")
+                TextButton(onClick = openSkills) { Text("Skill progress and answers") }
             }
         }
         item {
@@ -373,6 +419,62 @@ private fun Progress(
                 if (round.setName != null) Text(mode)
                 Text("${round.correct} / ${round.total} correct · ${round.score} points")
                 TextButton(onClick = { replay(round.id) }, enabled = canReplay) { Text("Replay round") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SkillProgressPage(
+    countries: List<Country>, progress: Map<String, RecallState>, exposed: Set<String>, reviews: List<SkillReview>,
+    today: Long, ready: Boolean, start: () -> Unit, back: () -> Unit,
+) {
+    val byCode = remember(countries) { countries.associateBy { it.code } }
+    val ordered = remember(exposed, progress, today) { prioritizeReview(exposed, progress, today) }
+    var showAnswers by rememberSaveable { mutableStateOf(false) }
+    fun describe(id: String): String {
+        val code = id.substringAfter("country.").substringBefore('.')
+        val topic = id.substringAfterLast('.').replaceFirstChar { it.titlecase() }
+        return "${byCode[code]?.name ?: code} · $topic"
+    }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = back) { Text("Back to Progress") }
+                Heading("Skill progress")
+                if (ordered.isEmpty()) Text("Study a country or answer a question to start skill review.")
+                else Button(onClick = start, enabled = ready) { Text("Review skills") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !showAnswers, onClick = { showAnswers = false }, label = { Text("Skills") })
+                    FilterChip(selected = showAnswers, onClick = { showAnswers = true }, label = { Text("Recent answers") })
+                }
+            }
+        }
+        if (!showAnswers) items(ordered, key = { it }) { id ->
+            val state = progress[id] ?: RecallState()
+            StudyCard {
+                Text(describe(id), style = MaterialTheme.typography.titleMedium)
+                Text(state.status(today, id in exposed).label)
+                val attempts = state.correct + state.incorrect
+                if (attempts > 0) Text("${state.correct} correct · ${state.incorrect} incorrect · ${state.responseTotalMs / attempts / 1000.0}s average")
+                state.dueDay?.let { due ->
+                    if (due == today + 1L) Text("Review tomorrow")
+                    else if (due > today) Text("Review in ${due - today} days")
+                }
+            }
+        }
+        if (showAnswers && reviews.isEmpty()) item { Text("Your practice answers appear here.") }
+        if (showAnswers) items(reviews, key = { "${it.sessionId}:${it.position}" }) { answer ->
+            StudyCard {
+                Text(describe(answer.skillId), style = MaterialTheme.typography.titleMedium)
+                val label = when (answer.outcome) {
+                    RecallOutcome.CORRECT -> "Correct"
+                    RecallOutcome.INCORRECT -> "Incorrect"
+                    RecallOutcome.OMITTED -> "Skipped"
+                }
+                Text(if (answer.assisted) "$label with hints" else label)
+                Text("Answer: ${answer.expected}")
+                answer.submitted?.let { Text("You answered: $it") }
             }
         }
     }

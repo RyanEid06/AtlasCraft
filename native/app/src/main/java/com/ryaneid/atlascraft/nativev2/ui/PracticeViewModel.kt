@@ -10,11 +10,17 @@ import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
+import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeQuestion
+import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
+import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
+import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
+import com.ryaneid.atlascraft.nativev2.domain.skillReviewQuestions
+import com.ryaneid.atlascraft.nativev2.domain.exposedSkills
 import com.ryaneid.atlascraft.nativev2.domain.practicePoints
 import com.ryaneid.atlascraft.nativev2.domain.practiceQuestions
 import com.ryaneid.atlascraft.nativev2.domain.resolveCountryName
@@ -25,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -45,10 +52,13 @@ data class PracticeRun(
 
 class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     private val dao = app.practice
+    private val learning = app.learning
     private val sharing = SharingStarted.WhileSubscribed(5_000)
     val sets = dao.sets().stateIn(viewModelScope, sharing, emptyList())
     val setRecords = dao.setRecords().stateIn(viewModelScope, sharing, emptyList())
     val history = dao.history().stateIn(viewModelScope, sharing, emptyList())
+    val skills = dao.skillProgress().stateIn(viewModelScope, sharing, emptyList())
+    val reviews = dao.recentReviews().stateIn(viewModelScope, sharing, emptyList())
     val geographyBadges = combine(
         dao.uniqueCorrect(listOf(PracticeMode.FIND_COUNTRY.name, PracticeMode.NAME_HIGHLIGHT.name)),
         dao.uniqueCorrect(listOf(PracticeMode.CAPITAL_MATCH.name, PracticeMode.FIND_CAPITAL.name)),
@@ -100,6 +110,21 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         write {
             val row = dao.completed(id) ?: return@write
             createRun(restoreQuestions(row.questions, countries), row.mode, row.scopeKeys, row.setId, row.setName)
+        }
+    }
+
+    fun startReview(countries: List<Country>) {
+        if (_run.value?.done == false) return
+        write {
+            val progress = dao.skillProgress().first().associate { it.skillId to it.recall }
+            val exposed = exposedSkills(learning.introductions().first(), progress.keys)
+            val order = prioritizeReview(exposed, progress, localReviewDay(System.currentTimeMillis()))
+            val questions = skillReviewQuestions(countries, order, 10, Random.Default)
+            if (questions.isEmpty()) {
+                _message.value = "Study a country or answer a practice question to start skill review."
+                return@write
+            }
+            createRun(questions, PracticeMode.REVIEW.name, "[]", null, null)
         }
     }
 
@@ -166,6 +191,16 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 attempt.answerLabel, value?.let { raw -> attempt.choices.firstOrNull { it.value == raw }?.label ?: raw },
                 correct, points, responseMs, System.currentTimeMillis(),
             )
+            val review = SkillReview(
+                record.sessionId, record.position, attempt.skillId,
+                when {
+                    value == null -> RecallOutcome.OMITTED
+                    correct -> RecallOutcome.CORRECT
+                    else -> RecallOutcome.INCORRECT
+                },
+                active.row.guided, localReviewDay(record.answeredAt),
+                record.expected, record.submitted, record.responseMs, record.answeredAt,
+            )
             val row = active.row.copy(
                 position = position,
                 correct = active.row.correct + if (correct) 1 else 0,
@@ -175,7 +210,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 elapsedMs = active.row.elapsedMs + segmentMs,
                 endedAt = if (position >= active.row.total) System.currentTimeMillis() else null,
             )
-            if (!dao.recordAnswer(row, record)) return@write
+            if (!dao.recordAnswer(row, record, review)) return@write
             stageStarted = SystemClock.elapsedRealtime()
             _run.value = active.copy(row = row, attempts = active.attempts + record)
             _message.value = null
@@ -207,10 +242,26 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         val active = _run.value ?: return
         if (!active.typeAll || active.done) return
         write {
+            val now = System.currentTimeMillis()
             val row = active.row.copy(
                 elapsedMs = elapsed(active),
-                endedAt = System.currentTimeMillis(),
+                endedAt = now,
             )
+            val answered = active.attempts.mapTo(mutableSetOf()) { it.targetCode }
+            val omitted = active.questions.filter { it.target.code !in answered }.mapIndexed { index, question ->
+                SkillReview(row.id, active.row.position + index, question.skillId, RecallOutcome.OMITTED,
+                    row.guided, localReviewDay(now), question.answerLabel, null, 0L, now)
+            }
+            dao.finishTyping(row, omitted)
+            _run.value = active.copy(row = row)
+        }
+    }
+
+    fun enableTypingHints() {
+        val active = _run.value ?: return
+        if (!active.typeAll || active.done || active.row.guided) return
+        write {
+            val row = active.row.copy(guided = true)
             dao.update(row)
             _run.value = active.copy(row = row)
         }

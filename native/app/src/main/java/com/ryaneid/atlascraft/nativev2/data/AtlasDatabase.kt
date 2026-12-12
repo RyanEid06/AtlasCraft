@@ -46,8 +46,9 @@ interface LearningDao {
     entities = [
         SkillIntroduction::class, CapitalAttempt::class,
         SavedPracticeSet::class, PracticeSessionRow::class, PracticeAttemptRow::class,
+        SkillProgress::class, SkillReview::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
@@ -87,5 +88,32 @@ val PracticeMigration = object : Migration(1, 2) {
             )
             """.trimIndent(),
         )
+    }
+}
+
+val ReviewMigration = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE practice_session ADD COLUMN guided INTEGER NOT NULL DEFAULT 0")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS skill_progress (
+                skillId TEXT NOT NULL PRIMARY KEY, correct INTEGER NOT NULL, incorrect INTEGER NOT NULL,
+                streak INTEGER NOT NULL, intervalStep INTEGER NOT NULL, dueDay INTEGER, lastReviewDay INTEGER,
+                lastQualifiedDay INTEGER, responseTotalMs INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_skill_progress_dueDay ON skill_progress(dueDay)")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS skill_review (
+                sessionId TEXT NOT NULL, position INTEGER NOT NULL, skillId TEXT NOT NULL, outcome TEXT NOT NULL,
+                assisted INTEGER NOT NULL, localDay INTEGER NOT NULL, expected TEXT NOT NULL, submitted TEXT,
+                responseMs INTEGER NOT NULL, answeredAt INTEGER NOT NULL, PRIMARY KEY(sessionId, position)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_skill_review_answeredAt ON skill_review(answeredAt)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_skill_review_skillId ON skill_review(skillId)")
     }
 }

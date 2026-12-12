@@ -106,7 +106,7 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             Text("New round", style = MaterialTheme.typography.titleLarge)
             OutlinedButton(onClick = { showMode = true }) { Text(mode.title) }
             DropdownMenu(expanded = showMode, onDismissRequest = { showMode = false }) {
-                PracticeMode.entries.forEach { item ->
+                PracticeMode.entries.filter { it != PracticeMode.REVIEW }.forEach { item ->
                     DropdownMenuItem(text = { Text(item.title) }, onClick = {
                         mode = item
                         showMode = false
@@ -282,7 +282,10 @@ private fun LivePractice(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }))
             Button(enabled = !busy && input.isNotBlank(), onClick = add) { Text("Add") }
         }
-        FilterChip(selected = showHint, onClick = { showHint = !showHint }, label = { Text("First-letter hints") })
+        FilterChip(selected = showHint && run.row.guided, enabled = !busy, onClick = {
+            showHint = !showHint
+            if (showHint) model.enableTypingHints()
+        }, label = { Text("First-letter hints") })
         TypingMap(run, countries, geography, loadMap, found)
         for ((region, questions) in run.questions.groupBy { it.target.subregion }) {
             Text(region, style = MaterialTheme.typography.titleMedium)
@@ -291,7 +294,7 @@ private fun LivePractice(
                     val country = question.target
                     Text(when {
                         country.code in found -> "✓ ${country.name}"
-                        showHint -> "${country.name.first()}…"
+                        showHint && run.row.guided -> "${country.name.first()}…"
                         else -> "•••"
                     }, Modifier.padding(vertical = 4.dp))
                 }

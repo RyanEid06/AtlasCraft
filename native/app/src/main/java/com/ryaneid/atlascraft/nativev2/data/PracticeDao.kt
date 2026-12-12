@@ -1,6 +1,7 @@
 package com.ryaneid.atlascraft.nativev2.data
 
 import androidx.room.Dao
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -11,6 +12,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
+import com.ryaneid.atlascraft.nativev2.domain.RecallState
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "practice_set")
@@ -41,6 +44,7 @@ data class PracticeSessionRow(
     val elapsedMs: Long,
     val startedAt: Long,
     val endedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val guided: Boolean = false,
 )
 
 @Entity(
@@ -130,11 +134,42 @@ abstract class PracticeDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun insertAnswer(answer: PracticeAttemptRow): Long
 
+    @Query("SELECT * FROM skill_progress")
+    abstract fun skillProgress(): Flow<List<SkillProgress>>
+
+    @Query("SELECT * FROM skill_review ORDER BY answeredAt DESC, sessionId, position DESC LIMIT 50")
+    abstract fun recentReviews(): Flow<List<SkillReview>>
+
+    @Query("SELECT * FROM skill_progress WHERE skillId = :id")
+    abstract suspend fun skill(id: String): SkillProgress?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertReview(review: SkillReview): Long
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertOmissions(omitted: List<SkillReview>)
+
+    @Upsert abstract suspend fun saveSkill(progress: SkillProgress)
+
     @Transaction
-    open suspend fun recordAnswer(session: PracticeSessionRow, answer: PracticeAttemptRow): Boolean {
+    open suspend fun recordAnswer(
+        session: PracticeSessionRow, answer: PracticeAttemptRow, review: SkillReview? = null,
+    ): Boolean {
         if (insertAnswer(answer) == -1L) return false
+        if (review != null && insertReview(review) != -1L &&
+            review.outcome != RecallOutcome.OMITTED && !review.assisted
+        ) {
+            val current = skill(review.skillId)?.recall ?: RecallState()
+            saveSkill(SkillProgress(review.skillId, current.answer(review.outcome, review.localDay, review.responseMs)))
+        }
         update(session)
         return true
+    }
+
+    @Transaction
+    open suspend fun finishTyping(session: PracticeSessionRow, omitted: List<SkillReview>) {
+        insertOmissions(omitted)
+        update(session)
     }
 
     @Query("DELETE FROM practice_session WHERE id = :id AND endedAt IS NULL")
