@@ -50,6 +50,10 @@ class FoundationTest {
         })
         assertTrue(data.features.any { it.name == "Mount Everest" && it.elevationM == 8848 })
         assertTrue(data.features.any { it.name == "Pacific Ocean" && it.maps.all { map -> map.path.isNotBlank() } })
+        assertTrue(data.features.any { it.name == "Nile" && it.category == "Rivers" && it.maps.all { map -> map.path.isNotBlank() } })
+        val antarctica = data.features.single { it.name == "Antarctica" }
+        assertEquals("Polar regions", antarctica.category)
+        assertTrue(antarctica.maps.all { it.path.isNotBlank() })
     }
 
     @Test

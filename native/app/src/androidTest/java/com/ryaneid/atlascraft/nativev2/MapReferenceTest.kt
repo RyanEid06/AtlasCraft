@@ -22,7 +22,7 @@ class MapReferenceTest {
             .bufferedReader().use { JSONArray(it.readText()) }
         val scenes = listOf(geometry.world, geometry.pacific)
         val expectedDots = listOf(47, 11)
-        val expectedBackdrop = listOf(44, 24)
+        val expectedBackdrop = listOf(45, 24)
         scenes.forEachIndexed { index, scene ->
             val ids = scene.countries.map { it.code }.toSet()
             val targets = fixture.getJSONArray(index)
@@ -39,6 +39,10 @@ class MapReferenceTest {
             }
         }
         val oceania = setOf("r:Oceania|Polynesia", "r:Oceania|Melanesia")
+        val antarcticInterior = MapPoint(500f, 512.7f)
+        assertTrue(geometry.frame(emptySet()).encloses(antarcticInterior))
+        assertTrue(geometry.world.context.last().contains(antarcticInterior))
+        assertNull(geometry.world.hit(antarcticInterior, 0.04f, geometry.world.countries.map { it.code }.toSet()))
         assertTrue(geometry.usesPacific(oceania))
         assertFalse(geometry.usesPacific(oceania + "c:Asia"))
         assertEquals(geometry.frames.getValue(""), geometry.frame(oceania + "c:Asia"))

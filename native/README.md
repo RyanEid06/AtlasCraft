@@ -22,6 +22,8 @@ The Phase 1 smoke script tests a fresh install in airplane mode on the existing 
 
 Country details use Unicode CLDR 48 language classifications and currencies in use on January 1, 2025, plus geographic time zone identifiers from IANA tzdb 2025b. `geography-NOTICE.txt` and the Unicode license ship with those assets.
 
+Antarctica appears on the World map and under Atlas → Geography → Polar regions. It is outside the 197-country quiz roster. The geography directory includes mapped rivers, and Practice offers a river location quiz. The river paths are generalized and carry no measured lengths or longest-river rankings.
+
 Profile exports and restores a checksummed AtlasCraft JSON backup through Android’s document picker. Restore previews the profile and round counts before replacing the local data. The previous Capacitor app has a separate package and its SQLite exports use a different format.
 
 The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. The side-by-side development APK uses debug signing. Production signing and the original HTML map’s redistribution provenance are release decisions.

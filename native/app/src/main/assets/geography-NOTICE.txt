@@ -10,6 +10,7 @@ Missing source values remain unavailable.
 Made with Natural Earth, version 5.1.2
 https://www.naturalearthdata.com/about/terms-of-use/
 The bundled geographic features were selected and projected from the source geometries.
+Antarctica uses the Natural Earth coastline in the world backdrop and in the geography directory.
 Lake areas are approximate measurements of the generalized mapped polygons.
 Neighbor relationships represent shared edges in the Natural Earth boundaries.
 Coarse boundaries can omit short or disputed borders.

@@ -3,7 +3,7 @@ name: AtlasCraft Native Android
 on:
   workflow_dispatch:
   push:
-    branches: [native-v2]
+    branches: [main, native-v2]
     paths:
       - native/**
       - android/gradle/wrapper/**

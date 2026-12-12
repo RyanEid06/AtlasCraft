@@ -167,6 +167,9 @@ add(naturalEarth('ne_10m_geography_marine_polys'), {
 const cities = naturalEarth('ne_50m_populated_places_simple')
 add(cities, {}, { category: 'Cities', filter: p => p.adm0cap === 1 || p.scalerank <= 5 })
 add(admin, {}, { category: 'Territories and dependencies', filter: p => p.type === 'Dependency' })
+const antarctica = admin.find(({ properties }) => properties.adm0_a3 === 'ATA')
+assert(antarctica, 'Missing Natural Earth Antarctic coastline')
+add([antarctica], {}, { category: 'Polar regions' })
 
 const reference = JSON.parse(readFileSync(new URL('reference-map.json', assets)))
 for (const [code, , x, y] of reference.projections[1].countries) {
@@ -186,6 +189,9 @@ assert(population.size >= 180 && land.size >= 180)
 assert.equal(new Set(physical.map(feature => feature.id)).size, physical.length)
 physical.sort((a, b) => a.category.localeCompare(b.category, 'en') || a.name.localeCompare(b.name, 'en'))
 writeFileSync(new URL('geography.json', assets), JSON.stringify({ year, currencyDate, facts, territories, features: physical }))
+writeFileSync(new URL('antarctica-context.json', assets), JSON.stringify({
+  path: projectors[0](antarctica), bottom: rounded(projectors[0].bounds(antarctica)[1][1]),
+}))
 writeFileSync(new URL('geography-sources.json', assets), JSON.stringify({
   worldBankYear: year, naturalEarth: version, cldr: '48.0.0', currencyDate, tzdb: '2025b', sources: sourceRecords,
 }, null, 2) + '\n')
