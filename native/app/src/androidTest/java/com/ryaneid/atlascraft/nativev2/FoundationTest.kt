@@ -41,6 +41,9 @@ class FoundationTest {
         assertEquals(194, data.countries.values.count { it.landKm2 != null })
         assertTrue(data.countries.getValue("LB").neighbors.contains("SY"))
         assertTrue(data.countries.getValue("SY").neighbors.contains("LB"))
+        assertTrue(data.territories.getValue("LB").officialLanguages.contains("ar"))
+        assertTrue(data.territories.getValue("LB").currencies.contains("LBP"))
+        assertTrue(data.territories.getValue("LB").zones.contains("Asia/Beirut"))
         assertEquals(data.features.size, data.features.map { it.id }.distinct().size)
         assertTrue(data.features.all { item ->
             item.maps.size == 2 && item.maps.all { shape -> shape.anchor.x.isFinite() && shape.anchor.y.isFinite() }

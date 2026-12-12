@@ -8,7 +8,15 @@ import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
 import org.json.JSONObject
 
-data class GeographyData(val year: Int, val countries: Map<String, CountryStatistics>, val features: List<GeographyFeature>)
+data class TerritoryDetails(
+    val officialLanguages: List<String>, val regionalOrDeFactoLanguages: List<String>,
+    val currencies: List<String>, val zones: List<String>,
+)
+
+data class GeographyData(
+    val year: Int, val currencyDate: String, val countries: Map<String, CountryStatistics>,
+    val territories: Map<String, TerritoryDetails>, val features: List<GeographyFeature>,
+)
 
 class GeographyCatalog(private val assets: AssetManager) {
     private val bundled by lazy { read() }
@@ -23,6 +31,12 @@ class GeographyCatalog(private val assets: AssetManager) {
             val neighbors = row.getJSONArray("neighbors")
             CountryStatistics(row.optDouble("population").takeIf(Double::isFinite)?.toLong(),
                 row.optDouble("landKm2").takeIf(Double::isFinite), List(neighbors.length()) { neighbors.getString(it) })
+        }
+        val supplemental = data.getJSONObject("territories")
+        val territories = supplemental.keys().asSequence().associateWith { code ->
+            val row = supplemental.getJSONObject(code)
+            TerritoryDetails(row.strings("official"), row.strings("otherOfficial"),
+                row.strings("currencies"), row.strings("zones"))
         }
         val features = data.getJSONArray("features")
         val items = List(features.length()) { index ->
@@ -43,6 +57,9 @@ class GeographyCatalog(private val assets: AssetManager) {
                 },
             )
         }
-        return GeographyData(data.getInt("year"), countries, items)
+        return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items)
     }
 }
+
+private fun JSONObject.strings(key: String): List<String> =
+    getJSONArray(key).let { items -> List(items.length()) { items.getString(it) } }

@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 enum class ThemeChoice(val label: String) { System("System"), Light("Light"), Dark("Dark") }
@@ -19,6 +21,8 @@ data class ProfilePreferences(
     val reminderMinute: Int? = null,
 )
 
+data class BackupProfile(val profile: ProfilePreferences, val notifiedDay: Long?)
+
 private val Context.profileStore by preferencesDataStore("profile")
 
 class LocalPreferences(context: Context) {
@@ -31,7 +35,9 @@ class LocalPreferences(context: Context) {
     private val reminder = intPreferencesKey("reminder_minute")
     private val notifiedDay = androidx.datastore.preferences.core.longPreferencesKey("notified_day")
 
-    val profile = store.data.map { preferences ->
+    val profile = store.data.map(::profileFrom)
+
+    private fun profileFrom(preferences: Preferences) =
         ProfilePreferences(
             name = preferences[name] ?: "Explorer",
             theme = ThemeChoice.entries.firstOrNull { it.name == preferences[theme] } ?: ThemeChoice.System,
@@ -40,7 +46,6 @@ class LocalPreferences(context: Context) {
             dailyGoal = preferences[dailyGoal] ?: 3,
             reminderMinute = preferences[reminder]?.takeIf { it in 0..1439 },
         )
-    }
 
     suspend fun rename(value: String) {
         store.edit { it[name] = value.trim().take(32).ifBlank { "Explorer" } }
@@ -78,5 +83,23 @@ class LocalPreferences(context: Context) {
             }
         }
         return claimed
+    }
+
+    suspend fun backupProfile(): BackupProfile {
+        val values = store.data.first()
+        return BackupProfile(profileFrom(values), values[notifiedDay])
+    }
+
+    suspend fun restoreProfile(backup: BackupProfile) {
+        val profile = backup.profile
+        store.edit { preferences ->
+            preferences[name] = profile.name
+            preferences[theme] = profile.theme.name
+            preferences[quizSound] = profile.quizSound
+            preferences[autoAdvance] = profile.autoAdvance
+            preferences[dailyGoal] = profile.dailyGoal
+            profile.reminderMinute?.let { preferences[reminder] = it } ?: preferences.remove(reminder)
+            backup.notifiedDay?.let { preferences[notifiedDay] = it } ?: preferences.remove(notifiedDay)
+        }
     }
 }

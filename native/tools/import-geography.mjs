@@ -16,11 +16,13 @@ const projectors = [geoPath(world).digits(1), geoPath(pacific).digits(1)]
 const countries = JSON.parse(readFileSync(new URL('countries.json', assets)))
 const countryCodes = new Set(countries.map(country => country.code))
 
-function read(filename, url) {
+function readBytes(filename, url) {
   const bytes = readFileSync(join(input, filename))
   sourceRecords.push({ filename, url, sha256: createHash('sha256').update(bytes).digest('hex') })
-  return JSON.parse(bytes)
+  return bytes
 }
+
+function read(filename, url) { return JSON.parse(readBytes(filename, url)) }
 
 function naturalEarth(layer) {
   const filename = layer + '.geojson'
@@ -75,6 +77,35 @@ const facts = Object.fromEntries(countries.map(({ code }) => [code, {
   landKm2: land.get(code) ?? null,
   neighbors: [...neighbors.get(code)].sort(),
 }]))
+
+const cldrRoot = 'https://raw.githubusercontent.com/unicode-org/cldr-json/48.0.0'
+const cldrData = `${cldrRoot}/cldr-json/cldr-core/supplemental`
+const cldrTerritories = read('cldr-territory.json', `${cldrData}/territoryInfo.json`).supplemental.territoryInfo
+const cldrCurrencies = read('cldr-currency.json', `${cldrData}/currencyData.json`).supplemental.currencyData.region
+const cldrLicense = readBytes('cldr-LICENSE.txt', `${cldrRoot}/LICENSE`)
+const tzdb = readBytes('iana-zones.tab', 'https://data.iana.org/time-zones/tzdb-2025b/zone1970.tab').toString('utf8')
+assert(tzdb.includes('This file is in the public domain.'))
+const zones = new Map(countries.map(({ code }) => [code, []]))
+for (const line of tzdb.split(/\r?\n/)) {
+  if (!line || line.startsWith('#')) continue
+  const [codes, , zone] = line.split('\t')
+  for (const code of codes.split(',')) zones.get(code)?.push(zone)
+}
+const currencyDate = '2025-01-01'
+const territories = Object.fromEntries(countries.map(({ code }) => {
+  const languages = Object.entries(cldrTerritories[code]?.languagePopulation ?? {})
+  const currency = (cldrCurrencies[code] ?? []).flatMap(entry =>
+    Object.entries(entry).filter(([, dates]) => dates._tender !== 'false' &&
+      (!dates._from || dates._from <= currencyDate) && (!dates._to || dates._to >= currencyDate))
+      .map(([iso]) => iso))
+  return [code, {
+    official: languages.filter(([, item]) => item._officialStatus === 'official').map(([tag]) => tag),
+    otherOfficial: languages.filter(([, item]) => ['de_facto_official', 'official_regional'].includes(item._officialStatus))
+      .map(([tag]) => tag),
+    currencies: [...new Set(currency)],
+    zones: [...new Set(zones.get(code))],
+  }]
+}))
 
 function rounded(number) { return Number(number.toFixed(1)) }
 function shape(feature, path) {
@@ -135,6 +166,7 @@ add(naturalEarth('ne_10m_geography_marine_polys'), {
 })
 const cities = naturalEarth('ne_50m_populated_places_simple')
 add(cities, {}, { category: 'Cities', filter: p => p.adm0cap === 1 || p.scalerank <= 5 })
+add(admin, {}, { category: 'Territories and dependencies', filter: p => p.type === 'Dependency' })
 
 const reference = JSON.parse(readFileSync(new URL('reference-map.json', assets)))
 for (const [code, , x, y] of reference.projections[1].countries) {
@@ -153,6 +185,9 @@ assert.equal(Object.keys(facts).length, 197)
 assert(population.size >= 180 && land.size >= 180)
 assert.equal(new Set(physical.map(feature => feature.id)).size, physical.length)
 physical.sort((a, b) => a.category.localeCompare(b.category, 'en') || a.name.localeCompare(b.name, 'en'))
-writeFileSync(new URL('geography.json', assets), JSON.stringify({ year, facts, features: physical }))
-writeFileSync(new URL('geography-sources.json', assets), JSON.stringify({ worldBankYear: year, naturalEarth: version, sources: sourceRecords }, null, 2) + '\n')
+writeFileSync(new URL('geography.json', assets), JSON.stringify({ year, currencyDate, facts, territories, features: physical }))
+writeFileSync(new URL('geography-sources.json', assets), JSON.stringify({
+  worldBankYear: year, naturalEarth: version, cldr: '48.0.0', currencyDate, tzdb: '2025b', sources: sourceRecords,
+}, null, 2) + '\n')
+writeFileSync(new URL('unicode-LICENSE.txt', assets), cldrLicense)
 console.log(`Population ${population.size}/197, land area ${land.size}/197, ${physical.length} projected features`)

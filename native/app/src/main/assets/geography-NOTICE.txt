@@ -14,4 +14,12 @@ Lake areas are approximate measurements of the generalized mapped polygons.
 Neighbor relationships represent shared edges in the Natural Earth boundaries.
 Coarse boundaries can omit short or disputed borders.
 
+Unicode CLDR 48 adds language classifications and the tender snapshot on 2025-01-01.
+https://cldr.unicode.org/
+The Unicode license is in unicode-LICENSE.txt.
+
+IANA Time Zone Database 2025b supplies the geographic time zone identifiers.
+https://www.iana.org/time-zones
+The imported zone1970.tab file is in the public domain.
+
 See geography-sources.json for input snapshots, locations and checksums.

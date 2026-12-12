@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ryaneid.atlascraft.nativev2.data.AtlasDatabase
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
+import com.ryaneid.atlascraft.nativev2.data.BackupMigration
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.DailyMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
@@ -34,7 +35,11 @@ class PracticePersistenceTest {
     private val context = instrumentation.targetContext
 
     @Test
-    fun migratesV1AndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
+    fun migratesEveryPriorSchemaAndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
+        for (version in 1..4) verifyMigration(version)
+    }
+
+    private suspend fun verifyMigration(version: Int) {
         val name = "practice-test-${UUID.randomUUID()}.db"
         val path = context.getDatabasePath(name)
         val mode = PracticeMode.CAPITAL_MATCH.name
@@ -45,20 +50,27 @@ class PracticePersistenceTest {
         val review = SkillReview(session.id, 0, "country.LB.capital", RecallOutcome.CORRECT, false, 10,
             "Beirut", "Beirut", 250L, 2L)
         try {
-            val schema = instrumentation.context.assets.open("com.ryaneid.atlascraft.nativev2.data.AtlasDatabase/1.json")
+            val schema = instrumentation.context.assets.open("com.ryaneid.atlascraft.nativev2.data.AtlasDatabase/$version.json")
                 .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
             path.parentFile?.mkdirs()
             SQLiteDatabase.openOrCreateDatabase(path, null).use { database ->
                 val entities = schema.getJSONArray("entities")
                 repeat(entities.length()) { index ->
                     val entity = entities.getJSONObject(index)
-                    database.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                    val table = entity.getString("tableName")
+                    database.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+                    entity.optJSONArray("indices")?.let { indices ->
+                        repeat(indices.length()) { position ->
+                            val sql = indices.getJSONObject(position).getString("createSql")
+                            database.execSQL(sql.replace("\${TABLE_NAME}", table))
+                        }
+                    }
                 }
                 val setup = schema.getJSONArray("setupQueries")
                 repeat(setup.length()) { database.execSQL(setup.getString(it)) }
                 database.execSQL("INSERT INTO skill_introduction VALUES ('country.LB.capital', 1)")
                 database.execSQL("INSERT INTO capital_attempt VALUES ('original', 'country.LB.capital', 'Beirut', 'Beirut', 1, 2)")
-                database.version = 1
+                database.version = version
             }
             withDatabase(name) { db ->
                 assertEquals(AttemptTotals(1, 1), db.learning().totals().first())
@@ -86,12 +98,11 @@ class PracticePersistenceTest {
         } finally {
             context.deleteDatabase(name)
         }
-        Unit
     }
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
         val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
-            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration).build()
+            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration).build()
         try {
             verify(db)
         } finally {

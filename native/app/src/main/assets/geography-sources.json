@@ -1,6 +1,9 @@
 {
   "worldBankYear": 2023,
   "naturalEarth": "v5.1.2",
+  "cldr": "48.0.0",
+  "currencyDate": "2025-01-01",
+  "tzdb": "2025b",
   "sources": [
     {
       "filename": "population.json",
@@ -16,6 +19,26 @@
       "filename": "ne_50m_admin_0_countries.geojson",
       "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson",
       "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb"
+    },
+    {
+      "filename": "cldr-territory.json",
+      "url": "https://raw.githubusercontent.com/unicode-org/cldr-json/48.0.0/cldr-json/cldr-core/supplemental/territoryInfo.json",
+      "sha256": "b50369a0e1f5434c942dfe45064b39f488604ca0cedac5117e993248c19f2c0a"
+    },
+    {
+      "filename": "cldr-currency.json",
+      "url": "https://raw.githubusercontent.com/unicode-org/cldr-json/48.0.0/cldr-json/cldr-core/supplemental/currencyData.json",
+      "sha256": "ab007c5bb654a11601d6328f73a9b5b504334c556f3edb760020d6e2cc408472"
+    },
+    {
+      "filename": "cldr-LICENSE.txt",
+      "url": "https://raw.githubusercontent.com/unicode-org/cldr-json/48.0.0/LICENSE",
+      "sha256": "220ba0e1c43b99530d2d5bdb892a99dca0989414f51ab695ecd90163eaa1ec3b"
+    },
+    {
+      "filename": "iana-zones.tab",
+      "url": "https://data.iana.org/time-zones/tzdb-2025b/zone1970.tab",
+      "sha256": "57194e43b001b8f832987b21b82953d997aeeaebeb53a8520140bc12d7d8cfcc"
     },
     {
       "filename": "ne_50m_rivers_lake_centerlines.geojson",

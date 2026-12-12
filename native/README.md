@@ -19,3 +19,9 @@ The map import retains both projected path sets, draw order, marker coordinates 
 The Phase 1 smoke script tests a fresh install in airplane mode on the existing `steadfast-qa-api37` AVD. Use a disposable emulator session and supply its verified ADB serial. The script enables airplane mode on that session and installs the native app and test APK.
 
 `geography-sources.json` records the URLs and SHA-256 digests for the offline country statistics and projected geography layers. To regenerate these assets, save the pinned input files together and pass the directory to `node native/tools/import-geography.mjs`. The importer checks nine geographically referenced city locations and all 14 paired Oceania map controls.
+
+Country details use Unicode CLDR 48 language classifications and currencies in use on January 1, 2025, plus geographic time zone identifiers from IANA tzdb 2025b. `geography-NOTICE.txt` and the Unicode license ship with those assets.
+
+Profile exports and restores a checksummed AtlasCraft JSON backup through Android’s document picker. Restore previews the profile and round counts before replacing the local data. The previous Capacitor app has a separate package and its SQLite exports use a different format.
+
+The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. The side-by-side development APK uses debug signing. Production signing and the original HTML map’s redistribution provenance are release decisions.

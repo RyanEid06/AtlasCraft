@@ -135,6 +135,13 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         }
     }
 
+    fun reloadAfterBackup(countries: List<Country>) {
+        _run.value = null
+        _message.value = null
+        hasRestored = false
+        restore(countries)
+    }
+
     fun start(countries: List<Country>, config: PracticeConfig, set: SavedPracticeSet? = null) {
         if (_run.value?.done == false) return
         write {

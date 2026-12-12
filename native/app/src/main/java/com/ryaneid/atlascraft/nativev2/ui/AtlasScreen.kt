@@ -61,6 +61,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.glance.appwidget.updateAll
 import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
+import com.ryaneid.atlascraft.nativev2.data.BackupStore
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.DailyReward
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
@@ -335,6 +336,21 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                                 if (population != null || landKm2 != null) Text("Source: World Bank")
                                             }
                                         }
+                                        data.territories[country.code]?.let { details ->
+                                            StudyCard {
+                                                Text("Languages and time zones", style = MaterialTheme.typography.titleMedium)
+                                                val languageName: (String) -> String = { tag ->
+                                                    Locale.forLanguageTag(tag.replace('_', '-')).displayName.ifBlank { tag }
+                                                }
+                                                if (details.officialLanguages.isNotEmpty()) Text(
+                                                    "Official languages · ${details.officialLanguages.joinToString(", ", transform = languageName)}")
+                                                if (details.regionalOrDeFactoLanguages.isNotEmpty()) Text(
+                                                    "Regional or de facto · ${details.regionalOrDeFactoLanguages.joinToString(", ", transform = languageName)}")
+                                                if (details.currencies.isNotEmpty()) Text(
+                                                    "Currencies (${data.currencyDate}) · ${details.currencies.joinToString(", ")}")
+                                                if (details.zones.isNotEmpty()) Text("IANA time zones · ${details.zones.joinToString(", ")}")
+                                            }
+                                        }
                                     }
                                     StudyCard {
                                         Text("Learning progress", style = MaterialTheme.typography.titleMedium)
@@ -360,7 +376,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 if (history.any { round ->
                                     decodeScopes(round.scopeKeys).map { it.substringAfter(':').substringBefore('|') }
                                         .distinct().size >= 2
-                                }) add("Cross-Continental")
+                                }) {
+                                    add("Cross-Continental")
+                                }
                                 if (history.any { it.bestStreak >= 10 }) add("Unbroken Compass")
                                 if (history.any { it.total >= 10 && it.correct == it.total }) add("Precision Cartographer")
                                 addAll(geographyBadges)
@@ -414,7 +432,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         }
                         composable(Destination.Profile.name) {
                             Profile(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance,
-                                model::setDailyGoal, model::setReminder)
+                                model::setDailyGoal, model::setReminder, model.backup) {
+                                practice.reloadAfterBackup(catalog.countries)
+                            }
                         }
                     }
                 }
@@ -646,7 +666,7 @@ private fun SkillProgressPage(
 private fun Profile(
     profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit,
     setQuizSound: (Boolean) -> Unit, setAutoAdvance: (Boolean) -> Unit, setDailyGoal: (Int) -> Unit,
-    setReminder: (Int?) -> Unit,
+    setReminder: (Int?) -> Unit, backup: BackupStore, onRestored: () -> Unit,
 ) {
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     Page {
@@ -675,6 +695,10 @@ private fun Profile(
             ProfileSwitch("Auto-advance quiz questions", profile.autoAdvance, setAutoAdvance)
         }
         ReminderSettings(profile.reminderMinute, setReminder)
+        BackupSettings(backup) {
+            draft = null
+            onRestored()
+        }
     }
 }
 

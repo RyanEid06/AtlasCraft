@@ -50,14 +50,18 @@ interface LearningDao {
         SavedPracticeSet::class, PracticeSessionRow::class, PracticeAttemptRow::class,
         SkillProgress::class, SkillReview::class,
         DailyAssignment::class, DailyReward::class,
+        RestoreJournal::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
     abstract fun learning(): LearningDao
     abstract fun practice(): PracticeDao
 }
+
+@Entity(tableName = "restore_journal")
+data class RestoreJournal(@PrimaryKey val id: Int, val profile: String)
 
 val PracticeMigration = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -144,5 +148,11 @@ val DailyMigration = object : Migration(3, 4) {
             """.trimIndent(),
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_reward_day ON daily_reward(day)")
+    }
+}
+
+val BackupMigration = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS restore_journal (id INTEGER NOT NULL PRIMARY KEY, profile TEXT NOT NULL)")
     }
 }

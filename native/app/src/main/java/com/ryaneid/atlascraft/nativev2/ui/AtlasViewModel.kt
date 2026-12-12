@@ -54,11 +54,17 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     val error = _error.asStateFlow()
 
     private val sharing = SharingStarted.WhileSubscribed(5_000)
+    val backup get() = app.backup
     val profile = app.preferences.profile.stateIn(viewModelScope, sharing, ProfilePreferences())
     val introductions: StateFlow<List<String>?> = app.learning.introductions().stateIn(viewModelScope, sharing, null)
     val totals: StateFlow<AttemptTotals?> = app.learning.totals().stateIn(viewModelScope, sharing, null)
 
-    init { loadCatalog() }
+    init {
+        loadCatalog()
+        viewModelScope.launch {
+            if (!app.backup.recover()) _error.value = "Backup preferences are waiting to be restored."
+        }
+    }
 
     fun loadGeography() {
         if (loadingGeography || _geography.value.data != null) return

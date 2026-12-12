@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,6 +25,7 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -33,10 +35,8 @@ import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.MainActivity
-import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.activityStreak
@@ -47,6 +47,8 @@ import kotlinx.coroutines.flow.first
 private val small = DpSize(110.dp, 110.dp)
 private val wide = DpSize(225.dp, 110.dp)
 private val tall = DpSize(225.dp, 165.dp)
+private val widgetInk = ColorProvider(day = Color(0xFF14364F), night = Color(0xFFD9F3FF))
+private val widgetSurface = ColorProvider(day = Color(0xFFE3F4FD), night = Color(0xFF16364B))
 
 private data class WidgetData(
     val status: WidgetStatus, val name: String, val streak: Int, val lessonDone: Boolean, val puzzleDone: Boolean, val due: Int,
@@ -89,10 +91,8 @@ private fun AtlasWidgetContent(data: WidgetData) {
     val large = bounds.width >= wide.width
     val detailed = bounds.height >= tall.height
     val art = remember(data.status.mood) { earthMascot(data.status.mood) }
-    val ink = ColorProvider(R.color.widget_ink)
-    val surface = ColorProvider(R.color.widget_surface)
     Column(
-        GlanceModifier.fillMaxSize().background(surface).cornerRadius(22.dp).padding(if (large) 10.dp else 5.dp),
+        GlanceModifier.fillMaxSize().background(widgetSurface).cornerRadius(22.dp).padding(if (large) 10.dp else 5.dp),
         verticalAlignment = Alignment.Vertical.CenterVertically,
         horizontalAlignment = if (large) Alignment.Horizontal.Start else Alignment.Horizontal.CenterHorizontally,
     ) {
@@ -100,17 +100,17 @@ private fun AtlasWidgetContent(data: WidgetData) {
             Image(ImageProvider(art), contentDescription = null, modifier = GlanceModifier.size(if (large) 51.dp else 36.dp))
             Column(GlanceModifier.padding(start = if (large) 6.dp else 0.dp)) {
                 Text(if (large) data.status.message else data.name, maxLines = if (large) 2 else 1,
-                    style = TextStyle(color = ink, fontSize = if (large) 14.sp else 12.sp, fontWeight = FontWeight.Bold))
+                    style = TextStyle(color = widgetInk, fontSize = if (large) 14.sp else 12.sp, fontWeight = FontWeight.Bold))
                 Text(
                     if (large) "${data.streak}-day streak · ${data.due} due"
                     else "${data.streak} ${if (data.streak == 1) "day" else "days"}",
                     maxLines = 1,
-                    style = TextStyle(color = ink, fontSize = 12.sp))
+                    style = TextStyle(color = widgetInk, fontSize = 12.sp))
             }
         }
         if (detailed) {
-            Text("Challenge ${if (data.lessonDone) "complete" else "available"}", style = TextStyle(color = ink, fontSize = 12.sp))
-            Text("Puzzle ${if (data.puzzleDone) "complete" else "available"}", style = TextStyle(color = ink, fontSize = 12.sp))
+            Text("Challenge ${if (data.lessonDone) "complete" else "available"}", style = TextStyle(color = widgetInk, fontSize = 12.sp))
+            Text("Puzzle ${if (data.puzzleDone) "complete" else "available"}", style = TextStyle(color = widgetInk, fontSize = 12.sp))
             Row {
                 for (route in listOf(WidgetRoute.LESSON, WidgetRoute.PUZZLE, WidgetRoute.REVIEW)) {
                     Button(route.compactLabel, actionStartActivity(widgetIntent(context, route)))
