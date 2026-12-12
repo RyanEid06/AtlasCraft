@@ -32,6 +32,8 @@ interface LearningDao {
     @Query("SELECT skillId FROM skill_introduction ORDER BY introducedAt DESC")
     fun introductions(): Flow<List<String>>
 
+    @Query("SELECT skillId FROM skill_introduction WHERE introducedAt >= :cutoff")
+    fun introductionsSince(cutoff: Long): Flow<List<String>>
     @Query("SELECT COUNT(*) AS total, COALESCE(SUM(correct), 0) AS correct FROM capital_attempt")
     fun totals(): Flow<AttemptTotals>
 

@@ -25,16 +25,17 @@ data class DailyContent(val introductions: List<Country>, val questions: List<Pr
 fun dailyContent(
     kind: DailyKind, day: Long, goal: Int, countries: List<Country>,
     learned: Set<String>, progress: Map<String, RecallState>,
+    reference: PracticeReference = PracticeReference(),
 ): DailyContent {
     val random = Random(day xor (kind.ordinal.toLong() shl 32))
     val priorities = prioritizeReview(learned, progress, day)
-    if (kind == DailyKind.PUZZLE) return DailyContent(emptyList(), skillReviewQuestions(countries, priorities, 5, random))
+    if (kind == DailyKind.PUZZLE) return DailyContent(emptyList(), skillReviewQuestions(countries, priorities, 5, random, reference))
     val seen = learned.mapTo(mutableSetOf()) { it.substringAfter("country.").substringBefore('.') }
     val introductions = countries.filterNot { it.code in seen }.shuffled(random).take(goal)
     val introducedSkills = introductions.flatMap { country ->
         listOf("location", "flag", "capital").map { "country.${country.code}.$it" }
     }
-    val review = skillReviewQuestions(countries, priorities, goal - introductions.size, random)
+    val review = skillReviewQuestions(countries, priorities, goal - introductions.size, random, reference)
     val recall = skillReviewQuestions(countries, introducedSkills, introducedSkills.size, random)
     return DailyContent(introductions, recall + review)
 }

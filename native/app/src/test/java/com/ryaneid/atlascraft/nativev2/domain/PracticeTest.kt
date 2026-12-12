@@ -23,7 +23,7 @@ class PracticeTest {
         val config = PracticeConfig(PracticeMode.FIND_COUNTRY, scopes, questionCount = 20)
         val round = practiceQuestions(countries, config, Random(42))
         assertEquals(round, practiceQuestions(countries, config, Random(42)))
-        assertEquals(setOf("JM", "LC", "CI", "CG", "CD"), round.map { it.target.code }.toSet())
+        assertEquals(setOf("JM", "LC", "CI", "CG", "CD"), round.map { it.subjectId }.toSet())
         assertEquals(5, round.size)
         assertTrue(round.all { it.choices.isEmpty() })
         assertTrue(practiceQuestions(countries, config.copy(scopes = setOf("r:unknown")), Random(42)).isEmpty())

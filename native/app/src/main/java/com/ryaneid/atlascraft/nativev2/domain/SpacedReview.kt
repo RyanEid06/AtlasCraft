@@ -67,9 +67,14 @@ fun prioritizeReview(
         .thenBy { it },
 )
 
-fun skillReviewQuestions(countries: List<Country>, skills: List<String>, limit: Int, random: Random): List<PracticeQuestion> {
+fun skillReviewQuestions(
+    countries: List<Country>, skills: List<String>, limit: Int, random: Random, reference: PracticeReference = PracticeReference(),
+): List<PracticeQuestion> {
     val byCode = countries.associateBy { it.code }
     return skills.asSequence().mapNotNull { id ->
+        if (id.startsWith("feature.")) return@mapNotNull physicalQuestions(reference.features,
+            PracticeConfig(PracticeMode.IDENTIFY_FEATURE, questionCount = 1), random,
+            setOf(id.removePrefix("feature.").substringBeforeLast('.'))).firstOrNull()
         val target = byCode[id.substringAfter("country.").substringBefore('.')] ?: return@mapNotNull null
         val topic = id.substringAfterLast('.')
         val mode = when (topic) {
@@ -78,9 +83,14 @@ fun skillReviewQuestions(countries: List<Country>, skills: List<String>, limit: 
             "flag" -> PracticeMode.FLAG_TO_COUNTRY
             "name" -> PracticeMode.TYPE_HIGHLIGHT
             "continent", "subregion" -> PracticeMode.IDENTIFY_REGION
+            "neighbors" -> PracticeMode.NEIGHBOR
+            "area" -> PracticeMode.AREA
+            "population" -> PracticeMode.ESTIMATE_POPULATION
             else -> return@mapNotNull null
         }
-        if (topic == "subregion") {
+        if (mode in referenceModes) {
+            advancedQuestion(mode, target, countries, countries, reference, random)
+        } else if (topic == "subregion") {
             val labels = countries.asSequence().map { it.subregion }.distinct().filter { it != target.subregion }.toList()
             val choices = (labels.shuffled(random).take(3) + target.subregion).shuffled(random)
                 .map { PracticeChoice(it, it) }

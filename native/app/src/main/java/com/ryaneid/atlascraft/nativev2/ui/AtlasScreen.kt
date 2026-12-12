@@ -68,6 +68,7 @@ import com.ryaneid.atlascraft.nativev2.data.PracticeHistoryRow
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
@@ -337,7 +338,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     }
                                     StudyCard {
                                         Text("Learning progress", style = MaterialTheme.typography.titleMedium)
-                                        for (topic in listOf("location", "flag", "capital", "continent", "subregion")) {
+                                        for (topic in listOf("location", "flag", "capital", "continent", "subregion", "population", "area", "neighbors")) {
                                             val id = "country.${country.code}.$topic"
                                             val recall = skillProgress[id] ?: RecallState()
                                             Text("${topic.replaceFirstChar { it.titlecase() }} · ${recall.status(reviewDay, id in exposed).label}")
@@ -406,7 +407,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             )
                         }
                         composable("skill-progress") {
-                            SkillProgressPage(catalog.countries, skillProgress, exposed, reviews, reviewDay,
+                            val hasPhysicalSkills = exposed.any { it.startsWith("feature.") }
+                            LaunchedEffect(hasPhysicalSkills) { if (hasPhysicalSkills) model.loadGeography() }
+                            SkillProgressPage(catalog.countries, geography.data?.features.orEmpty(), skillProgress, exposed, reviews, reviewDay,
                                 reviewReady, openReview, back = { nav.popBackStack() })
                         }
                         composable(Destination.Profile.name) {
@@ -580,13 +583,18 @@ private fun DailyOverview(assignments: List<DailyAssignment>, rewards: List<Dail
 
 @Composable
 private fun SkillProgressPage(
-    countries: List<Country>, progress: Map<String, RecallState>, exposed: Set<String>, reviews: List<SkillReview>,
+    countries: List<Country>, features: List<GeographyFeature>, progress: Map<String, RecallState>, exposed: Set<String>, reviews: List<SkillReview>,
     today: Long, ready: Boolean, start: () -> Unit, back: () -> Unit,
 ) {
     val byCode = remember(countries) { countries.associateBy { it.code } }
+    val byFeature = remember(features) { features.associateBy { it.id } }
     val ordered = remember(exposed, progress, today) { prioritizeReview(exposed, progress, today) }
     var showAnswers by rememberSaveable { mutableStateOf(false) }
     fun describe(id: String): String {
+        if (id.startsWith("feature.")) {
+            val feature = byFeature[id.removePrefix("feature.").substringBeforeLast('.')]
+            return if (feature != null) "${feature.name} · Location" else "Physical geography · Location"
+        }
         val code = id.substringAfter("country.").substringBefore('.')
         val topic = id.substringAfterLast('.').replaceFirstChar { it.titlecase() }
         return "${byCode[code]?.name ?: code} · $topic"

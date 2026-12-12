@@ -23,6 +23,8 @@ data class Country(
     }
 }
 
+data class CountryStatistics(val population: Long?, val landKm2: Double?, val neighbors: List<String>)
+
 private val accents = Regex("\\p{M}+")
 private val punctuation = Regex("[^\\p{L}\\p{N}]+")
 

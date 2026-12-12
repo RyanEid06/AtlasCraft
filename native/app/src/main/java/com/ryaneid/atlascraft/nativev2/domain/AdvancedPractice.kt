@@ -1,0 +1,90 @@
+package com.ryaneid.atlascraft.nativev2.domain
+
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.random.Random
+
+data class PracticeReference(
+    val statistics: Map<String, CountryStatistics> = emptyMap(),
+    val outlines: Set<String> = emptySet(),
+    val year: Int = 2023,
+    val features: List<GeographyFeature> = emptyList(),
+)
+
+val referenceModes = setOf(
+    PracticeMode.SILHOUETTE, PracticeMode.NEIGHBOR, PracticeMode.POPULATION, PracticeMode.AREA,
+    PracticeMode.HIGHER_LOWER, PracticeMode.RANK_POPULATION, PracticeMode.MATCH_CAPITALS, PracticeMode.ESTIMATE_POPULATION,
+)
+
+fun advancedQuestion(
+    mode: PracticeMode, country: Country, pool: List<Country>, world: List<Country>,
+    reference: PracticeReference, random: Random,
+): PracticeQuestion? {
+    val populations = reference.statistics
+    fun choices(countries: List<Country>) = countries.map { PracticeChoice(it.code, it.name) }
+    fun question(
+        prompt: String, options: List<PracticeChoice>, answer: String, label: String, skill: String,
+        highlighted: String? = null, tolerance: Double? = null,
+    ) = PracticeQuestion(mode, country, prompt, options, answer, label, highlightedCode = highlighted,
+        skillId = "country.${country.code}.$skill", tolerance = tolerance)
+
+    val others = (pool.shuffled(random) + world.shuffled(random)).distinctBy { it.code }.filter { it.code != country.code }
+    val comparable = if (mode == PracticeMode.AREA) "land area" else "population"
+    val formatter = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 1 }
+    fun value(item: Country) = populations[item.code]?.let { facts ->
+        if (mode == PracticeMode.AREA) facts.landKm2 else facts.population?.toDouble()
+    }
+    fun countriesWithDifferentValues(): List<Country> =
+        others.filter { value(it) != null && value(it) != value(country) }.distinctBy(::value)
+    return when (mode) {
+        PracticeMode.SILHOUETTE -> {
+            if (country.code !in reference.outlines) return null
+            val options = choices((others.take(3) + country).shuffled(random))
+            question("Which country has this outline?", options, country.code, country.name, "location")
+        }
+        PracticeMode.NEIGHBOR -> {
+            val known = populations[country.code]?.neighbors.orEmpty()
+            val target = others.firstOrNull { it.code in known } ?: return null
+            val options = choices((others.filter { it.code !in known }.take(3) + target).shuffled(random))
+            question("Which country shares a mapped land border with ${country.name}?", options,
+                target.code, target.name, "neighbors", highlighted = country.code)
+        }
+        PracticeMode.POPULATION, PracticeMode.AREA, PracticeMode.HIGHER_LOWER -> {
+            val current = value(country) ?: return null
+            val other = countriesWithDifferentValues().firstOrNull() ?: return null
+            val opponent = value(other) ?: return null
+            val skill = if (mode == PracticeMode.AREA) "area" else "population"
+            val detail = "${country.name}: ${formatter.format(current)} · ${other.name}: ${formatter.format(opponent)}"
+            if (mode == PracticeMode.HIGHER_LOWER) {
+                val correct = if (current > opponent) "Higher" else "Lower"
+                question("Is ${country.name}’s ${reference.year} population higher or lower than ${other.name}’s?",
+                    listOf(PracticeChoice("Higher", "Higher"), PracticeChoice("Lower", "Lower")), correct, "$correct · $detail", skill)
+            } else {
+                val greater = if (current > opponent) country else other
+                question("Which country had the greater $comparable in ${reference.year}?",
+                    choices(listOf(country, other).shuffled(random)), greater.code, "${greater.name} · $detail", skill)
+            }
+        }
+        PracticeMode.RANK_POPULATION -> {
+            value(country) ?: return null
+            val ranked = (listOf(country) + countriesWithDifferentValues().take(2)).sortedByDescending(::value)
+            if (ranked.size < 3) return null
+            question("Order these countries from largest to smallest ${reference.year} population.",
+                choices(ranked.shuffled(random)), ranked.joinToString("|") { it.code },
+                ranked.joinToString(" → ") { it.name }, "population")
+        }
+        PracticeMode.MATCH_CAPITALS -> {
+            val matched = (listOf(country) + others).distinctBy { normalize(it.capital) }.take(3)
+            if (matched.size < 3) return null
+            question("Choose the country for each capital in order: ${matched.joinToString(" → ") { it.capital }}.",
+                choices(matched.shuffled(random)), matched.joinToString("|") { it.code },
+                matched.joinToString(" → ") { it.name }, "capital")
+        }
+        PracticeMode.ESTIMATE_POPULATION -> {
+            val estimate = populations[country.code]?.population ?: return null
+            question("Estimate ${country.name}’s ${reference.year} population. Answers within 10% count.",
+                emptyList(), estimate.toString(), formatter.format(estimate), "population", tolerance = estimate * 0.1)
+        }
+        else -> null
+    }
+}

@@ -54,7 +54,9 @@ import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
-import com.ryaneid.atlascraft.nativev2.data.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
+import com.ryaneid.atlascraft.nativev2.domain.markerFrame
 
 class AtlasMapState {
     var scope by mutableStateOf("")
@@ -106,6 +108,27 @@ fun QuizMap(
 private data class RegionOption(val key: String, val label: String)
 
 @Composable
+fun CountryOutline(geometry: AtlasGeometry, code: String) {
+    val path = remember(geometry, code) {
+        geometry.scene(emptySet()).countries.firstOrNull { it.code == code }?.polygon?.androidPath()
+    } ?: return
+    val color = MaterialTheme.colorScheme.primary.toArgb()
+    val paint = remember(color) { Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color } }
+    val bounds = remember(path) { android.graphics.RectF().also { path.computeBounds(it, true) } }
+    Canvas(Modifier.fillMaxWidth().aspectRatio(2f).semantics { contentDescription = "Country silhouette" }) {
+        val scale = minOf(size.width * 0.8f / bounds.width(), size.height * 0.8f / bounds.height())
+        if (scale.isFinite() && scale > 0f) drawIntoCanvas { canvas ->
+            canvas.nativeCanvas.save()
+            canvas.nativeCanvas.translate(size.width / 2, size.height / 2)
+            canvas.nativeCanvas.scale(scale, scale)
+            canvas.nativeCanvas.translate(-bounds.centerX(), -bounds.centerY())
+            canvas.nativeCanvas.drawPath(path, paint)
+            canvas.nativeCanvas.restore()
+        }
+    }
+}
+
+@Composable
 fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: GeographyShape, pacific: Boolean) {
     val scopes = if (pacific) setOf("c:Oceania") else emptySet()
     val tint = remember(countries) {
@@ -118,6 +141,21 @@ fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: Geo
     var frame by remember(overlay) { mutableStateOf<MapFrame?>(null) }
     ReferenceMap(geometry, scopes, tint, allowed, MapHighlights(), { frame }, { frame = it }, {},
         Modifier.fillMaxWidth().aspectRatio(4f / 3f), overlay = overlay, regionPicker = {})
+}
+
+@Composable
+fun PracticeLocationMap(
+    geometry: AtlasGeometry, countries: List<Country>, locations: List<PracticeLocation>,
+    correct: String?, incorrect: String?, select: (String) -> Unit,
+) {
+    val tint = remember(countries) {
+        val regions = countries.map { it.continent }.distinct()
+        countries.associate { it.code to regions.indexOf(it.continent) }
+    }
+    var frame by remember(locations) { mutableStateOf<MapFrame?>(null) }
+    ReferenceMap(geometry, emptySet(), tint, tint.keys, MapHighlights(correct = correct, incorrect = incorrect),
+        { frame }, { frame = it }, { if (it != null) select(it) },
+        Modifier.fillMaxWidth().aspectRatio(4f / 3f), locations = locations, regionPicker = {})
 }
 
 internal fun Country.inScope(scope: String): Boolean {
@@ -230,10 +268,11 @@ private fun ReferenceMap(
     onSelect: (String?) -> Unit,
     modifier: Modifier,
     overlay: GeographyShape? = null,
+    locations: List<PracticeLocation> = emptyList(),
     regionPicker: @Composable () -> Unit,
 ) {
     val scene = remember(geometry, scopes) { geometry.scene(scopes) }
-    val initial = remember(geometry, scopes, overlay) { overlay?.frame ?: geometry.frame(scopes) }
+    val initial = remember(geometry, scopes, overlay, locations) { overlay?.frame ?: markerFrame(locations) ?: geometry.frame(scopes) }
     val backdrop = remember(scene) { scene.context.map { it.androidPath() } }
     val shapes = remember(scene) { scene.countries.map { it.polygon?.androidPath() } }
     val overlayPath = remember(overlay) {
@@ -253,8 +292,14 @@ private fun ReferenceMap(
     Box(modifier.clip(RoundedCornerShape(24.dp)).background(colors.sea).onSizeChanged { measuredSize = it }) {
         Canvas(
             Modifier.fillMaxSize()
-                .semantics { contentDescription = if (geometry.usesPacific(scopes)) "Pacific country map" else "World country map" }
-                .pointerInput(scene, eligible, initial) {
+                .semantics {
+                    contentDescription = when {
+                        locations.isNotEmpty() -> "Physical location markers"
+                        geometry.usesPacific(scopes) -> "Pacific country map"
+                        else -> "World country map"
+                    }
+                }
+                .pointerInput(scene, eligible, initial, locations) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var moving = false
@@ -271,7 +316,14 @@ private fun ReferenceMap(
                             if (count == 0) {
                                 if (!moving && !pinch) {
                                     val point = current.at(down.position.x / width, down.position.y / height)
-                                    control.value(scene.hit(point, 10.5.dp.toPx() * current.width / width, eligible))
+                                    val hit = if (locations.isEmpty()) {
+                                        scene.hit(point, 10.5.dp.toPx() * current.width / width, eligible)
+                                    } else {
+                                        val radius = 20.dp.toPx() * current.width / width
+                                        locations.minByOrNull { it.shape.anchor.distanceSquared(point) }
+                                            ?.takeIf { it.shape.anchor.distanceSquared(point) <= radius * radius }?.value
+                                    }
+                                    control.value(hit)
                                 }
                                 break
                             }
@@ -379,6 +431,19 @@ private fun ReferenceMap(
                             outline(colors.ring, 2.dp.toPx() / scale)
                             target.drawCircle(overlay.anchor.x, overlay.anchor.y, 7.dp.toPx() / scale, paint)
                         }
+                    }
+                    for ((value, label, shape) in locations) {
+                        val point = shape.anchor
+                        fill(when (value) {
+                            highlights.correct -> colors.correct
+                            highlights.incorrect -> colors.incorrect
+                            else -> Color(0xFF173954)
+                        })
+                        target.drawCircle(point.x, point.y, 11.dp.toPx() / scale, paint)
+                        fill(Color.White)
+                        paint.textAlign = Paint.Align.CENTER
+                        paint.textSize = 12.dp.toPx() / scale
+                        target.drawText(label, point.x, point.y - (paint.ascent() + paint.descent()) / 2, paint)
                     }
                 } finally {
                     target.restore()

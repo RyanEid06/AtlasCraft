@@ -84,9 +84,14 @@ function shape(feature, path) {
   }
   const [lo, hi] = path.bounds(feature)
   assert(lo.every(Number.isFinite) && hi.every(Number.isFinite), 'Missing projected bounds')
+  const coordinates = feature.geometry.coordinates
+  const sequence = feature.geometry.type === 'LineString' ? coordinates
+    : feature.geometry.type === 'MultiLineString' ? coordinates.reduce((a, b) => a.length >= b.length ? a : b, [])
+    : null
+  const anchor = sequence?.length ? path.projection()(sequence[Math.floor(sequence.length / 2)]).map(rounded) : []
   return [rounded((lo[0] + hi[0]) / 2), rounded((lo[1] + hi[1]) / 2),
     Math.max(28, rounded((hi[0] - lo[0]) * 1.22)), Math.max(28, rounded((hi[1] - lo[1]) * 1.22)),
-    path(feature) ?? '']
+    path(feature) ?? '', ...anchor]
 }
 
 const physical = []

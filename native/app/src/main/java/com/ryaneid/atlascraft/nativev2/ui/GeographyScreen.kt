@@ -26,7 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.ryaneid.atlascraft.nativev2.data.GeographyFeature
+import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.normalize
 import java.text.NumberFormat
@@ -60,7 +60,11 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
                             })
                         }
                     }
-                    Text(if (matches.isEmpty()) "No matches" else "${matches.size} features")
+                    Text(when (matches.size) {
+                        0 -> "No matches"
+                        1 -> "1 feature"
+                        else -> "${matches.size} features"
+                    })
                 } else if (content.failed) {
                     Text("AtlasCraft couldn’t open the geography catalog.")
                     TextButton(onClick = retry) { Text("Retry") }

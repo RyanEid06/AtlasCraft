@@ -3,6 +3,7 @@ package com.ryaneid.atlascraft.nativev2.ui
 import android.os.SystemClock
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
@@ -18,8 +19,10 @@ import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
+import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeQuestion
+import com.ryaneid.atlascraft.nativev2.domain.PracticeReference
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
@@ -29,7 +32,17 @@ import com.ryaneid.atlascraft.nativev2.domain.dailyContent
 import com.ryaneid.atlascraft.nativev2.domain.practicePoints
 import com.ryaneid.atlascraft.nativev2.domain.practiceQuestions
 import com.ryaneid.atlascraft.nativev2.domain.resolveCountryName
+import com.ryaneid.atlascraft.nativev2.domain.referenceModes
+import com.ryaneid.atlascraft.nativev2.domain.physicalModes
+import com.ryaneid.atlascraft.nativev2.domain.physicalQuestions
+import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
+import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.MapFrame
+import com.ryaneid.atlascraft.nativev2.domain.MapPoint
 import java.util.UUID
+import java.io.ByteArrayOutputStream
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,7 +51,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -48,15 +63,31 @@ data class PracticeRun(
     val attempts: List<PracticeAttemptRow> = emptyList(),
     val paused: Boolean = false,
 ) {
-    val typeAll get() = row.mode == PracticeMode.TYPE_ALL.name
+    val typeAllCapitals get() = row.mode == PracticeMode.TYPE_ALL_CAPITALS.name
+    val typeAll get() = row.mode == PracticeMode.TYPE_ALL.name || typeAllCapitals
+    val timed get() = row.mode == PracticeMode.TIMED.name
+    val survival get() = row.mode == PracticeMode.SURVIVAL.name
     val daily get() = DailyKind.entries.any { it.mode.name == row.mode }
     val question get() = questions.getOrNull(row.position)
     val feedback get() = attempts.firstOrNull { it.position == row.position }
     val done get() = row.endedAt != null
     val elapsedBeforeCurrentSegment get() = (row.elapsedMs - attempts.sumOf { it.responseMs }).coerceAtLeast(0L)
+
+    fun missed(): List<PracticeQuestion> {
+        val correct = attempts.filter { it.correct }
+        return if (typeAll) {
+            val found = correct.mapTo(mutableSetOf()) { it.targetCode }
+            questions.filter { it.subjectId !in found }
+        } else {
+            val completed = correct.mapTo(mutableSetOf()) { it.position }
+            questions.filterIndexed { index, _ -> index !in completed }
+        }
+    }
 }
 
-class PracticeViewModel(app: AtlasApplication) : ViewModel() {
+internal const val timedRoundLimitMs = 60_000L
+
+class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     private val dao = app.practice
     private val learning = app.learning
     private val sharing = SharingStarted.WhileSubscribed(5_000)
@@ -106,8 +137,64 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
 
     fun start(countries: List<Country>, config: PracticeConfig, set: SavedPracticeSet? = null) {
         if (_run.value?.done == false) return
-        val generated = practiceQuestions(countries, config, Random.Default)
-        startSnapshot(generated, config.mode, config.scopes, set?.id, set?.name)
+        write {
+            if (config.mode in physicalModes) {
+                val features = withContext(Dispatchers.IO) { app.geography.load().features }
+                val questions = withContext(Dispatchers.Default) { physicalQuestions(features, config, Random.Default) }
+                if (questions.isNotEmpty()) createRun(questions, config.mode.name, "[]", set?.id, set?.name)
+                else _message.value = "No eligible features match this practice setup."
+                return@write
+            }
+            val reference = if (config.mode in referenceModes) withContext(Dispatchers.IO) {
+                val data = app.geography.load()
+                val outlines = if (config.mode == PracticeMode.SILHOUETTE) {
+                    app.maps.load().scene(emptySet()).countries.filter { it.polygon != null }.mapTo(mutableSetOf()) { it.code }
+                } else emptySet()
+                PracticeReference(data.countries, outlines, data.year)
+            } else PracticeReference()
+            val eligible = focusedCountries(countries, config.focus)
+            val eligibleCodes = eligible.mapNotNullTo(mutableSetOf()) {
+                it.code.takeIf { code -> config.countryCodes.isEmpty() || code in config.countryCodes }
+            }
+            var questions = if (eligibleCodes.isEmpty()) emptyList()
+                else practiceQuestions(countries, config.copy(countryCodes = eligibleCodes), Random.Default, reference)
+            if (config.mode == PracticeMode.MIXED_EXAM && config.focus == PracticeFocus.ALL &&
+                config.scopes.isEmpty() && config.countryCodes.isEmpty() && questions.size >= 3
+            ) {
+                val features = withContext(Dispatchers.IO) { app.geography.load().features }
+                val physical = withContext(Dispatchers.Default) {
+                    physicalQuestions(features,
+                        PracticeConfig(PracticeMode.IDENTIFY_FEATURE, questionCount = (questions.size / 3).coerceAtMost(15)),
+                        Random.Default)
+                }
+                questions = (questions.dropLast(physical.size) + physical).shuffled()
+            }
+            if (questions.isEmpty()) {
+                _message.value = "No eligible questions match this practice setup."
+                return@write
+            }
+            createRun(questions, config.mode.name, encodeScopes(config.scopes), set?.id, set?.name)
+        }
+    }
+
+    private suspend fun focusedCountries(countries: List<Country>, focus: PracticeFocus): List<Country> {
+        if (focus == PracticeFocus.ALL) return countries
+        val today = ActivityTime.now()
+        val ids = if (focus == PracticeFocus.RECENT) {
+            learning.introductionsSince(today.instant - 7 * 86_400_000L).first()
+        } else {
+            dao.skillProgress().first().filter {
+                when (focus) {
+                    PracticeFocus.DUE -> (it.recall.dueDay ?: Long.MAX_VALUE) <= today.day
+                    PracticeFocus.INCORRECT -> it.recall.incorrect > 0
+                    PracticeFocus.HARD -> it.recall.correct + it.recall.incorrect >= 2 && it.recall.difficulty >= 0.6
+                    PracticeFocus.MASTERED -> it.recall.intervalStep >= 4 && (it.recall.dueDay ?: Long.MAX_VALUE) > today.day
+                    else -> false
+                }
+            }.map { it.skillId }
+        }
+        val codes = ids.mapTo(mutableSetOf()) { it.substringAfter("country.").substringBefore('.') }
+        return countries.filter { it.code in codes }
     }
 
     fun replay(countries: List<Country>, id: String) {
@@ -128,13 +215,22 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             val progress = dao.skillProgress().first().associate { it.skillId to it.recall }
             val exposed = exposedSkills(learning.introductions().first(), progress.keys)
             val order = prioritizeReview(exposed, progress, localReviewDay(System.currentTimeMillis()))
-            val questions = skillReviewQuestions(countries, order, 10, Random.Default)
+            val questions = withContext(Dispatchers.Default) {
+                skillReviewQuestions(countries, order, 10, Random.Default, reviewReference(exposed))
+            }
             if (questions.isEmpty()) {
                 _message.value = "Study a country or answer a practice question to start skill review."
                 return@write
             }
             createRun(questions, PracticeMode.REVIEW.name, "[]", null, null)
         }
+    }
+
+    private suspend fun reviewReference(exposed: Set<String>): PracticeReference {
+        val needed = exposed.any { it.startsWith("feature.") || it.substringAfterLast('.') in setOf("neighbors", "area", "population") }
+        if (!needed) return PracticeReference()
+        val data = withContext(Dispatchers.IO) { app.geography.load() }
+        return PracticeReference(data.countries, year = data.year, features = data.features)
     }
 
     fun prepareDaily(kind: DailyKind, goal: Int, countries: List<Country>) {
@@ -146,7 +242,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             if (dao.assignment(day, kind) != null) return@write
             val progress = dao.skillProgress().first().associate { it.skillId to it.recall }
             val exposed = exposedSkills(learning.introductions().first(), progress.keys)
-            val content = dailyContent(kind, day, goal, countries, exposed, progress)
+            val reference = reviewReference(exposed)
+            val content = withContext(Dispatchers.Default) { dailyContent(kind, day, goal, countries, exposed, progress, reference) }
             if (content.questions.isEmpty()) {
                 _message.value = "Study a country or answer a practice question to unlock the daily puzzle."
                 return@write
@@ -220,6 +317,10 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     fun submit(value: String?, sound: Boolean) {
         val active = _run.value ?: return
         if (active.done || active.paused || active.feedback != null) return
+        if (active.timed && elapsed(active) >= timedRoundLimitMs) {
+            expireTimedRound()
+            return
+        }
         val question = active.question ?: return
         val attempt = if (active.typeAll) {
             if (value.isNullOrBlank()) return
@@ -227,16 +328,19 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 typingStarted = true
                 stageStarted = SystemClock.elapsedRealtime()
             }
-            val match = resolveCountryName(value, active.questions.map { it.target })
-            if (match == null) {
-                _message.value = "No matching country in this set."
+            val typed = if (active.typeAllCapitals) active.questions.firstOrNull { it.accepts(value) }
+            else resolveCountryName(value, active.questions.mapNotNull { it.target })?.let { match ->
+                active.questions.first { it.subjectId == match.code }
+            }
+            if (typed == null) {
+                _message.value = if (active.typeAllCapitals) "No matching capital in this set." else "No matching country in this set."
                 return
             }
-            if (active.attempts.any { it.targetCode == match.code }) {
-                _message.value = "${match.name} is already on your list."
+            if (active.attempts.any { it.targetCode == typed.subjectId }) {
+                _message.value = "${typed.answerLabel} is already on your list."
                 return
             }
-            active.questions.first { it.target.code == match.code }
+            typed
         } else question
         write {
             val time = ActivityTime.now()
@@ -247,8 +351,10 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             val streak = if (correct) active.row.streak + 1 else 0
             val position = active.row.position + if (active.typeAll) 1 else 0
             val record = PracticeAttemptRow(
-                active.row.id, active.row.position, attempt.target.code, attempt.prompt,
-                attempt.answerLabel, value?.let { raw -> attempt.choices.firstOrNull { it.value == raw }?.label ?: raw },
+                active.row.id, active.row.position, attempt.subjectId, attempt.prompt,
+                attempt.answerLabel, value?.let { raw ->
+                    raw.split('|').joinToString(" → ") { token -> attempt.choices.firstOrNull { it.value == token }?.label ?: token }
+                },
                 correct, points, responseMs, time.instant,
             )
             val review = SkillReview(
@@ -268,7 +374,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 streak = streak,
                 bestStreak = maxOf(streak, active.row.bestStreak),
                 elapsedMs = active.row.elapsedMs + segmentMs,
-                endedAt = if (position >= active.row.total) time.instant else null,
+                endedAt = if (position >= active.row.total || (active.survival && !correct)) time.instant else null,
             )
             if (!dao.recordAnswer(row, record, review, time)) return@write
             stageStarted = SystemClock.elapsedRealtime()
@@ -292,6 +398,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             val row = active.row.copy(
                 position = position,
                 endedAt = if (position >= active.row.total) time.instant else null,
+                guided = false,
             )
             if (row.endedAt != null) dao.completeRound(row, time) else dao.update(row)
             stageStarted = SystemClock.elapsedRealtime()
@@ -309,7 +416,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 endedAt = time.instant,
             )
             val answered = active.attempts.mapTo(mutableSetOf()) { it.targetCode }
-            val omitted = active.questions.filter { it.target.code !in answered }.mapIndexed { index, question ->
+            val omitted = active.questions.filter { it.subjectId !in answered }.mapIndexed { index, question ->
                 SkillReview(row.id, active.row.position + index, question.skillId, RecallOutcome.OMITTED,
                     row.guided, time.day, question.answerLabel, null, 0L, time.instant)
             }
@@ -324,6 +431,27 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         write {
             val row = active.row.copy(guided = true)
             dao.update(row)
+            _run.value = active.copy(row = row)
+        }
+    }
+
+    fun enableQuestionHint() {
+        val active = _run.value ?: return
+        if (active.done || active.row.guided || active.question?.clues.isNullOrEmpty()) return
+        write {
+            val row = active.row.copy(guided = true)
+            dao.update(row)
+            _run.value = active.copy(row = row)
+        }
+    }
+
+    fun expireTimedRound() {
+        val active = _run.value ?: return
+        if (!active.timed || active.done || active.paused || elapsed(active) < timedRoundLimitMs) return
+        write {
+            val time = ActivityTime.now()
+            val row = active.row.copy(elapsedMs = timedRoundLimitMs, endedAt = time.instant)
+            dao.completeRound(row, time)
             _run.value = active.copy(row = row)
         }
     }
@@ -371,8 +499,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     fun retryMisses() {
         val active = _run.value ?: return
         if (!active.done) return
-        val correct = active.attempts.filter { it.correct }.mapTo(mutableSetOf()) { it.targetCode }
-        val missed = active.questions.filter { it.target.code !in correct }
+        val missed = active.missed()
         val mode = if (active.daily) PracticeMode.REVIEW else PracticeMode.valueOf(active.row.mode)
         if (missed.isNotEmpty()) startSnapshot(missed, mode,
             decodeScopes(active.row.scopeKeys), active.row.setId, active.row.setName)
@@ -388,8 +515,10 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     }
 
     fun saveSet(id: String?, name: String, config: PracticeConfig) = write {
+        val keys = config.scopes + config.countryCodes.map { "i:$it" } +
+            listOfNotNull(config.focus.takeUnless { it == PracticeFocus.ALL }?.let { "f:${it.name}" })
         dao.save(SavedPracticeSet(id ?: UUID.randomUUID().toString(), name.trim().take(60),
-            config.mode.name, encodeScopes(config.scopes), config.questionCount ?: 0, System.currentTimeMillis()))
+            config.mode.name, encodeScopes(keys), config.questionCount ?: 0, System.currentTimeMillis()))
     }
 
     fun duplicate(set: SavedPracticeSet) = write {
@@ -419,6 +548,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 _message.value = "AtlasCraft couldn’t save this practice change."
             } catch (_: org.json.JSONException) {
                 _message.value = "AtlasCraft couldn’t read the saved practice session."
+            } catch (_: java.io.IOException) {
+                _message.value = "AtlasCraft couldn’t open the bundled practice data."
             } finally {
                 _busy.value = false
                 if (pauseAfterWrite) {
@@ -437,35 +568,79 @@ internal fun decodeScopes(encoded: String): Set<String> {
     return (0 until list.length()).mapTo(mutableSetOf()) { list.getString(it) }
 }
 
-private fun freezeQuestions(questions: List<PracticeQuestion>): String = JSONArray().apply {
-    questions.forEach { question ->
-        put(JSONObject().apply {
-            put("mode", question.mode.name)
-            put("target", question.target.code)
-            put("prompt", question.prompt)
-            put("answer", question.answer)
-            put("label", question.answerLabel)
-            put("highlight", question.highlightedCode)
-            put("flag", question.flagCode)
-            put("skill", question.skillId)
-            put("choices", JSONArray().apply {
-                question.choices.forEach { choice ->
-                    put(JSONObject().put("value", choice.value).put("label", choice.label).put("flag", choice.flagCode))
-                }
+internal fun savedConfig(set: SavedPracticeSet): PracticeConfig {
+    val keys = decodeScopes(set.scopeKeys)
+    return PracticeConfig(
+        PracticeMode.valueOf(set.mode),
+        keys.filterTo(mutableSetOf()) { it.startsWith("c:") || it.startsWith("r:") },
+        set.length.takeIf { it > 0 },
+        keys.filter { it.startsWith("i:") }.mapTo(mutableSetOf()) { it.substringAfter(':') },
+        PracticeFocus.entries.firstOrNull { "f:${it.name}" in keys } ?: PracticeFocus.ALL,
+    )
+}
+
+private fun freezeQuestions(questions: List<PracticeQuestion>): String {
+    val json = JSONArray().apply {
+        questions.forEach { question ->
+            put(JSONObject().apply {
+                put("mode", question.mode.name)
+                put("target", question.target?.code)
+                put("prompt", question.prompt)
+                put("answer", question.answer)
+                put("label", question.answerLabel)
+                put("highlight", question.highlightedCode)
+                put("flag", question.flagCode)
+                put("skill", question.skillId)
+                put("tolerance", question.tolerance)
+                put("clues", JSONArray(question.clues))
+                put("locations", JSONArray().apply {
+                    question.locations.forEach { location ->
+                        val (anchor, frame, path) = location.shape
+                        put(JSONArray(listOf(location.value, location.label, anchor.x, anchor.y,
+                            frame.x, frame.y, frame.width, frame.height, path)))
+                    }
+                })
+                put("choices", JSONArray().apply {
+                    question.choices.forEach { choice ->
+                        put(JSONObject().put("value", choice.value).put("label", choice.label).put("flag", choice.flagCode))
+                    }
+                })
             })
-        })
+        }
+    }.toString()
+    if (json.length < 96_000) return json
+    val bytes = ByteArrayOutputStream()
+    GZIPOutputStream(bytes).use { it.write(json.toByteArray(Charsets.UTF_8)) }
+    return "gz:" + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
+}
+
+internal fun questionSnapshot(encoded: String): JSONArray {
+    if (!encoded.startsWith("gz:")) return JSONArray(encoded)
+    val compressed = Base64.decode(encoded.substringAfter(':'), Base64.NO_WRAP)
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    GZIPInputStream(compressed.inputStream()).use { input ->
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            if (output.size() + count > 12 * 1024 * 1024) throw org.json.JSONException("Practice session exceeds the supported size")
+            output.write(buffer, 0, count)
+        }
     }
-}.toString()
+    return JSONArray(output.toString(Charsets.UTF_8.name()))
+}
 
 private fun restoreQuestions(encoded: String, countries: List<Country>): List<PracticeQuestion> {
     val countryByCode = countries.associateBy { it.code }
-    val list = JSONArray(encoded)
+    val list = questionSnapshot(encoded)
     return List(list.length()) { index ->
         val entry = list.getJSONObject(index)
         val choices = entry.getJSONArray("choices")
         PracticeQuestion(
             mode = PracticeMode.valueOf(entry.getString("mode")),
-            target = countryByCode[entry.getString("target")] ?: throw org.json.JSONException("Missing target country"),
+            target = entry.optionalText("target")?.let { code ->
+                countryByCode[code] ?: throw org.json.JSONException("Missing target country")
+            },
             prompt = entry.getString("prompt"),
             choices = List(choices.length()) {
                 val choice = choices.getJSONObject(it)
@@ -476,6 +651,18 @@ private fun restoreQuestions(encoded: String, countries: List<Country>): List<Pr
             highlightedCode = entry.optionalText("highlight"),
             flagCode = entry.optionalText("flag"),
             skillId = entry.getString("skill"),
+            clues = entry.optJSONArray("clues")?.let { clues -> List(clues.length()) { clues.getString(it) } }.orEmpty(),
+            tolerance = entry.optDouble("tolerance").takeIf(Double::isFinite),
+            locations = entry.optJSONArray("locations")?.let { locations ->
+                List(locations.length()) { index ->
+                    val row = locations.getJSONArray(index)
+                    PracticeLocation(row.getString(0), row.getString(1), GeographyShape(
+                        MapPoint(row.getDouble(2).toFloat(), row.getDouble(3).toFloat()),
+                        MapFrame(row.getDouble(4).toFloat(), row.getDouble(5).toFloat(),
+                            row.getDouble(6).toFloat(), row.getDouble(7).toFloat()), row.getString(8),
+                    ))
+                }
+            }.orEmpty(),
         )
     }
 }
