@@ -16,6 +16,7 @@ data class ProfilePreferences(
     val quizSound: Boolean = true,
     val autoAdvance: Boolean = false,
     val dailyGoal: Int = 3,
+    val reminderMinute: Int? = null,
 )
 
 private val Context.profileStore by preferencesDataStore("profile")
@@ -27,6 +28,8 @@ class LocalPreferences(context: Context) {
     private val quizSound = booleanPreferencesKey("quiz_sound")
     private val autoAdvance = booleanPreferencesKey("quiz_advance")
     private val dailyGoal = intPreferencesKey("daily_goal")
+    private val reminder = intPreferencesKey("reminder_minute")
+    private val notifiedDay = androidx.datastore.preferences.core.longPreferencesKey("notified_day")
 
     val profile = store.data.map { preferences ->
         ProfilePreferences(
@@ -35,6 +38,7 @@ class LocalPreferences(context: Context) {
             quizSound = preferences[quizSound] ?: true,
             autoAdvance = preferences[autoAdvance] ?: false,
             dailyGoal = preferences[dailyGoal] ?: 3,
+            reminderMinute = preferences[reminder]?.takeIf { it in 0..1439 },
         )
     }
 
@@ -56,5 +60,23 @@ class LocalPreferences(context: Context) {
 
     suspend fun setDailyGoal(goal: Int) {
         if (goal in com.ryaneid.atlascraft.nativev2.domain.dailyGoals) store.edit { it[dailyGoal] = goal }
+    }
+
+    suspend fun setReminder(minute: Int?) {
+        store.edit { preferences ->
+            if (minute == null) preferences.remove(reminder)
+            else if (minute in 0..1439) preferences[reminder] = minute
+        }
+    }
+
+    suspend fun claimReminderDay(day: Long): Boolean {
+        var claimed = false
+        store.edit { preferences ->
+            if (day > (preferences[notifiedDay] ?: Long.MIN_VALUE)) {
+                preferences[notifiedDay] = day
+                claimed = true
+            }
+        }
+        return claimed
     }
 }

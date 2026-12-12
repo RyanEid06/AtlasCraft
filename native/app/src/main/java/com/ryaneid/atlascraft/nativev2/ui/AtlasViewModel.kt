@@ -12,6 +12,7 @@ import com.ryaneid.atlascraft.nativev2.domain.CapitalQuestion
 import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.capitalQuestion
+import com.ryaneid.atlascraft.nativev2.widget.scheduleReminder
 import java.io.IOException
 import java.util.UUID
 import kotlin.random.Random
@@ -93,6 +94,10 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     fun setQuizSound(enabled: Boolean) = persist { app.preferences.setQuizSound(enabled) }
     fun setAutoAdvance(enabled: Boolean) = persist { app.preferences.setAutoAdvance(enabled) }
     fun setDailyGoal(goal: Int) = persist { app.preferences.setDailyGoal(goal) }
+    fun setReminder(minute: Int?) = persist {
+        app.preferences.setReminder(minute)
+        scheduleReminder(app, minute)
+    }
 
     fun nextCapital() {
         if (_round.value?.saving == true) return

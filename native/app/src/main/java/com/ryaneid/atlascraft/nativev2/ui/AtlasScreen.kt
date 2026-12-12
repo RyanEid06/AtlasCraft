@@ -1,5 +1,9 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
+import android.Manifest
+import android.app.TimePickerDialog
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.glance.appwidget.updateAll
 import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
@@ -71,6 +77,10 @@ import com.ryaneid.atlascraft.nativev2.domain.activityStreak
 import com.ryaneid.atlascraft.nativev2.domain.dailyGoals
 import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
+import com.ryaneid.atlascraft.nativev2.widget.AtlasWidget
+import com.ryaneid.atlascraft.nativev2.widget.WidgetRoute
+import com.ryaneid.atlascraft.nativev2.widget.canNotify
+import com.ryaneid.atlascraft.nativev2.widget.scheduleReminder
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -98,7 +108,8 @@ private fun NavHostController.visit(destination: Destination) {
 }
 
 @Composable
-fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
+fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: WidgetRoute?, consumeTarget: () -> Unit) {
+    val context = LocalContext.current.applicationContext
     val profile by model.profile.collectAsStateWithLifecycle()
     val catalog by model.catalog.collectAsStateWithLifecycle()
     val map by model.map.collectAsStateWithLifecycle()
@@ -126,6 +137,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
     val dueCount = remember(skills, reviewDay) { skills.count { (it.recall.dueDay ?: Long.MAX_VALUE) <= reviewDay } }
     val assignmentDay = maxOf(reviewDay, assignments.firstOrNull()?.day ?: reviewDay, rewards.firstOrNull()?.day ?: reviewDay)
     val todayAssignments = assignments.filter { it.day == assignmentDay }
+    LaunchedEffect(profile.name, assignments, rewards, dueCount) { AtlasWidget().updateAll(context) }
+    LaunchedEffect(profile.reminderMinute) { profile.reminderMinute?.let { scheduleReminder(context, it) } }
     val reviewReady = exposed.isNotEmpty() && catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false
     val error by model.error.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -135,6 +148,17 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    LaunchedEffect(route, target) {
+        if (route != null && target != null) {
+            consumeTarget()
+            when (target) {
+                WidgetRoute.LESSON -> nav.navigate("daily/${DailyKind.LESSON.name}") { launchSingleTop = true }
+                WidgetRoute.PUZZLE -> nav.navigate("daily/${DailyKind.PUZZLE.name}") { launchSingleTop = true }
+                WidgetRoute.REVIEW -> nav.navigate("skill-progress") { launchSingleTop = true }
+                WidgetRoute.HOME -> nav.visit(Destination.Home)
+            }
+        }
+    }
     LaunchedEffect(catalog.countries) { practice.restore(catalog.countries) }
     LaunchedEffect(route) { if (route != Destination.Practice.name) practice.pause() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
@@ -347,7 +371,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel) {
                                 reviewReady, openReview, back = { nav.popBackStack() })
                         }
                         composable(Destination.Profile.name) {
-                            Profile(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance, model::setDailyGoal)
+                            Profile(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance,
+                                model::setDailyGoal, model::setReminder)
                         }
                     }
                 }
@@ -570,6 +595,7 @@ private fun SkillProgressPage(
 private fun Profile(
     profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit,
     setQuizSound: (Boolean) -> Unit, setAutoAdvance: (Boolean) -> Unit, setDailyGoal: (Int) -> Unit,
+    setReminder: (Int?) -> Unit,
 ) {
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     Page {
@@ -596,6 +622,39 @@ private fun Profile(
             }
             ProfileSwitch("Quiz sound", profile.quizSound, setQuizSound)
             ProfileSwitch("Auto-advance quiz questions", profile.autoAdvance, setAutoAdvance)
+        }
+        ReminderSettings(profile.reminderMinute, setReminder)
+    }
+}
+
+@Composable
+private fun ReminderSettings(minute: Int?, setReminder: (Int?) -> Unit) {
+    val context = LocalContext.current
+    var pending by rememberSaveable { mutableStateOf<Int?>(null) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pending?.let(setReminder)
+        denied = !granted
+        pending = null
+    }
+    StudyCard {
+        Text("Daily reminder", style = MaterialTheme.typography.titleMedium)
+        val time = minute ?: (19 * 60)
+        val label = "${time / 60}:${(time % 60).toString().padStart(2, '0')}"
+        Text(if (minute == null) "Off" else label)
+        if (denied) Text("Allow AtlasCraft notifications in Android settings to enable reminders.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(onClick = {
+                TimePickerDialog(context, { _, hour, selectedMinute ->
+                    val chosen = hour * 60 + selectedMinute
+                    if (canNotify(context)) setReminder(chosen)
+                    else {
+                        pending = chosen
+                        permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }, time / 60, time % 60, android.text.format.DateFormat.is24HourFormat(context)).show()
+            }) { Text(if (minute == null) "Set reminder" else "Change time") }
+            if (minute != null) TextButton(onClick = { setReminder(null) }) { Text("Turn off") }
         }
     }
 }

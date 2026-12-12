@@ -1,0 +1,129 @@
+package com.ryaneid.atlascraft.nativev2.widget
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.Button
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.background
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import com.ryaneid.atlascraft.nativev2.AtlasApplication
+import com.ryaneid.atlascraft.nativev2.MainActivity
+import com.ryaneid.atlascraft.nativev2.R
+import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.activityStreak
+import java.util.Calendar
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+
+private val small = DpSize(110.dp, 110.dp)
+private val wide = DpSize(225.dp, 110.dp)
+private val tall = DpSize(225.dp, 165.dp)
+
+private data class WidgetData(
+    val status: WidgetStatus, val name: String, val streak: Int, val lessonDone: Boolean, val puzzleDone: Boolean, val due: Int,
+)
+
+class AtlasWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = AtlasWidget()
+}
+
+class AtlasWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(small, wide, tall))
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val app = context.applicationContext as AtlasApplication
+        val data = combine(app.preferences.profile, app.practice.assignments(), app.practice.rewards(), app.practice.skillProgress()) {
+                profile, assignments, rewards, skills ->
+            val time = ActivityTime.now()
+            val today = maxOf(time.day, assignments.firstOrNull()?.day ?: time.day, rewards.firstOrNull()?.day ?: time.day)
+            val lessonDone = assignments.any { it.day == today && it.kind == DailyKind.LESSON && it.endedAt != null }
+            val puzzleDone = assignments.any { it.day == today && it.kind == DailyKind.PUZZLE && it.endedAt != null }
+            val active = rewards.any { it.day == today }
+            val streak = activityStreak(rewards.map { it.day }, today).current
+            val due = skills.count { (it.recall.dueDay ?: Long.MAX_VALUE) <= today }
+            val status = widgetStatus(profile.name, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), streak, active,
+                missedDay = streak == 0 && rewards.isNotEmpty(), lessonDone, puzzleDone, due)
+            WidgetData(status, profile.name, streak, lessonDone, puzzleDone, due)
+        }
+        val initial = data.first()
+        provideContent {
+            val state by data.collectAsState(initial)
+            AtlasWidgetContent(state)
+        }
+    }
+}
+
+@Composable
+private fun AtlasWidgetContent(data: WidgetData) {
+    val context = LocalContext.current
+    val bounds = LocalSize.current
+    val large = bounds.width >= wide.width
+    val detailed = bounds.height >= tall.height
+    val art = remember(data.status.mood) { earthMascot(data.status.mood) }
+    val ink = ColorProvider(R.color.widget_ink)
+    val surface = ColorProvider(R.color.widget_surface)
+    Column(
+        GlanceModifier.fillMaxSize().background(surface).cornerRadius(22.dp).padding(if (large) 10.dp else 5.dp),
+        verticalAlignment = Alignment.Vertical.CenterVertically,
+        horizontalAlignment = if (large) Alignment.Horizontal.Start else Alignment.Horizontal.CenterHorizontally,
+    ) {
+        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
+            Image(ImageProvider(art), contentDescription = null, modifier = GlanceModifier.size(if (large) 51.dp else 36.dp))
+            Column(GlanceModifier.padding(start = if (large) 6.dp else 0.dp)) {
+                Text(if (large) data.status.message else data.name, maxLines = if (large) 2 else 1,
+                    style = TextStyle(color = ink, fontSize = if (large) 14.sp else 12.sp, fontWeight = FontWeight.Bold))
+                Text(
+                    if (large) "${data.streak}-day streak · ${data.due} due"
+                    else "${data.streak} ${if (data.streak == 1) "day" else "days"}",
+                    maxLines = 1,
+                    style = TextStyle(color = ink, fontSize = 12.sp))
+            }
+        }
+        if (detailed) {
+            Text("Challenge ${if (data.lessonDone) "complete" else "available"}", style = TextStyle(color = ink, fontSize = 12.sp))
+            Text("Puzzle ${if (data.puzzleDone) "complete" else "available"}", style = TextStyle(color = ink, fontSize = 12.sp))
+            Row {
+                for (route in listOf(WidgetRoute.LESSON, WidgetRoute.PUZZLE, WidgetRoute.REVIEW)) {
+                    Button(route.compactLabel, actionStartActivity(widgetIntent(context, route)))
+                }
+            }
+        } else {
+            val route = data.status.primary
+            Button(route.compactLabel, actionStartActivity(widgetIntent(context, route)))
+        }
+    }
+}
+
+internal fun widgetIntent(context: Context, route: WidgetRoute) = Intent(context, MainActivity::class.java)
+    .setAction(Intent.ACTION_VIEW)
+    .setData(Uri.parse("atlascraft://widget/${route.path}"))
+    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
