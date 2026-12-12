@@ -92,6 +92,7 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
     fun setTheme(choice: ThemeChoice) = persist { app.preferences.setTheme(choice) }
     fun setQuizSound(enabled: Boolean) = persist { app.preferences.setQuizSound(enabled) }
     fun setAutoAdvance(enabled: Boolean) = persist { app.preferences.setAutoAdvance(enabled) }
+    fun setDailyGoal(goal: Int) = persist { app.preferences.setDailyGoal(goal) }
 
     fun nextCapital() {
         if (_round.value?.saving == true) return

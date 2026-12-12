@@ -47,8 +47,9 @@ interface LearningDao {
         SkillIntroduction::class, CapitalAttempt::class,
         SavedPracticeSet::class, PracticeSessionRow::class, PracticeAttemptRow::class,
         SkillProgress::class, SkillReview::class,
+        DailyAssignment::class, DailyReward::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
@@ -115,5 +116,31 @@ val ReviewMigration = object : Migration(2, 3) {
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS index_skill_review_answeredAt ON skill_review(answeredAt)")
         db.execSQL("CREATE INDEX IF NOT EXISTS index_skill_review_skillId ON skill_review(skillId)")
+    }
+}
+
+val DailyMigration = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE skill_progress ADD COLUMN masteredBefore INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("UPDATE skill_progress SET masteredBefore = 1 WHERE intervalStep >= 4")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS daily_assignment (
+                day INTEGER NOT NULL, kind TEXT NOT NULL, zone TEXT NOT NULL, target INTEGER NOT NULL,
+                introductionCodes TEXT NOT NULL, questions TEXT NOT NULL, guidedCount INTEGER NOT NULL,
+                sessionId TEXT, endedAt INTEGER, correct INTEGER, total INTEGER, PRIMARY KEY(day, kind)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_daily_assignment_sessionId ON daily_assignment(sessionId)")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS daily_reward (
+                source TEXT NOT NULL PRIMARY KEY, day INTEGER NOT NULL, zone TEXT NOT NULL,
+                earnedAt INTEGER NOT NULL, xp INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_reward_day ON daily_reward(day)")
     }
 }

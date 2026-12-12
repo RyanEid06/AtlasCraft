@@ -7,11 +7,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
+import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
+import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
+import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
@@ -21,6 +25,7 @@ import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
 import com.ryaneid.atlascraft.nativev2.domain.skillReviewQuestions
 import com.ryaneid.atlascraft.nativev2.domain.exposedSkills
+import com.ryaneid.atlascraft.nativev2.domain.dailyContent
 import com.ryaneid.atlascraft.nativev2.domain.practicePoints
 import com.ryaneid.atlascraft.nativev2.domain.practiceQuestions
 import com.ryaneid.atlascraft.nativev2.domain.resolveCountryName
@@ -44,6 +49,7 @@ data class PracticeRun(
     val paused: Boolean = false,
 ) {
     val typeAll get() = row.mode == PracticeMode.TYPE_ALL.name
+    val daily get() = DailyKind.entries.any { it.mode.name == row.mode }
     val question get() = questions.getOrNull(row.position)
     val feedback get() = attempts.firstOrNull { it.position == row.position }
     val done get() = row.endedAt != null
@@ -59,6 +65,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     val history = dao.history().stateIn(viewModelScope, sharing, emptyList())
     val skills = dao.skillProgress().stateIn(viewModelScope, sharing, emptyList())
     val reviews = dao.recentReviews().stateIn(viewModelScope, sharing, emptyList())
+    val assignments = dao.assignments().stateIn(viewModelScope, sharing, emptyList())
+    val rewards = dao.rewards().stateIn(viewModelScope, sharing, emptyList())
     val geographyBadges = combine(
         dao.uniqueCorrect(listOf(PracticeMode.FIND_COUNTRY.name, PracticeMode.NAME_HIGHLIGHT.name)),
         dao.uniqueCorrect(listOf(PracticeMode.CAPITAL_MATCH.name, PracticeMode.FIND_CAPITAL.name)),
@@ -109,7 +117,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         }
         write {
             val row = dao.completed(id) ?: return@write
-            createRun(restoreQuestions(row.questions, countries), row.mode, row.scopeKeys, row.setId, row.setName)
+            val mode = if (DailyKind.entries.any { it.mode.name == row.mode }) PracticeMode.REVIEW.name else row.mode
+            createRun(restoreQuestions(row.questions, countries), mode, row.scopeKeys, row.setId, row.setName)
         }
     }
 
@@ -125,6 +134,48 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 return@write
             }
             createRun(questions, PracticeMode.REVIEW.name, "[]", null, null)
+        }
+    }
+
+    fun prepareDaily(kind: DailyKind, goal: Int, countries: List<Country>) {
+        if (countries.isEmpty()) return
+        write {
+            _message.value = null
+            val time = ActivityTime.now()
+            val day = maxOf(time.day, dao.latestActivityDay() ?: time.day)
+            if (dao.assignment(day, kind) != null) return@write
+            val progress = dao.skillProgress().first().associate { it.skillId to it.recall }
+            val exposed = exposedSkills(learning.introductions().first(), progress.keys)
+            val content = dailyContent(kind, day, goal, countries, exposed, progress)
+            if (content.questions.isEmpty()) {
+                _message.value = "Study a country or answer a practice question to unlock the daily puzzle."
+                return@write
+            }
+            dao.createAssignment(DailyAssignment(day, kind, time.zone, goal,
+                JSONArray().apply {
+                    content.introductions.forEach { country ->
+                        put(JSONObject().put("code", country.code).put("name", country.name).put("capital", country.capital)
+                            .put("continent", country.continent).put("subregion", country.subregion))
+                    }
+                }.toString(), freezeQuestions(content.questions)))
+        }
+    }
+
+    fun advanceDaily(row: DailyAssignment, country: Country) = write {
+        val now = System.currentTimeMillis()
+        val studied = listOf("location", "flag", "capital").map { SkillIntroduction("country.${country.code}.$it", now) }
+        dao.advanceLesson(row, row.guidedCount, studied)
+    }
+
+    fun startDaily(row: DailyAssignment, countries: List<Country>, onStarted: () -> Unit) {
+        if (_run.value?.done == false) return
+        write {
+            val questions = restoreQuestions(row.questions, countries)
+            val session = newSession(questions, row.kind.mode.name, "[]", null, null)
+            if (dao.startAssignment(row, session)) {
+                activate(session, questions)
+                onStarted()
+            }
         }
     }
 
@@ -147,11 +198,19 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
     private suspend fun createRun(
         questions: List<PracticeQuestion>, mode: String, scopes: String, setId: String?, setName: String?,
     ) {
-        val row = PracticeSessionRow(
-            UUID.randomUUID().toString(), setId, mode, setName, scopes,
-            freezeQuestions(questions), questions.size, 0, 0, 0, 0, 0, 0, System.currentTimeMillis(),
-        )
+        val row = newSession(questions, mode, scopes, setId, setName)
         dao.create(row)
+        activate(row, questions)
+    }
+
+    private fun newSession(
+        questions: List<PracticeQuestion>, mode: String, scopes: String, setId: String?, setName: String?,
+    ) = PracticeSessionRow(
+        UUID.randomUUID().toString(), setId, mode, setName, scopes,
+        freezeQuestions(questions), questions.size, 0, 0, 0, 0, 0, 0, System.currentTimeMillis(),
+    )
+
+    private fun activate(row: PracticeSessionRow, questions: List<PracticeQuestion>) {
         stageStarted = SystemClock.elapsedRealtime()
         typingStarted = false
         _run.value = PracticeRun(row, questions)
@@ -180,6 +239,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             active.questions.first { it.target.code == match.code }
         } else question
         write {
+            val time = ActivityTime.now()
             val correct = active.typeAll || (value != null && attempt.accepts(value))
             val segmentMs = currentSegment(active)
             val responseMs = active.elapsedBeforeCurrentSegment + segmentMs
@@ -189,7 +249,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             val record = PracticeAttemptRow(
                 active.row.id, active.row.position, attempt.target.code, attempt.prompt,
                 attempt.answerLabel, value?.let { raw -> attempt.choices.firstOrNull { it.value == raw }?.label ?: raw },
-                correct, points, responseMs, System.currentTimeMillis(),
+                correct, points, responseMs, time.instant,
             )
             val review = SkillReview(
                 record.sessionId, record.position, attempt.skillId,
@@ -198,7 +258,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                     correct -> RecallOutcome.CORRECT
                     else -> RecallOutcome.INCORRECT
                 },
-                active.row.guided, localReviewDay(record.answeredAt),
+                active.row.guided, time.day,
                 record.expected, record.submitted, record.responseMs, record.answeredAt,
             )
             val row = active.row.copy(
@@ -208,9 +268,9 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
                 streak = streak,
                 bestStreak = maxOf(streak, active.row.bestStreak),
                 elapsedMs = active.row.elapsedMs + segmentMs,
-                endedAt = if (position >= active.row.total) System.currentTimeMillis() else null,
+                endedAt = if (position >= active.row.total) time.instant else null,
             )
-            if (!dao.recordAnswer(row, record, review)) return@write
+            if (!dao.recordAnswer(row, record, review, time)) return@write
             stageStarted = SystemClock.elapsedRealtime()
             _run.value = active.copy(row = row, attempts = active.attempts + record)
             _message.value = null
@@ -228,11 +288,12 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         if (active.done || active.paused || active.feedback == null) return
         val position = active.row.position + 1
         write {
+            val time = ActivityTime.now()
             val row = active.row.copy(
                 position = position,
-                endedAt = if (position >= active.row.total) System.currentTimeMillis() else null,
+                endedAt = if (position >= active.row.total) time.instant else null,
             )
-            dao.update(row)
+            if (row.endedAt != null) dao.completeRound(row, time) else dao.update(row)
             stageStarted = SystemClock.elapsedRealtime()
             _run.value = active.copy(row = row)
         }
@@ -242,17 +303,17 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         val active = _run.value ?: return
         if (!active.typeAll || active.done) return
         write {
-            val now = System.currentTimeMillis()
+            val time = ActivityTime.now()
             val row = active.row.copy(
                 elapsedMs = elapsed(active),
-                endedAt = now,
+                endedAt = time.instant,
             )
             val answered = active.attempts.mapTo(mutableSetOf()) { it.targetCode }
             val omitted = active.questions.filter { it.target.code !in answered }.mapIndexed { index, question ->
                 SkillReview(row.id, active.row.position + index, question.skillId, RecallOutcome.OMITTED,
-                    row.guided, localReviewDay(now), question.answerLabel, null, 0L, now)
+                    row.guided, time.day, question.answerLabel, null, 0L, time.instant)
             }
-            dao.finishTyping(row, omitted)
+            dao.finishTyping(row, omitted, time)
             _run.value = active.copy(row = row)
         }
     }
@@ -300,6 +361,7 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
             leaveFinished()
             return
         }
+        if (active.daily) return
         write {
             dao.discard(active.row.id)
             _run.value = null
@@ -311,7 +373,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         if (!active.done) return
         val correct = active.attempts.filter { it.correct }.mapTo(mutableSetOf()) { it.targetCode }
         val missed = active.questions.filter { it.target.code !in correct }
-        if (missed.isNotEmpty()) startSnapshot(missed, PracticeMode.valueOf(active.row.mode),
+        val mode = if (active.daily) PracticeMode.REVIEW else PracticeMode.valueOf(active.row.mode)
+        if (missed.isNotEmpty()) startSnapshot(missed, mode,
             decodeScopes(active.row.scopeKeys), active.row.setId, active.row.setName)
     }
 
@@ -319,7 +382,8 @@ class PracticeViewModel(app: AtlasApplication) : ViewModel() {
         val active = _run.value ?: return
         if (!active.done) return
         write {
-            createRun(active.questions.shuffled(), active.row.mode, active.row.scopeKeys, active.row.setId, active.row.setName)
+            val mode = if (active.daily) PracticeMode.REVIEW.name else active.row.mode
+            createRun(active.questions.shuffled(), mode, active.row.scopeKeys, active.row.setId, active.row.setName)
         }
     }
 

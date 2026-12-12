@@ -14,6 +14,8 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import com.ryaneid.atlascraft.nativev2.domain.RecallState
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "practice_set")
@@ -151,25 +153,93 @@ abstract class PracticeDao {
 
     @Upsert abstract suspend fun saveSkill(progress: SkillProgress)
 
+    @Query("SELECT * FROM daily_assignment ORDER BY day DESC")
+    abstract fun assignments(): Flow<List<DailyAssignment>>
+
+    @Query("SELECT * FROM daily_reward ORDER BY day DESC")
+    abstract fun rewards(): Flow<List<DailyReward>>
+
+    @Query("SELECT MAX(day) FROM (SELECT day FROM daily_assignment UNION ALL SELECT day FROM daily_reward)")
+    abstract suspend fun latestActivityDay(): Long?
+
+    @Query("SELECT * FROM daily_assignment WHERE day = :day AND kind = :kind")
+    abstract suspend fun assignment(day: Long, kind: DailyKind): DailyAssignment?
+
+    @Query("SELECT * FROM daily_assignment WHERE sessionId = :id")
+    abstract suspend fun assignmentForSession(id: String): DailyAssignment?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun createAssignment(assignment: DailyAssignment): Long
+
+    @Update abstract suspend fun updateAssignment(assignment: DailyAssignment)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun introduceSkills(skills: List<SkillIntroduction>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun award(reward: DailyReward): Long
+
+    @Query("SELECT COUNT(*) FROM practice_attempt WHERE sessionId = :id AND submitted IS NOT NULL")
+    abstract suspend fun scoredAttempts(id: String): Int
+
+    @Transaction
+    open suspend fun advanceLesson(row: DailyAssignment, position: Int, studied: List<SkillIntroduction>) {
+        val current = assignment(row.day, row.kind) ?: return
+        if (current.guidedCount != position || current.sessionId != null) return
+        introduceSkills(studied)
+        updateAssignment(current.copy(guidedCount = position + 1))
+    }
+
+    @Transaction
+    open suspend fun startAssignment(row: DailyAssignment, session: PracticeSessionRow): Boolean {
+        val current = assignment(row.day, row.kind) ?: return false
+        if (current.sessionId != null || resumable() != null) return false
+        create(session)
+        updateAssignment(current.copy(sessionId = session.id))
+        return true
+    }
+
+    @Transaction
+    open suspend fun completeRound(row: PracticeSessionRow, time: ActivityTime) {
+        if (completed(row.id) != null) return
+        update(row)
+        val assignment = assignmentForSession(row.id)
+        val day = maxOf(time.day, latestActivityDay() ?: time.day)
+        if (assignment == null) {
+            if (row.correct > 0) award(DailyReward("practice:$day", day, time.zone, time.instant, 5))
+            return
+        }
+        if (assignment.endedAt != null) return
+        updateAssignment(assignment.copy(endedAt = time.instant, correct = row.correct, total = row.total))
+        if (assignment.guidedCount == 0 && scoredAttempts(row.id) == 0) return
+        val xp = when (assignment.kind) {
+            DailyKind.LESSON -> 15 + assignment.guidedCount * 3 + row.correct * 2
+            DailyKind.PUZZLE -> 10 + row.correct * 3
+        }
+        award(DailyReward("${assignment.kind}:${assignment.day}", day, time.zone, time.instant, xp))
+    }
+
     @Transaction
     open suspend fun recordAnswer(
-        session: PracticeSessionRow, answer: PracticeAttemptRow, review: SkillReview? = null,
+        session: PracticeSessionRow, answer: PracticeAttemptRow, review: SkillReview? = null, time: ActivityTime? = null,
     ): Boolean {
         if (insertAnswer(answer) == -1L) return false
         if (review != null && insertReview(review) != -1L &&
             review.outcome != RecallOutcome.OMITTED && !review.assisted
         ) {
-            val current = skill(review.skillId)?.recall ?: RecallState()
-            saveSkill(SkillProgress(review.skillId, current.answer(review.outcome, review.localDay, review.responseMs)))
+            val current = skill(review.skillId)
+            val next = (current?.recall ?: RecallState()).answer(review.outcome, review.localDay, review.responseMs)
+            saveSkill(SkillProgress(review.skillId, next, current?.masteredBefore == true || next.intervalStep >= 4))
         }
-        update(session)
+        if (session.endedAt != null && time != null) completeRound(session, time)
+        else update(session)
         return true
     }
 
     @Transaction
-    open suspend fun finishTyping(session: PracticeSessionRow, omitted: List<SkillReview>) {
+    open suspend fun finishTyping(session: PracticeSessionRow, omitted: List<SkillReview>, time: ActivityTime) {
         insertOmissions(omitted)
-        update(session)
+        completeRound(session, time)
     }
 
     @Query("DELETE FROM practice_session WHERE id = :id AND endedAt IS NULL")

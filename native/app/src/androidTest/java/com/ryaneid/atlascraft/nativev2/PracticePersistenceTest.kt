@@ -6,12 +6,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ryaneid.atlascraft.nativev2.data.AtlasDatabase
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
+import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
+import com.ryaneid.atlascraft.nativev2.data.DailyMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.PracticeMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.ReviewMigration
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
+import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import java.util.UUID
@@ -87,11 +91,41 @@ class PracticePersistenceTest {
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
         val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
-            .addMigrations(PracticeMigration, ReviewMigration).build()
+            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration).build()
         try {
             verify(db)
         } finally {
             db.close()
         }
+    }
+
+    @Test
+    fun freezesDailyContentAndAwardsItsFirstCompletionExactlyOnceAcrossMidnight() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val practice = db.practice()
+            val kind = DailyKind.PUZZLE
+            val assignment = DailyAssignment(20L, kind, "UTC", 3, "[]", "frozen questions")
+            val session = PracticeSessionRow("daily", null, kind.mode.name, null, "[]", "[]", 1, 0, 0, 0, 0, 0, 0L, 1L)
+            assertTrue(practice.createAssignment(assignment) != -1L)
+            assertEquals(-1L, practice.createAssignment(assignment.copy(target = 10, questions = "replacement")))
+            assertEquals(assignment, practice.assignment(20L, kind))
+            assertTrue(practice.startAssignment(assignment, session))
+            assertFalse(practice.startAssignment(assignment, session.copy(id = "duplicate")))
+            val complete = session.copy(position = 1, correct = 1, score = 100, endedAt = 2L)
+            val answer = PracticeAttemptRow(session.id, 0, "LB", "Capital of Lebanon", "Beirut", "Beirut", true, 100, 250L, 2L)
+            practice.recordAnswer(session, answer)
+            practice.completeRound(complete, ActivityTime(21L, "UTC", 2L))
+            practice.completeRound(complete.copy(correct = 0), ActivityTime(22L, "UTC", 3L))
+            val reward = practice.rewards().first().single()
+            assertEquals(21L, reward.day)
+            assertEquals(13, reward.xp)
+            assertEquals(1, practice.assignment(20L, kind)?.correct)
+            assertEquals(20L, practice.assignmentForSession(session.id)?.day)
+            assertTrue(practice.createAssignment(assignment.copy(day = 21L)) != -1L)
+        } finally {
+            db.close()
+        }
+        Unit
     }
 }

@@ -17,6 +17,8 @@ enum class PracticeMode(val title: String, val answerKind: PracticeAnswerKind) {
     TYPE_FLAG("Type flag’s country", PracticeAnswerKind.TEXT),
     TYPE_ALL("Type all countries", PracticeAnswerKind.TEXT),
     REVIEW("Skill review", PracticeAnswerKind.CHOICE),
+    DAILY_LESSON("Daily challenge", PracticeAnswerKind.CHOICE),
+    DAILY_PUZZLE("Daily puzzle", PracticeAnswerKind.CHOICE),
 }
 
 data class PracticeConfig(
@@ -105,7 +107,8 @@ private fun makeQuestion(
         PracticeMode.COUNTRY_TO_FLAG -> "Which flag belongs to ${target.name}?"
         PracticeMode.FLAG_ON_MAP -> "Find the country that uses this flag."
         PracticeMode.TYPE_ALL -> "Name every country in this round."
-        PracticeMode.IDENTIFY_REGION, PracticeMode.REVIEW -> error("Build individual questions for the selected mode")
+        PracticeMode.IDENTIFY_REGION, PracticeMode.REVIEW, PracticeMode.DAILY_LESSON, PracticeMode.DAILY_PUZZLE ->
+            error("Build individual questions for the selected mode")
     }
 
     val flagPrompt = when (mode) {

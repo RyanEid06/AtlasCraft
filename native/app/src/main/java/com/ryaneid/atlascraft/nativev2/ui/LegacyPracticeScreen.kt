@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeAnswerKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
@@ -106,7 +107,7 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             Text("New round", style = MaterialTheme.typography.titleLarge)
             OutlinedButton(onClick = { showMode = true }) { Text(mode.title) }
             DropdownMenu(expanded = showMode, onDismissRequest = { showMode = false }) {
-                PracticeMode.entries.filter { it != PracticeMode.REVIEW }.forEach { item ->
+                PracticeMode.entries.filter { it != PracticeMode.REVIEW && DailyKind.entries.none { daily -> daily.mode == it } }.forEach { item ->
                     DropdownMenuItem(text = { Text(item.title) }, onClick = {
                         mode = item
                         showMode = false
@@ -227,7 +228,7 @@ private fun LivePractice(
     var discard by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(enabled = !busy, onClick = model::togglePause) { Text(if (run.paused) "Resume" else "Pause") }
-        TextButton(enabled = !busy, onClick = { discard = true }) { Text("End round") }
+        if (!run.daily) TextButton(enabled = !busy, onClick = { discard = true }) { Text("End round") }
     }
     if (discard) {
         AlertDialog(
@@ -369,10 +370,13 @@ private fun PracticeResult(
     if (run.typeAll) TypingMap(run, countries, geography, loadMap, correct, missed.mapTo(mutableSetOf()) { it.target.code })
     if (missed.isNotEmpty()) {
         Text("Missed", style = MaterialTheme.typography.titleMedium)
-        missed.forEach { Text(it.answerLabel) }
+        missed.forEach {
+            if (run.row.mode == PracticeMode.DAILY_PUZZLE.name) Text("${it.prompt} ${it.answerLabel}. ${it.target.name} is in ${it.target.subregion}.")
+            else Text(it.answerLabel)
+        }
         Button(enabled = !busy, onClick = model::retryMisses) { Text("Retry misses") }
     }
-    TextButton(enabled = !busy, onClick = model::playAgain) { Text("Play again") }
+    TextButton(enabled = !busy, onClick = model::playAgain) { Text(if (run.daily) "Practice again" else "Play again") }
     TextButton(enabled = !busy, onClick = model::leaveFinished) { Text("Back to practice") }
 }
 

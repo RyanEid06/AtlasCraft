@@ -1,6 +1,7 @@
 package com.ryaneid.atlascraft.nativev2.data
 
 import androidx.room.Embedded
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -11,6 +12,7 @@ import com.ryaneid.atlascraft.nativev2.domain.RecallState
 data class SkillProgress(
     @PrimaryKey val skillId: String,
     @Embedded val recall: RecallState,
+    @ColumnInfo(defaultValue = "0") val masteredBefore: Boolean = false,
 )
 
 @Entity(tableName = "skill_review", primaryKeys = ["sessionId", "position"], indices = [Index("answeredAt"), Index("skillId")])
