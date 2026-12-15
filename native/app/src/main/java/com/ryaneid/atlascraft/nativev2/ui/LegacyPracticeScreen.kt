@@ -69,6 +69,7 @@ fun LegacyPracticeScreen(
     loadMap: () -> Unit,
     model: PracticeViewModel,
     profile: ProfilePreferences,
+    openNotebook: () -> Unit,
 ) {
     val run by model.run.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -82,7 +83,16 @@ fun LegacyPracticeScreen(
         Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (current == null) Text("Practice", style = MaterialTheme.typography.headlineMedium)
+        if (current == null) {
+            Text("Practice", style = MaterialTheme.typography.headlineMedium)
+            androidx.compose.material3.Card(colors = androidx.compose.material3.CardDefaults.cardColors(
+                containerColor = androidx.compose.ui.graphics.Color(0xFFE5F3EE))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                    Text("Turn missed answers into progress", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = openNotebook) { Text("Mistake notebook") }
+                }
+            }
+        }
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         when {
             countries.isEmpty() -> Text("Opening the country catalog…")
@@ -586,7 +596,8 @@ private fun LivePractice(
     if (question.locations.isNotEmpty()) {
         LaunchedEffect(Unit) { loadMap() }
         geography.geometry?.let { geometry ->
-            if (question.locations.size == 1) GeographyMap(geometry, countries, question.locations.first().shape, pacific = false)
+            if (question.locations.size == 1) GeographyMap(geometry, countries, question.locations.first().shape, pacific = false,
+                river = question.locations.first().value.startsWith("rivers-"))
             else PracticeLocationMap(geometry, countries, question.locations,
                 correct = question.answer.takeIf { feedback != null },
                 incorrect = feedback?.takeUnless { it.correct }?.let { wrong ->
@@ -597,10 +608,14 @@ private fun LivePractice(
         }
     }
     if (map || question.highlightedCode != null) {
+        val fixedFocus = remember(run.row.setId, run.questions) {
+            if (run.row.setId == null) emptySet() else run.questions.mapNotNull { it.target?.code }.toSet()
+        }
         LaunchedEffect(Unit) { loadMap() }
         geography.geometry?.let { geometry ->
             QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries,
-                MapHighlights(
+                focusCodes = fixedFocus,
+                highlights = MapHighlights(
                     selection = question.highlightedCode ?: question.answer.takeIf { map && run.row.guided && feedback == null },
                     correct = if (feedback == null) null else if (question.mode == PracticeMode.NEIGHBOR) question.answer
                         else question.subjectId,
@@ -728,6 +743,10 @@ private fun TypingMap(
 ) {
     LaunchedEffect(Unit) { loadMap() }
     geography.geometry?.let { geometry ->
-        QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries, MapHighlights(found = found, missed = missed)) {}
+        val fixedFocus = remember(run.row.setId, run.questions) {
+            if (run.row.setId == null) emptySet() else run.questions.mapNotNull { it.target?.code }.toSet()
+        }
+        QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries, MapHighlights(found = found, missed = missed),
+            focusCodes = fixedFocus) {}
     }
 }

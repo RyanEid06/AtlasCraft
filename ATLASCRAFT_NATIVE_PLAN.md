@@ -2,6 +2,10 @@
 
 **Phase 0 review draft.** The proposed implementation starts after approval of this architecture and roadmap. The Country Trainer HTML governs map and visual behavior. AtlasCraft's existing package remains the legacy feature and data baseline.
 
+## Current traceability
+
+The sections below document historical design decisions, not present-day acceptance. Current native work stays in `native/` and preserves the original registration, local datasets, light theme and four-tab shell. The previous redesign checkpoints on `main` are `faf90d5`, `088ec12` and `5160056`. Follow [the current verification matrix](native/VERIFICATION.md) and [changelog](CHANGELOG.md) for release-readiness and remaining gates.
+
 ## 1. Audited sources and evidence
 
 | Source | Identity and scope |

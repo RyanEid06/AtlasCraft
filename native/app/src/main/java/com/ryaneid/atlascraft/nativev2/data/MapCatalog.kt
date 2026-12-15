@@ -10,7 +10,11 @@ import com.ryaneid.atlascraft.nativev2.domain.MapScene
 import org.json.JSONObject
 
 class MapCatalog(private val assets: AssetManager) {
-    fun load(): AtlasGeometry {
+    private val bundled by lazy { read() }
+
+    fun load(): AtlasGeometry = bundled
+
+    private fun read(): AtlasGeometry {
         val data = assets.open("reference-map.json").bufferedReader().use { JSONObject(it.readText()) }
         val antarctica = assets.open("antarctica-context.json").bufferedReader().use { JSONObject(it.readText()) }
         val views = data.getJSONObject("frames")

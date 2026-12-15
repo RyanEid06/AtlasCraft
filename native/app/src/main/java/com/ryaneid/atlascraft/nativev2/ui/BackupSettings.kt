@@ -13,6 +13,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import android.content.SharedPreferences
+import com.ryaneid.atlascraft.nativev2.data.autoBackupPreferences
+import com.ryaneid.atlascraft.nativev2.data.configureAutoBackup
+import com.ryaneid.atlascraft.nativev2.data.backupDirectory
+import com.ryaneid.atlascraft.nativev2.data.backupState
+import com.ryaneid.atlascraft.nativev2.data.backupSuccess
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +40,22 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val auto = remember(context) { autoBackupPreferences(context) }
+    var automatic by remember { mutableStateOf(auto.contains(backupDirectory)) }
+    var automaticState by remember { mutableStateOf(auto.getString(backupState, null)) }
+    var lastSuccess by remember { mutableStateOf(auto.getLong(backupSuccess, 0)) }
+    val dates = remember { DateFormat.getDateTimeInstance() }
+    DisposableEffect(auto) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            automatic = auto.contains(backupDirectory)
+            automaticState = auto.getString(backupState, null)
+            lastSuccess = auto.getLong(backupSuccess, 0)
+        }
+        auto.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { auto.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<BackupPreview?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -50,6 +74,11 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
             } finally {
                 working = false
             }
+        }
+    }
+    val chooseDirectory = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) run {
+            withContext(Dispatchers.IO) { configureAutoBackup(context.applicationContext, uri) }
         }
     }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -80,6 +109,16 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
                     Text("Restore backup")
                 }
             }
+            Text("Backups contain personal learning data. A checksum detects damage but does not encrypt the file.")
+            Text("Optional daily backups keep five recent copies. A cloud-backed folder may sync through its provider.")
+            TextButton(enabled = !working, onClick = { chooseDirectory.launch(null) }) {
+                Text(if (automatic) "Change automatic backup folder" else "Choose automatic backup folder")
+            }
+            if (automatic) TextButton(enabled = !working, onClick = {
+                run { withContext(Dispatchers.IO) { configureAutoBackup(context.applicationContext, null) } }
+            }) { Text("Turn off automatic backups") }
+            automaticState?.let { Text(it) }
+            if (lastSuccess > 0) Text("Last verified backup: ${dates.format(Date(lastSuccess))}")
             if (working) Text("Working…")
             status?.let { Text(it) }
         }
@@ -88,7 +127,14 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
         AlertDialog(
             onDismissRequest = { if (!working) preview = null },
             title = { Text("Replace local progress?") },
-            text = { Text("This backup contains ${backup.roundCount} rounds and ${backup.setCount} saved sets for ${backup.profile.profile.name}. Restoring replaces your current profile and progress.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(backup.exportedAt?.let { "Saved ${dates.format(Date(it))}" } ?: "Export date unavailable (older backup)")
+                    Text("Backup format ${backup.formatVersion} • database schema ${backup.schema ?: "not recorded"}")
+                    Text("${backup.roundCount} rounds • ${backup.attempts} attempts • ${backup.setCount} active saved sets")
+                    Text("Restoring replaces your current local profile and learning progress. Export your current progress first if you want to keep it.")
+                }
+            },
             confirmButton = {
                 TextButton(enabled = !working, onClick = {
                     preview = null

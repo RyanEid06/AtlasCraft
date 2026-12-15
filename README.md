@@ -1,14 +1,20 @@
-# AtlasCraft — World Geography
+# AtlasCraft - World Geography
 
-AtlasCraft 2.0 is an offline Android geography trainer. The native app covers **197 country entries** with bundled maps and flags, daily challenges and puzzles, saved practice sets, spaced review, local backups and a home-screen widget. Home, Atlas, Practice and Progress are available from first launch.
+AtlasCraft 2.1 is the native offline Android geography trainer (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **41 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
 
-Build the Android app with JDK 21 and Android SDK 36.
+The Atlas has bundled flags, flashcards, two-country comparison and country and physical geography reference views. The Rivers collection pairs its directory with projected river courses. Saved sets, set history, daily learning and local reminders remain available. Progress includes a mastery map, mistake notebook, learning paths and measured recall summaries. Optional English pronunciation uses an installed offline Android voice only.
+
+### Build, test and update
+
+Build the Android app with JDK 21 and Android SDK/Build Tools 36.
 
 ```powershell
-.\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+.\android\gradlew.bat -p native :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
 ```
 
-The local debug APK is written to `native/app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions packages separate native and legacy artifacts. See [native build and data notes](native/README.md) and the [verification report](native/VERIFICATION.md).
+`native/app/build/outputs/apk/debug/app-debug.apk` is a developer test build. The release output `native/app/build/outputs/apk/release/app-release-unsigned.apk` is not installable until signed. An existing install needs the same authorized signing certificate for an in-place upgrade. If certificates differ, do not uninstall before exporting and verifying a native backup. Debug APKs and legacy browser exports are not permanent native upgrade paths.
+
+Automatic backups are optional and use your chosen folder. Backup files are checksummed, not encrypted. The app does not choose a cloud provider; a cloud-backed folder may be synced by its own provider. See [native build and data notes](native/README.md) and the [verification report](native/VERIFICATION.md) for sources, restore details, test evidence and release limitations.
 
 ## Legacy browser and Capacitor project
 

@@ -20,6 +20,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,11 +34,21 @@ import com.ryaneid.atlascraft.nativev2.domain.normalize
 import java.text.NumberFormat
 
 @Composable
-fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () -> Unit, initialCategory: String = "", select: (String) -> Unit) {
+fun GeographyDirectory(
+    content: GeographyContent, retry: () -> Unit, back: () -> Unit,
+    initialCategory: String = "", map: MapContent, loadMap: () -> Unit, select: (String) -> Unit,
+) {
     var selected by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
     var query by rememberSaveable { mutableStateOf("") }
     var opened by remember { mutableStateOf(false) }
     val features = content.data?.features.orEmpty()
+    val riverCollection = selected == "Rivers" || selected == "Major rivers with reference lengths"
+    val rivers = remember(features, selected, riverCollection) {
+        if (!riverCollection) emptyList() else features.filter { it.category == selected || it.collection == selected }
+    }
+    var riverId by rememberSaveable(selected) { mutableStateOf<String?>(null) }
+    val chosenRiver = rivers.firstOrNull { it.id == riverId }
+    if (riverCollection) LaunchedEffect(Unit) { loadMap() }
     val categories = remember(features) { features.flatMap { listOfNotNull(it.category, it.collection) }.distinct() }
     val matches = remember(features, selected, query) {
         val term = normalize(query)
@@ -51,7 +63,7 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = back) { Text("Back to Atlas") }
-                Text("Geography", style = MaterialTheme.typography.headlineMedium)
+                Text(if (riverCollection) selected else "Geography", style = MaterialTheme.typography.headlineMedium)
                 if (content.data != null) {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                         label = { Text("Search geographic features") }, singleLine = true)
@@ -62,6 +74,22 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
                                 selected = category
                                 opened = false
                             })
+                        }
+                    }
+                    if (riverCollection) {
+                        map.geometry?.let { geometry ->
+                            key(selected) { RiverAtlasMap(geometry, rivers, riverId) { riverId = it } }
+                            Text("Blue lines show generalized river courses. The selected course is thicker. Source: Natural Earth.",
+                                style = MaterialTheme.typography.bodySmall)
+                            if (rivers.any { it.maps.first().path.isBlank() }) {
+                                Text("A dot marks a representative point where a course is unavailable.")
+                            }
+                        } ?: if (map.failed) {
+                            TextButton(onClick = loadMap) { Text("Retry river map") }
+                        } else Text("Opening the river map.")
+                        chosenRiver?.let { river ->
+                            Text(river.name, style = MaterialTheme.typography.titleMedium)
+                            TextButton(onClick = { select(river.id) }) { Text("Open river details") }
                         }
                     }
                     Text(when (matches.size) {
@@ -76,9 +104,14 @@ fun GeographyDirectory(content: GeographyContent, retry: () -> Unit, back: () ->
             }
         }
         items(matches, key = { it.id }) { feature ->
-            Card(onClick = { select(feature.id) }, modifier = Modifier.fillMaxWidth()) {
+            Card(onClick = { if (riverCollection) riverId = feature.id else select(feature.id) },
+                modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(feature.name, style = MaterialTheme.typography.titleMedium)
+                    if (riverCollection && feature.id == riverId) {
+                        Text("Selected on map")
+                        TextButton(onClick = { select(feature.id) }) { Text("Open details for ${feature.name}") }
+                    }
                     Text(listOfNotNull(feature.category, feature.region).joinToString(" · "))
                 }
             }
@@ -123,7 +156,7 @@ fun GeographyDetails(
         TextButton(onClick = practice) { Text("Practice this item") }
         FilterChip(selected = pacific, onClick = { pacific = !pacific }, label = { Text("Pacific projection") })
         val geometry = map.geometry
-        if (geometry != null) GeographyMap(geometry, countries, feature.maps[if (pacific) 1 else 0], pacific)
+        if (geometry != null) GeographyMap(geometry, countries, feature.maps[if (pacific) 1 else 0], pacific, river = feature.category == "Rivers")
         else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
         else Text("Opening the map…")
     }

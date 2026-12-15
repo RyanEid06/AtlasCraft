@@ -187,9 +187,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
-    val active = if (route == "country/{code}" || route == "flashcards" || fullMap ||
+    val active = if (route == "country/{code}" || route == "flashcards" || route == "country-compare" || fullMap ||
         route?.startsWith("geography") == true) Destination.Atlas
-        else if (route == "skill-progress" || route == "Profile") Destination.Progress
+        else if (route == "skill-progress" || route == "Profile" || route == "learning/{page}") Destination.Progress
         else Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
     val openReview = {
         practice.startReview(catalog.countries)
@@ -258,7 +258,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     val mascot = remember(completed) {
                                         earthMascot(if (completed) MascotMood.CELEBRATING else MascotMood.CURIOUS).asImageBitmap()
                                     }
-                                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1D8))) {
                                         Row(
                                             Modifier.fillMaxWidth().padding(14.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -297,14 +297,14 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             Text(run?.row?.mode?.let { PracticeMode.valueOf(it).title }.orEmpty())
                                             TextButton(onClick = { nav.visit(Destination.Practice) }) { Text("Resume round") }
                                         } else {
-                                            Text("Explore countries, flags and capitals")
-                                            TextButton(onClick = { nav.visit(Destination.Atlas) }) { Text("Open Atlas") }
+                                            Text("Build one region at a time, at your own pace.")
+                                            TextButton(onClick = { nav.navigate("learning/${StudyPage.PATHS.name}") }) { Text("Open learning paths") }
                                         }
                                     }
                                     StudyCard {
                                         Text("World Mastery", style = MaterialTheme.typography.titleMedium)
                                         MasteryRows(catalog.countries, skillProgress, reviewDay)
-                                        TextButton(onClick = { nav.visit(Destination.Progress) }) { Text("See progress") }
+                                        TextButton(onClick = { nav.navigate("learning/${StudyPage.MAP.name}") }) { Text("Explore mastery map") }
                                     }
                                 } else CatalogStatus(catalog, model::loadCatalog)
                             }
@@ -339,12 +339,12 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     )
                                     AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, Modifier.weight(1f),
                                         model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
-                                        onGeography = openGeography)
+                                        onGeography = openGeography, onCompare = { nav.navigate("country-compare") })
                                 }
                             } else {
                                 AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, scope = model.camera.scope,
                                     onFlashcards = { nav.navigate("flashcards") },
-                                    onGeography = openGeography) {
+                                    onGeography = openGeography, onCompare = { nav.navigate("country-compare") }) {
                                     AtlasMapPanel(
                                         map, catalog.countries, model.camera, model::loadMap, openCountry,
                                         toggleFullScreen = { nav.navigate("atlas-map") },
@@ -353,10 +353,21 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 }
                             }
                         }
+                        composable("country-compare") {
+                            LaunchedEffect(Unit) { model.loadGeography(); model.loadMap() }
+                            CountryComparison(catalog.countries, geography.data, map, profile.quizSound,
+                                canPractice = !practiceBusy && run?.done != false,
+                                back = { nav.popBackStack() },
+                                open = { nav.navigate("country/$it") },
+                                practice = { codes ->
+                                    practice.start(catalog.countries, PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = codes))
+                                    nav.visit(Destination.Practice)
+                                })
+                        }
                         composable("geography?category={category}", arguments = listOf(navArgument("category") { defaultValue = "" })) { page ->
                             LaunchedEffect(Unit) { model.loadGeography() }
                             GeographyDirectory(geography, model::loadGeography, back = { nav.popBackStack() },
-                                initialCategory = page.arguments?.getString("category").orEmpty()) { id ->
+                                initialCategory = page.arguments?.getString("category").orEmpty(), map = map, loadMap = model::loadMap) { id ->
                                 nav.navigate("geography/$id")
                             }
                         }
@@ -404,6 +415,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     StudyCard {
                                         Text("Capital", style = MaterialTheme.typography.titleMedium)
                                         Text(country.capital, style = MaterialTheme.typography.titleLarge)
+                                        country.capitalRoles.forEach { (city, role) -> Text("$city • $role") }
+                                        country.capitalSource?.let { Text("Reference: $it", style = MaterialTheme.typography.bodySmall) }
+                                        PronunciationActions(country, profile.quizSound)
                                         val introductions = studied
                                         when {
                                             introductions == null -> Text("Opening progress…")
@@ -458,7 +472,27 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                         }
                         composable(Destination.Practice.name) {
-                            LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile)
+                            LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile) {
+                                nav.navigate("learning/${StudyPage.NOTEBOOK.name}")
+                            }
+                        }
+                        composable("learning/{page}") { learningEntry ->
+                            val page = StudyPage.entries.firstOrNull { it.name == learningEntry.arguments?.getString("page") } ?: StudyPage.MAP
+                            val studyRows by practice.insights.collectAsStateWithLifecycle(initialValue = null)
+                            LearningStudio(page, catalog.countries, studyRows, skillProgress, exposed, reviewDay, map,
+                                canStart = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
+                                back = { nav.popBackStack() },
+                                switch = { next -> nav.navigate("learning/${next.name}") {
+                                    popUpTo("learning/{page}") { inclusive = true }
+                                } },
+                                loadMap = model::loadMap,
+                                atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.navigate("country/$code") },
+                                feature = { nav.navigate("geography/$it") },
+                                start = { config -> practice.start(catalog.countries, config); nav.visit(Destination.Practice) },
+                                review = { codes, skill, weaknesses, count, difficulty, contrast ->
+                                    practice.startFocusedLearning(catalog.countries, codes, skill, weaknesses, count, difficulty, contrast)
+                                    nav.visit(Destination.Practice)
+                                })
                         }
                         composable(Destination.Progress.name) {
                             val merged = totals?.let { legacy -> practiceTotals?.let { newer ->
@@ -494,6 +528,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             Progress(studied?.count { it.endsWith(".capital") }, merged, history, badges, dueCount,
                                 assignments, rewards, reviewDay, assignmentDay, catalog.countries, skillProgress,
                                 openSkills = { nav.navigate("skill-progress") },
+                                openLearning = { nav.navigate("learning/${it.name}") },
                                 canReplay = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
                                 replay = { id ->
                                     practice.replay(catalog.countries, id)
@@ -562,6 +597,7 @@ private fun AtlasDirectory(
     scope: String = "",
     onFlashcards: () -> Unit,
     onGeography: (String) -> Unit,
+    onCompare: () -> Unit,
     map: (@Composable () -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -589,6 +625,7 @@ private fun AtlasDirectory(
                         TextButton(onClick = { onGeography(category) }) { Text(label) }
                     }
                 }
+                TextButton(onClick = onCompare) { Text("Compare countries") }
                 map?.invoke()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
@@ -723,7 +760,7 @@ private fun Progress(
     studiedCount: Int?, totals: AttemptTotals?, history: List<PracticeHistoryRow>, badges: List<String>, dueCount: Int,
     assignments: List<DailyAssignment>, rewards: List<DailyReward>, today: Long, assignmentDay: Long,
     countries: List<Country>, skills: Map<String, RecallState>,
-    openSkills: () -> Unit, canReplay: Boolean, replay: (String) -> Unit,
+    openSkills: () -> Unit, openLearning: (StudyPage) -> Unit, canReplay: Boolean, replay: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Box(Modifier.padding(top = 12.dp)) { Heading("Progress") } }
@@ -731,6 +768,12 @@ private fun Progress(
             StudyCard {
                 DailyOverview(assignments.filter { it.day == assignmentDay }, rewards, today)
                 Text("Longest streak · ${activityStreak(rewards.map { it.day }, today).longest} days")
+            }
+        }
+        item {
+            StudyCard(Color(0xFFF1EAF8)) {
+                Text("Your learning tools", style = MaterialTheme.typography.titleMedium)
+                StudyPage.entries.forEach { page -> TextButton(onClick = { openLearning(page) }) { Text(page.label) } }
             }
         }
         item { StudyCard { ActivityCalendar(rewards, today) } }
@@ -997,10 +1040,10 @@ private fun Page(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun StudyCard(content: @Composable ColumnScope.() -> Unit) {
+private fun StudyCard(tint: Color = MaterialTheme.colorScheme.surface, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = tint),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }

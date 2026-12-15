@@ -9,6 +9,7 @@ import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.BackupMigration
 import com.ryaneid.atlascraft.nativev2.data.SessionMigration
 import com.ryaneid.atlascraft.nativev2.data.PausedRoundsMigration
+import com.ryaneid.atlascraft.nativev2.data.EvidenceMigration
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.DailyMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
@@ -70,7 +71,7 @@ class PracticePersistenceTest {
 
     @Test
     fun migratesEveryPriorSchemaAndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
-        for (version in 1..6) verifyMigration(version)
+        for (version in 1..7) verifyMigration(version)
     }
 
     @Test
@@ -158,7 +159,7 @@ class PracticePersistenceTest {
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
         val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
-            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration).build()
+            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration).build()
         try {
             verify(db)
         } finally {

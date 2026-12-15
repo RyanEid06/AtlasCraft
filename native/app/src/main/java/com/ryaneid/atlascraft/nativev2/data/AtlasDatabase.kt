@@ -52,7 +52,7 @@ interface LearningDao {
         DailyAssignment::class, DailyReward::class,
         RestoreJournal::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
@@ -166,5 +166,11 @@ val SessionMigration = object : Migration(5, 6) {
 val PausedRoundsMigration = object : Migration(6, 7) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE practice_session ADD COLUMN shelved INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val EvidenceMigration = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE skill_review ADD COLUMN questionMode TEXT")
     }
 }

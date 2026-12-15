@@ -1,8 +1,41 @@
 # AtlasCraft 2.0 verification
 
+## Native 2.1 candidate acceptance
+
+This section supersedes status statements in the historical reports below. Starting checkpoint: `5160056924ce1a6bbd6a719803163d25df35a6dd`, confirmed as live `origin/main` before work. This candidate retains the original native package, the 197-country roster, flags, and map asset bytes. The prior goal and eight reference images were available on the development computer; screenshot acceptance is not exhaustive.
+
+| Area | Status | Evidence or remaining check |
+| --- | --- | --- |
+| Build and manifest | PASS | JDK 21 and SDK/Build Tools 36 built debug, instrumentation and unsigned release. Both lint variants had zero errors (debug: 23 warnings and 7 hints; release: 20 warnings and 7 hints). All 40 JVM tests passed. Package, 2.1 (4), min/target SDK and unsigned release permissions inspected. No network or exact-alarm permissions. |
+| Catalog integrity | PASS | `node native/tools/audit-catalog.mjs`: 197 countries and flags, 223 normalized names and aliases, 14 Pacific countries, 349 original river segments, symmetric bundled neighbors, 195 population and 194 land-area entries. This is an integrity audit, not independent verification of every fact. |
+| Multi-capital behavior | PASS | Engine acceptance cases cover South Africa, Eswatini, Sri Lankan spelling and rejection of The Hague and Colombo as ordinary capital answers. Six sourced role entries; a world-wide role/alias fact audit remains NOT RUN. |
+| Ordinary practice | PASS | All 41 ordinary modes generate and accept valid question answers from bundled data. This is engine coverage; complete interactive rounds for every mode, outcome and filter are NOT RUN. |
+| Preserved redesign follow-ups | PASS | Existing prior checkpoint evidence covers map-based saved sets, per-set history, matching-pair evidence, starter sets and volcano/waterfall collections. New schema preserves original data and map hit fixtures. |
+| Rivers and map interactions | PASS | Offline instrumentation reached Rivers and checked projected blue strokes on the rendered map. Pinch, drag and reset restored sampled map pixels, and the original hit fixtures passed. All-region screenshot and TalkBack matrices remain NOT RUN. |
+| Learning studio | NOT RUN | Unit fixtures cover independent recall, honest sparse statistics, confusion normalization and recovery; full interactive verification, populated-state matrix and longitudinal simulations for all new analytics remain incomplete. |
+| Daily learning | PASS | Existing deterministic 90- and 365-day scheduler simulations run with the current source, plus evidence-identity and reward regressions. Not a human learning-gain measurement. |
+| Upgrade and backup | PASS | Same-debug-key QA install, migrations from Room 1–7, historical format import without fabricated mode, invalid/corrupt backup rejection and interrupted preference restore passed. Compact five-year export/restore preserved 1,826 rounds, 21,912 attempts, 64 saved sets and corresponding evidence. Scheduled SAF provider, failure and reboot cases remain NOT RUN. |
+| Comparison and pronunciation | NOT RUN | Implemented; voice availability, TalkBack, font scale and multilingual device conditions still need coverage. |
+| Startup and gestures | FAIL | The API 37 QA emulator missed the ~2 s cold-start target. Baseline forced-stop launch median 8.50 s (five); earlier candidate median 7.21 s (four valid runs, one 0 ms discarded). Host was also compiling Kotlin; figures are diagnostic only, not matched-device performance certification. Question-transition and sustained gesture p95 remain NOT RUN. |
+| Exact-commit Actions | NOT RUN | Track the [native workflow](https://github.com/RyanEid06/AtlasCraft/actions/workflows/native-android.yml) and [legacy workflow](https://github.com/RyanEid06/AtlasCraft/actions/workflows/android-apk.yml) on the pushed SHA. Native build and executed offline emulator are separate jobs. |
+| Permanent signer and daily-use APK | BLOCKED | No authorized permanent signing configuration was available in the project. The local developer debug certificate and earlier CI debug certificate differ. No final APK is approved for delivery. |
+| Owner acceptance | NOT RUN | No authorized physical-phone connection. Installation, launcher resize/refresh, actual notification delivery/permission behavior, voice and comfort/accessibility acceptance remain owner/device checks. |
+| Public distribution | BLOCKED | No public release was authorized; original HTML-derived background map redistribution rights remain unresolved. A separate documented Natural Earth layer does not establish rights to that background map. |
+
+The local API 37 disposable emulator passed **15 instrumentation tests** in airplane mode on the candidate (36.6 seconds for the suite). Compilation of the instrumentation APK by itself does not count. Local artifact validation covered the unsigned release, not a signed final APK.
+
+### Owner acceptance after a verified permanent build
+
+Check signer continuity first. If it does not match, keep the previous app installed and export/verify a native backup before considering a signer migration. On the phone, test upgrade/restore, airplane mode, all four tabs, map gestures and microstates, Rivers, a daily challenge and puzzle, paths/mistakes/mastery/retention, a typed multi-capital round, comparison and offline pronunciation if supported, widget refresh and resize, scheduled reminder granted/denied and after a reboot, then backup/export and restart. Do not test destructive restore on unbacked-up data.
+
+## Historical verification
+
+
 ## Checkout and delivery
 
 Implementation started on `main` at `468960489c02ecc52f6803aca241dfa1a6c5e564`. The local checkout and live GitHub ref matched before edits. The worktree stayed on `main`. The original map and country JSON, Antarctica backdrop, flag drawables, and legacy React/Capacitor source have no content changes. Atlas presentation uses the existing renderer. Canonical geographic features combine selected Natural Earth segments and add separately sourced point layers in the same World and Pacific projections.
+
+The tested implementation commit is `faf90d5af89d3d5b13c1521851ab0f01376071f6`. Both GitHub workflows passed against that commit. [Native CI](https://github.com/RyanEid06/AtlasCraft/actions/runs/49021626598) [Legacy CI](https://github.com/RyanEid06/AtlasCraft/actions/runs/49021626522)
 
 Room migrations 5→6 and 6→7 retain old tables and add separate abandoned and paused session flags. Older backup rows acquire default values for those flags on import. The app keeps committed attempts when a round is set aside or ended. Earlier versions used shared skill IDs for some compound questions. Those historic rows are preserved, so the old attempt log carries the original attribution. New composite questions use independent IDs.
 
@@ -50,6 +83,62 @@ New modes cover wonder location and highlighted wonder identity, three physical 
 - The six major-river reference lengths have a named edition and are separate from the generalised geometries. Lake area questions explicitly use approximate mapped area. Cultural, natural and ancient wonder facts and representative markers are reproducible from `tools/import-curriculum.mjs`. Source links and map attribution are in the [native data notes](README.md).
 - The simulation records per-day due opportunities and selections. When a day's due queue exceeds five, the puzzle can serve at most five and Quick Review remains available. The narrow six-skill case necessarily repeats on adjacent days. The simulator runs with deterministic seeds, independent recall outcomes, and gaps in use.
 
+| Simulation | New skills | Unique puzzle skills | Due served / opportunities | Adjacent due repeats | Adjacent other repeats | Avoidable adjacent repeats |
+|---|---:|---:|---:|---:|---:|---:|
+| 90 days, 36 countries, partial knowledge, week away | 107 | 108 | 410 / 4,741 | 2 | 0 | 0 |
+| 365 days, mixed country and wonders, higher errors, break | 117 | 117 | 1,206 / 7,777 | 44 | 0 | 0 |
+| 365 days, two known countries, 56% error probability, break | 0 | 6 | 436 / 436 | 393 | 1,015 | 0 |
+
+All three tests produced zero empty or shortened puzzles with those fixtures. The separate fresh/short unit test covers zero exposed skills and a two-skill puzzle. The broad mixed case showed 556 map locations, 149 capital choices, 139 wonder locations, 194 flag choices, 339 typed flag recalls and 373 reverse capital questions. Later intervals switch eligible flag questions to typed recall and can reverse capital questions. The simulations measure the scheduler and templates with fixed outcomes and do not establish human learning gains.
+
+## Verification and APK
+
+- Windows, JDK 21, installed SDK/Build Tools 36. Gradle passed `:app:testDebugUnitTest` (29 tests), `:app:lintDebug` (0 errors, 25 warnings, 4 hints), `:app:assembleDebug`, `:app:assembleDebugAndroidTest` and `:app:assembleRelease` (unsigned release). The compiler emitted one Kotlin type-inference warning in the instrumentation fixture.
+- The disposable `steadfast-qa-api37` overlay, serial `emulator-5562`, passed 11 instrumentation tests in airplane mode. `CurriculumTest` checked all 39 ordinary modes with bundled data. The backup fixture exported and restored 1,095 completed rounds in compact format. The historical-schema suite opened all six prior schema versions.
+- The 14 legacy tests, TypeScript check and Vite production build passed. Vite reported its existing large chunk and config-loader warnings.
+- The local signed test APK is `native/build/final-qa/AtlasCraft-2.0-test.apk`. Package `com.ryaneid.atlascraft.nativev2`, version `2.0`, version code `2`, size **20,163,859 bytes**, SHA-256 `93d8110d7a459a6aaa18ee2ecd4684c825e186f6079aa440763ced94758927c6`.
+- `apksigner verify --print-certs` passed. The local debug certificate fingerprint is `f362708af345c607f91700a453893cf0c50731a60b38fcc13be85d0e579e3c58`. The previous GitHub debug APK uses `a4626e362f56afccbabc0968b31dc189e83f0edd41932bf8a4dc4c0bb12d3dde`. The local APK upgraded the same-key emulator installation. For the previous GitHub installation, an in-place update needs the original signer. The local APK is installable on a fresh device or can replace a matching-key build using `adb install -r AtlasCraft-2.0-test.apk` with the intended device selected.
+- `aapt dump permissions` confirmed no Internet, network-state or exact-alarm permissions. The APK bundles byte-identical copies of the repository's country roster, reference map, polar context, Natural Earth data, wonders and summit data.
+- Graphify refreshed from the repository root with its cached local environment, yielding 1,301 nodes and 3,145 edges. Gradle is partially parsed and XML is outside its AST index.
+
 ## Device handoff
 
 On a physical phone, verify map pan and pinch with the expanded map, a complete guided challenge and puzzle, real XP in Progress, a launcher widget refresh after a round, reminder delivery with permission granted and denied, and the backup/restore path before a signer change. Keep the existing installation and its data until an update path with the correct signing certificate or a verified backup has been established.
+
+## December 15 handoff and independent rerun
+
+- Source remains on `main` at `faf90d5af89d3d5b13c1521851ab0f01376071f6`. The native and legacy GitHub workflow pages both showed **Success** for that implementation commit. No app source, permissions, signing identity, or map assets were changed in this handoff.
+- Rechecked the signed test APK with `apksigner`, the SHA-256 hash and the package manifest. Verified installation on the existing disposable API 37 emulator, then reran `adb shell am instrument -w` in airplane mode with Wi-Fi off: **11 passed**. No new Android emulator or system image was downloaded. The 14 legacy tests, TypeScript check and Vite build also passed in this rerun.
+- Confirmed Home, Atlas, Practice and Progress on the installed build with the Android system in dark mode. AtlasCraft still rendered light. Also opened the Rivers directory and a river detail. The evidence ZIP combines the original checkpoint's actual emulator captures with six December 15 rechecks (09-*). These are not the mockups.
+
+| UI reference | Actual evidence | Boundary |
+|---|---|---|
+| B01 / A01 Home | 01-home-fresh, in-progress and completed; 09-recheck-home-system-dark | Actual dashboard states; four tabs, not a separate Profile tab. |
+| B02 / A02 Atlas | 02-atlas-world, 02-atlas-expanded, 09-recheck-atlas, 09-recheck-rivers, 09-recheck-river-detail | Real geometry and flags take precedence over reference artwork. Selected Italy and the full physical-layer matrix are not asserted from these captures. |
+| B03 / A03 Practice | 03-practice-hub, 09-recheck-practice | Hub capture plus generator instrumentation; not a screenshot of every mode or set operation. |
+| A04 / A07 / A08 quiz and feedback | 04-challenge-recall, 04-challenge-map-feedback, 04-challenge-correct, 04-challenge-incorrect, 06-map-puzzle-incorrect, 06-restored-paused | Representative feedback and resume evidence, not every input method and mode. |
+| B06 / A09 Challenge | 04-challenge-guided, in-progress and result | Real guided and recall flow. |
+| B07 / A10 Puzzle | 05-puzzle-locked, ready, active, correct and result | Locked/starter, active and completed states. |
+| B04 / B05 / A05 Progress | 07-progress-fresh, 07-progress-populated, 07-preferences, 09-recheck-progress | Populated fixture and preferences; no extra Profile tab. |
+| A06 Launcher widgets | 08-widget-2x2-completed, 08-widget-4x2-completed, 08-widget-resize-controls | Previous emulator checkpoint. 4×3, full daypart/state matrix and physical notification delivery are unverified. |
+
+**Go / no-go:** GO for a fresh personal beta install or a matching-signer test update. For regular personal use, check the phone's signer and run the physical-device checklist in the preceding section before relying on it. Public release is NO-GO pending stable release signing and the HTML-derived map's redistribution rights. Also outstanding: the full accessibility, device-size and performance matrix and the explicitly partial features above. Do not uninstall an older native build to get past a signature mismatch before exporting and verifying a backup.
+
+A fresh source rebuild on the laptop did not finish in this handoff. Offline Gradle lacked the Kotlin 2.2.21 compiler JAR, and I stopped the network retry while it had not resolved that dependency. The prior source build and the verified CI runs are distinct from the fresh APK install and on-device instrumentation above.
+
+## Goal follow-up: commit 088ec123abbc64617f6889190d4a38c34ec6981b
+
+- Implemented country-map selection for fixed practice sets, per-set completed history and replay by stable ID, independent capital-matching review evidence, curated starter sets, and dedicated volcano/waterfall marker quizzes. Added six sourced reference points, with no duplicate Mount Fuji or Iguazu records. Existing country catalog, reference geometry, Antarctica, flags, and legacy app stayed byte-for-byte unchanged. No Room schema or signing identity was changed.
+- The map/search list share the same saved IDs. In the installed app, the map picked Malta, produced a one-question round about Malta, and stored a 1/1 completion in that set's History. A new waterfall starter opened its dedicated mode with three eligible questions. Earlier test captures use the fixture label Italy-QA; the actual selected marker was Malta.
+- Matching keeps every choice selectable for each capital, avoiding automatic last-answer credit by elimination. It stores separate capital-to-country recognition reviews and does not turn these into unassisted free-recall capital credit. Skipped, guided and replay attempts do not earn independent matching evidence. Storage guards duplicate submissions and tests confirmed that the other country is not credited.
+- Windows/JDK 21, installed SDK and Build Tools 36: offline Gradle unit tests, lint, debug APK, instrumentation APK and unsigned release APK passed. **31 JVM tests, 0 failures; 0 lint errors.** Release preparation still uses a local debug-signed APK for testing. A 56,908,512-byte Kotlin compiler downloaded from Maven Central was checked against its published SHA-1 and used from a local build-only repository; no new emulator or system image.
+- The existing API 37 disposable emulator accepted the test APK over the prior matching-key version (version code 2 to 3). In airplane mode the final APK passed **13 instrumentation tests**, including persistence, all 41 ordinary question modes, migration, map reference, map gestures and backup. An earlier Fit assertion failed while Gradle was compiling, then passed isolated and in both subsequent full offline runs; no production map behavior was changed to make the test pass.
+- Signed local test APK: **2.0, version code 3**, `com.ryaneid.atlascraft.nativev2`, **19,518,950 bytes**. SHA-256 `8EB60598FA9738AFF90B470402661B0F2D028ACD8A4BA49530B10FB34D445637`. Verified original debug signer on this laptop and no package-level Internet, network-state or exact-alarm permission. CI artifacts use a different debug signer, so do not switch between them without a verified backup and update plan.
+- [Native Android workflow](https://github.com/RyanEid06/AtlasCraft/actions/runs/49586449023) and [legacy workflow](https://github.com/RyanEid06/AtlasCraft/actions/runs/49586449088) target the exact commit above. The owner approved this source push. No app release was published.
+- **Remaining acceptance:** physical-phone upgrade/signature and backup validation, real reminder delivery and the full launcher-widget state/resize matrix, complete TalkBack and performance coverage, and original map redistribution rights plus stable release signing for public distribution. The catalog is curated and not comprehensive. The full slash goal is not being certified complete on emulator evidence alone.
+
+**Test order for the phone, when the owner is ready:** keep any existing installation, export a backup, and verify it before a signer change. Test Atlas pan/pinch and full-screen return, a guided challenge plus puzzle, a map-selected saved set plus History, and a completed lesson that refreshes the launcher widget. Then check reminder delivery granted and denied.
+
+### Final CI and screen checks for this checkpoint
+
+Both linked GitHub runs completed successfully for `088ec123abbc64617f6889190d4a38c34ec6981b`. I exercised the four tabs at 320 dp with 150% text and checked Atlas in standard-font landscape. These are representative screen checks, not a full TalkBack or accessibility audit. The lesson route from a cold start and the puzzle route from a warm app both reached the intended screens offline. A real launcher notification and the complete widget state/size sweep still need a phone and launcher check. The normal Graphify launcher still fails on this Windows setup, so the earlier graph index is not evidence for this checkpoint.

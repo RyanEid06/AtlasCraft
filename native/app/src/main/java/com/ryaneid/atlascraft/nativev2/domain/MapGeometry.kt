@@ -31,7 +31,7 @@ data class MapFrame(val x: Float, val y: Float, val width: Float, val height: Fl
     fun encloses(point: MapPoint) = point.x in x..x + width && point.y in y..y + height
 }
 
-class MapPolygon private constructor(val rings: List<List<MapPoint>>, private val bounds: MapFrame) {
+class MapPolygon private constructor(val rings: List<List<MapPoint>>, internal val bounds: MapFrame) {
     fun contains(point: MapPoint): Boolean {
         if (!bounds.encloses(point)) return false
         var winding = 0
@@ -108,6 +108,18 @@ data class MapCountry(val code: String, val polygon: MapPolygon?, val anchor: Ma
 }
 
 data class MapScene(val countries: List<MapCountry>, val context: List<MapPolygon>) {
+    fun focusedFrame(allowed: Set<String>): MapFrame? {
+        val members = countries.filter { it.code in allowed }
+        if (members.isEmpty()) return null
+        val left = members.minOf { minOf(it.anchor.x, it.polygon?.bounds?.x ?: it.anchor.x) }
+        val top = members.minOf { minOf(it.anchor.y, it.polygon?.bounds?.y ?: it.anchor.y) }
+        val right = members.maxOf { maxOf(it.anchor.x, it.polygon?.bounds?.let { b -> b.x + b.width } ?: it.anchor.x) }
+        val bottom = members.maxOf { maxOf(it.anchor.y, it.polygon?.bounds?.let { b -> b.y + b.height } ?: it.anchor.y) }
+        val padX = maxOf(11f, (right - left) * 0.05f)
+        val padY = maxOf(11f, (bottom - top) * 0.05f)
+        return MapFrame(left - padX, top - padY, right - left + 2 * padX, bottom - top + 2 * padY)
+    }
+
     fun hit(point: MapPoint, markerRadius: Float, allowed: Set<String>): String? {
         val radiusSquared = markerRadius * markerRadius
         val marker = countries.asSequence().filter { it.hasDot && it.code in allowed }
@@ -124,6 +136,23 @@ data class AtlasGeometry(val world: MapScene, val pacific: MapScene, val frames:
         scopes.all { it == "c:Oceania" || it.startsWith("r:Oceania|") }
 
     fun scene(scopes: Set<String>) = if (usesPacific(scopes)) pacific else world
+
+    fun frameWithRegionalTargets(scopes: Set<String>, allowed: Set<String>): MapFrame {
+        val approved = frame(scopes)
+        if (scopes.isEmpty() || approved == frame(emptySet())) return approved
+        // The approved Europe crop contains European Russia. Its world anchor lies in Asia,
+        // so the full-world control, not a zoomed-out Europe, exposes the whole transcontinental shape.
+        val europeOnly = scopes.all { it == "c:Europe" || it.startsWith("r:Europe|") }
+        val missed = scene(scopes).countries.asSequence().filter {
+            it.code in allowed && !(europeOnly && it.code == "RU") && !approved.encloses(it.anchor)
+        }.map { it.anchor }.toList()
+        if (missed.isEmpty()) return approved
+        val left = minOf(approved.x, missed.minOf { it.x } - 8f)
+        val top = minOf(approved.y, missed.minOf { it.y } - 8f)
+        val right = maxOf(approved.x + approved.width, missed.maxOf { it.x } + 8f)
+        val bottom = maxOf(approved.y + approved.height, missed.maxOf { it.y } + 8f)
+        return MapFrame(left, top, right - left, bottom - top)
+    }
 
     fun frame(scopes: Set<String>): MapFrame {
         val worldFrame = frames.getValue("")

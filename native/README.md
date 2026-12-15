@@ -1,6 +1,6 @@
 # AtlasCraft for Android
 
-AtlasCraft 2.0 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
+AtlasCraft 2.1 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
 
 ```powershell
 .\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
@@ -30,7 +30,7 @@ Progress → Preferences exports and restores a checksummed backup through Andro
 
 All learning and atlas data ships with the app. Android notifications use a local WorkManager job and the widget derives activity from the same Room records as Progress.
 
-The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. Its debug signer differs from the local development signer. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.
+Native CI runs catalog integrity checks, native JVM tests, Android lint, debug and unsigned release builds, and a separate offline emulator job. CI debug certificates are not authorized release signing identities. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.
 
 ## Curated volcanoes and waterfalls
 
@@ -50,3 +50,16 @@ Run `node native/tools/import-curriculum.mjs` from the repository root to reprod
 ## Alternate answers for typed capitals
 
 The offline `alternate-capitals.json` supplements the canonical country catalog. In Type All Capitals, South Africa accepts Pretoria (administrative), Cape Town (legislative), or Bloemfontein (judicial) for a single country answer. Other modes keep the existing canonical map and multiple-choice labels. [Source: South African Government](https://www.gov.za/about-sa/south-africa-glance).
+
+
+## Native 2.1 implementation and verification
+
+- Version 2.1 (code 4), `com.ryaneid.atlascraft.nativev2`, min SDK 24, target SDK 36. The native app uses Compose, Room, DataStore, WorkManager and Glance. Package, flag and background-map assets are unchanged. The original browser/Capacitor project remains separate.
+- Rivers use the bundled Natural Earth v5.1.2 generalized line segments, grouped by stable feature ID. The Atlas River directory has a linked map and list, with a stronger selected stroke and a fit action. River-find practice displays candidate courses in the same color until the answer is submitted. Regional framing reuses the approved projections and fits outlying member anchors. Europe shows the European part of Russia in the regional frame; the World view shows its broader outline. Fixed-set practice frames the country targets and their bundled polygons; dispersed sets can need nearly a world view.
+- The bundled roster is a study convention, not a statement of universal recognition. Antarctica is not counted. Country area is 2023 **land area**, and population is a 2023 estimate; both are pinned World Bank indicators where available. Density divides those two values and is unavailable without both. Mapped neighbors share an edge under the bundled Natural Earth boundaries, within the 197-entry roster. They are not maritime borders or an exhaustive statement about external territories, very short or disputed borders.
+- `capital-roles.json` documents sourced roles for selected cases. Typed capital practice accepts reviewed recognized alternatives and spellings, including all three South African capitals and Lobamba for Eswatini. The Hague is a seat of government in the Atlas notes, not an alternate typed capital; Colombo is identified as the commercial capital, not a normal capital answer. The app distinguishes Bern's federal-city role and Sucre's constitutional role. The full country-by-country factual and multiple-capital review is not complete. `node native/tools/audit-catalog.mjs` checks bundled integrity, not political, factual or license clearance.
+- Schema 8 adds nullable question mode to skill evidence. Older evidence is not rewritten; where possible the notebook displays the historical round mode and original submitted value. The independent-recall metrics ignore unknown modes, assisted answers and omissions. Recognition alone does not populate the mastery map's Familiar or Mastered tiers. Each skill uses its existing review interval, due date and known independent recall. Overall is the lowest of location, flag and capital. The current insights view processes up to 25,000 recent eligible records.
+- The notebook groups recorded mistakes, identifies actual paired confusions when a wrong value resolves uniquely, and prioritizes overdue recurring errors. Recovery requires successful independent recall on two distinct subsequent local dates. Learning path progress is derived from that retained evidence; the Middle East is an explicit study grouping, not another continent. Retention shows the first observed eligible recall per skill within a 7-, 30- or 90-day horizon window (respectively +2, +6, +14 days) measured against the preceding independent correct recall, for observations in the last 365 local days. It reports the evidence count, excludes same-day retries, and withholds percentages under three samples.
+- Comparison uses one consistent statistics snapshot and existing flags, map and links. Android pronunciation is optional, respects the app's audio setting, and only speaks through a verified installed non-network English voice. Pronunciation is an English approximation, not necessarily a local-language reading.
+- Backups retain the supported JSON/compressed envelopes, now reporting export date, schema and counts when present. The optional daily worker uses a persisted grant to the user-selected folder; it validates a staged file before renaming, and retains five owned successful backups where deletion is supported. Actual timing depends on Android and the storage provider. Earlier files may lack an export date. Never mistake checksums for encryption. The preferences restore journal remains available after interruption.
+- Native CI verifies debug and unsigned release builds and runs the separate airplane-mode instrumentation job. `native/tools/verify-emulator.sh` is scoped to the disposable CI AVD. Release signing happens outside CI with an authorized permanent key. Do not commit a keystore, password or backup. The legacy Android Actions artifact is a debug build for the older wrapper, not the native APK.

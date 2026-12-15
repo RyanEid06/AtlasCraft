@@ -27,4 +27,5 @@ data class SkillReview(
     val submitted: String?,
     val responseMs: Long,
     val answeredAt: Long,
+    val questionMode: String? = null,
 )

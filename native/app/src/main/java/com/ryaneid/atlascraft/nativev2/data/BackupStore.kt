@@ -40,6 +40,10 @@ class BackupPreview internal constructor(
     val profile: BackupProfile,
     val roundCount: Int,
     val setCount: Int,
+    val exportedAt: Long?,
+    val schema: Int?,
+    val formatVersion: Int,
+    val attempts: Int,
     internal val tables: Map<String, List<ContentValues>>,
 )
 
@@ -77,7 +81,9 @@ class BackupStore(
                     }
                     tables.put(table, JSONObject().put("fields", JSONArray(columns.map { it.name })).put("rows", rows))
                 }
-                JSONObject().put("profile", encodeProfile(profile)).put("tables", tables).toString()
+                JSONObject().put("profile", encodeProfile(profile)).put("tables", tables)
+                    .put("exportedAt", System.currentTimeMillis())
+                    .put("schema", db.version).toString()
             }
             val payloadBytes = payload.toByteArray(Charsets.UTF_8)
             require(payloadBytes.size <= maxExpandedBytes) { "Backup exceeds the supported size. Your saved data is still in AtlasCraft." }
@@ -98,7 +104,8 @@ class BackupStore(
     suspend fun preview(input: InputStream): BackupPreview = withContext(Dispatchers.IO) {
         val document = JSONObject(input.readBounded())
         require(document.getString("format") == format) { "Unsupported backup format." }
-        val payload = when (document.getInt("version")) {
+        val formatVersion = document.getInt("version")
+        val payload = when (formatVersion) {
             1 -> document.getString("payload").toByteArray(Charsets.UTF_8)
             2 -> {
                 val compressed = Base64.decode(document.getString("gzip"), Base64.NO_WRAP)
@@ -116,9 +123,9 @@ class BackupStore(
             val encoded = tables.getJSONObject(table)
             val columns = db.columns(table)
             val fields = encoded.getJSONArray("fields")
-            val previousColumns = if (table == "practice_session") columns.take(fields.length()) else columns
+            val previousColumns = if (table in setOf("practice_session", "skill_review")) columns.take(fields.length()) else columns
             val missing = columns.drop(previousColumns.size)
-            require(missing.all { it.name in setOf("abandoned", "shelved") }) { "Incomplete backup fields." }
+            require(missing.all { it.name in setOf("abandoned", "shelved", "questionMode") }) { "Incomplete backup fields." }
             val storedColumns = previousColumns
             require(fields.length() == storedColumns.size && storedColumns.indices.all { fields.getString(it) == storedColumns[it].name }) {
                 "The backup database layout is incompatible."
@@ -129,7 +136,7 @@ class BackupStore(
                 require(row.length() == storedColumns.size) { "Incomplete backup row." }
                 ContentValues(columns.size).apply {
                     storedColumns.forEachIndexed { index, column -> putChecked(column, row.get(index)) }
-                    missing.forEach { put(it.name, 0) }
+                    missing.forEach { if (it.name == "questionMode") putNull(it.name) else put(it.name, 0) }
                     validate(table, this)
                 }
             }
@@ -138,7 +145,10 @@ class BackupStore(
             "The backup has multiple active rounds."
         }
         BackupPreview(profile, parsed.getValue("practice_session").size,
-            parsed.getValue("practice_set").count { it.getAsInteger("archived") == 0 }, parsed)
+            parsed.getValue("practice_set").count { it.getAsInteger("archived") == 0 },
+            content.optLong("exportedAt", -1).takeIf { it >= 0 },
+            content.optInt("schema", -1).takeIf { it > 0 }, formatVersion,
+            parsed.getValue("practice_attempt").size + parsed.getValue("capital_attempt").size, parsed)
     }
 
     suspend fun restore(backup: BackupPreview): Boolean = withContext(Dispatchers.IO) {
@@ -235,7 +245,10 @@ private fun validate(table: String, row: ContentValues) {
             require(row.getAsInteger("guidedCount") in 0..entries.length())
             validateQuestions(row.getAsString("questions"))
         }
-        "skill_review" -> require(RecallOutcome.entries.any { it.name == row.getAsString("outcome") })
+        "skill_review" -> {
+            require(RecallOutcome.entries.any { it.name == row.getAsString("outcome") })
+            row.getAsString("questionMode")?.let { mode -> require(PracticeMode.entries.any { it.name == mode }) }
+        }
         "skill_progress" -> require(row.getAsInteger("intervalStep") in -1..6)
         "daily_reward" -> require(row.getAsInteger("xp") in 0..1000)
     }

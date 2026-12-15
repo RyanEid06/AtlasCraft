@@ -18,6 +18,11 @@ import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.adjustDifficulty
+import com.ryaneid.atlascraft.nativev2.domain.mistakes
+import com.ryaneid.atlascraft.nativev2.domain.confusions
+import com.ryaneid.atlascraft.nativev2.domain.weaknessOrder
+import com.ryaneid.atlascraft.nativev2.domain.practiceQuestion
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
@@ -114,6 +119,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         }
     }
     val skills = canonicalProgress.stateIn(viewModelScope, sharing, emptyList())
+    val insights = dao.studyEvidence(25_000)
     val reviews = dao.recentReviews().stateIn(viewModelScope, sharing, emptyList())
     val assignments = dao.assignments().stateIn(viewModelScope, sharing, emptyList())
     val rewards = dao.rewards().stateIn(viewModelScope, sharing, emptyList())
@@ -304,6 +310,51 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         }
     }
 
+    fun startFocusedLearning(countries: List<Country>, codes: Set<String>, exactSkill: String? = null,
+        weakness: Boolean = false, limit: Int = 8, difficulty: PracticeDifficulty = PracticeDifficulty.STANDARD,
+        contrast: Boolean = false,
+    ) {
+        if (_run.value?.done == false) return
+        write {
+            val progress = canonicalProgress.first().associate { it.skillId to it.recall }
+            val evidence = if (weakness) insights.first() else emptyList()
+            val today = localReviewDay(System.currentTimeMillis())
+            val seed = Random(today xor codes.sorted().joinToString().hashCode().toLong())
+            val eligible = countries.filter { it.code in codes }
+            val focused = when {
+                exactSkill != null -> listOf(exactSkill)
+                weakness -> weaknessOrder(mistakes(evidence), confusions(countries, evidence), progress, today)
+                    .filter { id -> id.startsWith("feature.") && codes.size == countries.size ||
+                        id.startsWith("country.") && id.substringAfter('.').substringBefore('.') in codes }
+                else -> eligible.map { "country.${it.code}.location" }
+            }
+            val source = reviewReference(focused.toSet())
+            val questions = withContext(Dispatchers.Default) {
+                if (contrast && eligible.size == 2) return@withContext eligible.map { target ->
+                    val standard = practiceQuestion(countries, PracticeConfig(PracticeMode.CAPITAL_MATCH), target, seed)
+                    val pairOptions = eligible.map { PracticeChoice(it.code, it.capital) }
+                    if (pairOptions.map { it.label }.distinct().size == 2) standard.copy(choices = pairOptions.shuffled(seed))
+                    else standard
+                }
+                focused.flatMap { id ->
+                    val country = eligible.firstOrNull { it.code == id.substringAfter('.').substringBefore('.') }
+                    val stage = progress[id]
+                    val convert = difficulty == PracticeDifficulty.ADVANCED || (stage?.intervalStep ?: -1) >= 1
+                    if (country != null && id.endsWith(".capital") && convert) {
+                        listOf(practiceQuestion(countries, PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS), country, seed)
+                            .copy(prompt = "Name a capital of ${country.name}."))
+                    } else skillReviewQuestions(countries, listOf(id), 1, seed, source,
+                        recallChallenges = if (convert) setOf(id) else emptySet())
+                }.take(limit.coerceIn(1, 12)).map { it.adjustDifficulty(difficulty, seed) }
+            }
+            if (questions.isEmpty()) {
+                _message.value = "No eligible mistakes in this scope. Try a short introductory round first."
+                return@write
+            }
+            createRun(questions, PracticeMode.REVIEW.name, "[]", null, null)
+        }
+    }
+
     fun startReview(countries: List<Country>) {
         if (_run.value?.done == false) return
         write {
@@ -473,7 +524,9 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
             val record = PracticeAttemptRow(
                 active.row.id, active.row.position, attempt.subjectId, attempt.prompt,
                 attempt.answerLabel, value?.let { raw ->
-                    raw.split('|').joinToString(" → ") { token -> attempt.choices.firstOrNull { it.value == token }?.label ?: token }
+                    raw.split('|', limit = 12).joinToString(" → ") { token ->
+                        attempt.choices.firstOrNull { it.value == token }?.label ?: token.trim().take(160)
+                    }.take(600)
                 },
                 correct, points, responseMs, time.instant,
             )
@@ -485,7 +538,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                     else -> RecallOutcome.INCORRECT
                 },
                 active.row.guided, time.day,
-                record.expected, record.submitted, record.responseMs, record.answeredAt,
+                record.expected, record.submitted, record.responseMs, record.answeredAt, attempt.mode.name,
             )
             val row = active.row.copy(
                 position = position,

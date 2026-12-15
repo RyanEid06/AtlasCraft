@@ -117,7 +117,11 @@ fun physicalQuestions(
         if (options.size < 2) return@mapNotNull null
         val ordered = (options + target).shuffled(random)
         val locations = if (identify) listOf(PracticeLocation(target.id, "", target.maps.first()))
-            else ordered.mapIndexed { index, item -> PracticeLocation(item.id, ('A' + index).toString(), item.maps.first().copy(path = "")) }
+            else ordered.mapIndexed { index, item ->
+                val shape = item.maps.first()
+                PracticeLocation(item.id, ('A' + index).toString(),
+                    if (config.mode == PracticeMode.FIND_RIVER) shape else shape.copy(path = ""))
+            }
         val choices = if (identify) ordered.map { PracticeChoice(it.id, it.name) }
             else locations.map { PracticeChoice(it.value, "Marker ${it.label}") }
         val answerLabel = if (identify) target.name else "Marker ${locations.first { it.value == target.id }.label} · ${target.name}"
@@ -151,9 +155,9 @@ private fun metricQuestion(
 
 fun markerFrame(markers: List<PracticeLocation>): MapFrame? {
     if (markers.isEmpty()) return null
-    val x = markers.minOf { it.shape.anchor.x } - 14f
-    val y = markers.minOf { it.shape.anchor.y } - 14f
-    val right = markers.maxOf { it.shape.anchor.x } + 14f
-    val bottom = markers.maxOf { it.shape.anchor.y } + 14f
+    val x = markers.minOf { if (it.shape.path.isBlank()) it.shape.anchor.x else it.shape.frame.x } - 14f
+    val y = markers.minOf { if (it.shape.path.isBlank()) it.shape.anchor.y else it.shape.frame.y } - 14f
+    val right = markers.maxOf { if (it.shape.path.isBlank()) it.shape.anchor.x else it.shape.frame.x + it.shape.frame.width } + 14f
+    val bottom = markers.maxOf { if (it.shape.path.isBlank()) it.shape.anchor.y else it.shape.frame.y + it.shape.frame.height } + 14f
     return MapFrame(x, y, right - x, bottom - y)
 }

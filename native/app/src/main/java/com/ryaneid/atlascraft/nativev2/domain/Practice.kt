@@ -97,8 +97,7 @@ data class PracticeQuestion(
         PracticeAnswerKind.MAP, PracticeAnswerKind.CHOICE -> value == answer
         PracticeAnswerKind.TEXT -> if (mode == PracticeMode.TYPE_ALL_CAPITALS) {
             val typed = normalize(value)
-            typed.isNotEmpty() && (typed == normalize(answer) ||
-                target?.alternateCapitals.orEmpty().any { typed == normalize(it) })
+            typed.isNotEmpty() && (typed == normalize(answer) || target?.recognizesCapital(value) == true)
         } else resolveCountryName(value, listOfNotNull(target)) != null
         PracticeAnswerKind.ORDERED -> value == answer
         PracticeAnswerKind.NUMBER -> {
@@ -178,7 +177,7 @@ private fun makeQuestion(
     val prompt = when (mode) {
         PracticeMode.FIND_COUNTRY -> "Find ${target.name} on the map."
         PracticeMode.NAME_HIGHLIGHT, PracticeMode.TYPE_HIGHLIGHT -> "Which country is highlighted?"
-        PracticeMode.CAPITAL_MATCH -> "What is the capital of ${target.name}?"
+        PracticeMode.CAPITAL_MATCH -> "What is the ${target.capitalLabel()} of ${target.name}?"
         PracticeMode.FIND_CAPITAL -> "Find the country whose capital is ${target.capital}."
         PracticeMode.FLAG_TO_COUNTRY, PracticeMode.TYPE_FLAG -> "Which country uses this flag?"
         PracticeMode.COUNTRY_TO_FLAG -> "Which flag belongs to ${target.name}?"
@@ -215,7 +214,8 @@ private fun makeQuestion(
         val global = countries.filter { it.code != target.code }.shuffled(random)
         val distractors = (sameContinent + otherSelected + global)
             .asSequence()
-            .filter { mode != PracticeMode.CAPITAL_TO_COUNTRY || normalize(it.capital) != normalize(target.capital) }
+            .filter { mode != PracticeMode.CAPITAL_TO_COUNTRY || !it.recognizesCapital(target.capital) }
+            .filter { mode != PracticeMode.CAPITAL_MATCH || !target.recognizesCapital(it.capital) }
             .map { countryChoice(mode, it) }
             .filter { it.label.isNotBlank() && normalizeName(it.label) != normalizeName(actual.label) }
             .distinctBy { normalizeName(it.label) }

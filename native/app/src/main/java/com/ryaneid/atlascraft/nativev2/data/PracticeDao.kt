@@ -166,6 +166,18 @@ abstract class PracticeDao {
     @Query("SELECT * FROM skill_review ORDER BY answeredAt DESC, sessionId, position DESC LIMIT 50")
     abstract fun recentReviews(): Flow<List<SkillReview>>
 
+    @Query("""
+        SELECT r.skillId, r.localDay, r.answeredAt, r.outcome, r.expected, r.submitted,
+            COALESCE(r.questionMode, s.mode) as questionMode, a.label as prompt
+        FROM skill_review r
+        LEFT JOIN practice_session s ON s.id = r.sessionId
+        LEFT JOIN practice_attempt a ON a.sessionId = r.sessionId AND
+            a.position = CASE WHEN r.position < 0 THEN (-r.position - 1) / 3 ELSE r.position END
+        WHERE r.assisted = 0 AND r.outcome != 'OMITTED'
+        ORDER BY r.answeredAt DESC, r.sessionId, r.position LIMIT :limit
+    """)
+    abstract fun studyEvidence(limit: Int): Flow<List<com.ryaneid.atlascraft.nativev2.domain.StudyEvidence>>
+
     @Query("SELECT DISTINCT skillId FROM skill_review WHERE answeredAt >= :cutoff AND outcome != 'OMITTED'")
     abstract suspend fun practicedSince(cutoff: Long): List<String>
 

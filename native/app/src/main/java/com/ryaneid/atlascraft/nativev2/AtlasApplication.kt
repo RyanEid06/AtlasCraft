@@ -11,6 +11,7 @@ import com.ryaneid.atlascraft.nativev2.data.GeographyCatalog
 import com.ryaneid.atlascraft.nativev2.data.BackupMigration
 import com.ryaneid.atlascraft.nativev2.data.SessionMigration
 import com.ryaneid.atlascraft.nativev2.data.PausedRoundsMigration
+import com.ryaneid.atlascraft.nativev2.data.EvidenceMigration
 import com.ryaneid.atlascraft.nativev2.data.BackupStore
 import com.ryaneid.atlascraft.nativev2.data.PracticeMigration
 import com.ryaneid.atlascraft.nativev2.data.ReviewMigration
@@ -22,7 +23,7 @@ class AtlasApplication : Application() {
     val preferences by lazy { LocalPreferences(this) }
     private val database by lazy {
         Room.databaseBuilder(this, AtlasDatabase::class.java, "atlas-progress.db")
-            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration).build()
+            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration).build()
     }
     val learning get() = database.learning()
     val practice get() = database.practice()

@@ -100,7 +100,42 @@ class BackupStoreTest {
     }
 
     @Test
-    fun roundTripsCompactBackupForThreeYearsOfPractice() = runBlocking {
+    fun importsSchemaSevenBackupWithoutGuessingTheOldQuestionMode() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        val profile = BackupProfile(ProfilePreferences(), null)
+        try {
+            val store = BackupStore(db, { profile }, {})
+            db.openHelper.writableDatabase.execSQL(
+                "INSERT INTO skill_review VALUES ('test',0,'country.LB.capital','INCORRECT',0,1,'Beirut','Rome',200,86400000,'TYPE_ALL_CAPITALS')")
+            val output = ByteArrayOutputStream().also { store.export(it) }
+            val envelope = JSONObject(output.toString(Charsets.UTF_8.name()))
+            val payload = JSONObject(envelope.getString("payload")).apply {
+                remove("exportedAt")
+                remove("schema")
+            }
+            val evidence = payload.getJSONObject("tables").getJSONObject("skill_review")
+            assertEquals("questionMode", evidence.getJSONArray("fields").remove(10))
+            evidence.getJSONArray("rows").getJSONArray(0).remove(10)
+            val legacy = payload.toString()
+            val checksum = MessageDigest.getInstance("SHA-256").digest(legacy.toByteArray())
+                .joinToString("") { "%02x".format(it) }
+            envelope.put("payload", legacy).put("sha256", checksum)
+            val preview = store.preview(envelope.toString().byteInputStream())
+            assertEquals(null, preview.exportedAt)
+            assertTrue(store.restore(preview))
+            val row = db.practice().studyEvidence(10).first().single()
+            assertEquals(null, row.questionMode)
+            assertEquals("Rome", row.submitted)
+            assertFalse(row.independentRecall)
+        } finally {
+            db.close()
+        }
+        Unit
+    }
+
+    @Test
+    fun roundTripsCompactBackupForFiveYearsOfPractice() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val source = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
         val target = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
@@ -117,9 +152,15 @@ class BackupStoreTest {
                         })))
                 }
             }.toString()
-            val days = 3 * 365
+            val days = 5 * 365 + 1
+            val attemptsPerDay = 12
+            val sets = 64
             source.runInTransaction {
                 val db = source.openHelper.writableDatabase
+                repeat(sets) { number ->
+                    db.execSQL("INSERT INTO practice_set VALUES (?, ?, 'CAPITAL_MATCH', '[]', 10, ?, 0)",
+                        arrayOf<Any>("set-$number", "Study set $number", number))
+                }
                 repeat(days) { day ->
                     db.execSQL(
                         """
@@ -127,8 +168,17 @@ class BackupStoreTest {
                         (id,mode,scopeKeys,questions,total,position,correct,score,streak,bestStreak,elapsedMs,startedAt,endedAt)
                         VALUES (?, ?, '[]', ?, 32, 32, 24, 1500, 1, 5, 42000, ?, ?)
                         """.trimIndent(),
-                        arrayOf("day-$day", PracticeMode.CAPITAL_MATCH.name, fixture, day * 86_400_000L, day * 86_400_000L + 42_000),
+                        arrayOf<Any>("day-$day", PracticeMode.CAPITAL_MATCH.name, fixture, day * 86_400_000L, day * 86_400_000L + 42_000),
                     )
+                    repeat(attemptsPerDay) { position ->
+                        val timestamp = day * 86_400_000L + (position + 1) * 1100
+                        val correct = if ((day + position) % 4 == 0) 0 else 1
+                        val submitted = if (correct == 1) "Example City" else "Different City"
+                        db.execSQL("INSERT INTO practice_attempt VALUES (?,?,'LB','Capital of Lebanon','Example City',?,?,0,1000,?)",
+                            arrayOf<Any>("day-$day", position, submitted, correct, timestamp))
+                        db.execSQL("INSERT INTO skill_review VALUES (?,?,'country.LB.capital',?,0,?,'Example City',?,1000,?,'CAPITAL_MATCH')",
+                            arrayOf<Any>("day-$day", position, if (correct == 1) "CORRECT" else "INCORRECT", day, submitted, timestamp))
+                    }
                 }
             }
             val writer = BackupStore(source, { profile }, {})
@@ -137,8 +187,13 @@ class BackupStoreTest {
             assertEquals(2, JSONObject(bytes.toString(Charsets.UTF_8)).getInt("version"))
             val preview = reader.preview(bytes.inputStream())
             assertEquals(days, preview.roundCount)
+            assertEquals(sets, preview.setCount)
+            assertEquals(8, preview.schema)
+            assertEquals(days * attemptsPerDay, preview.attempts)
             assertTrue(reader.restore(preview))
             assertEquals(days, target.practice().history().first().size)
+            assertEquals(days * attemptsPerDay, target.practice().totals().first().total)
+            assertEquals(days * attemptsPerDay, target.practice().studyEvidence(25_000).first().size)
         } finally {
             source.close()
             target.close()

@@ -32,6 +32,29 @@ class MapGeometryTest {
     }
 
     @Test
+    fun focusedSelectionIncludesDetachedIslandsAndDotTargets() {
+        val polygon = MapPolygon.fromReferencePath("M4,4L10,4L10,8ZM60,50L64,50L64,54Z")
+        val countries = listOf(
+            MapCountry("AA", polygon, MapPoint(6f, 5f), 20f),
+            MapCountry("BB", null, MapPoint(35f, 25f), 0f),
+            MapCountry("CC", null, MapPoint(300f, 300f), 0f),
+        )
+        val scene = MapScene(countries, emptyList())
+        assertNull(scene.focusedFrame(emptySet()))
+        val frame = requireNotNull(scene.focusedFrame(setOf("AA", "BB")))
+        assertTrue(frame.encloses(MapPoint(64f, 54f)))
+        assertFalse(frame.encloses(MapPoint(300f, 300f)))
+        val portrait = frame.fit(0.66f)
+        val landscape = frame.fit(2.05f)
+        for (viewport in listOf(portrait, landscape)) {
+            val original = MapPoint(35f, 25f)
+            val x = (original.x - viewport.x) / viewport.width
+            val y = (original.y - viewport.y) / viewport.height
+            assertEquals("BB", scene.hit(viewport.at(x, y), 1f, setOf("AA", "BB")))
+        }
+    }
+
+    @Test
     fun visibleNearbyMarkerPrecedesLandAndRespectsScope() {
         val land = MapPolygon.fromReferencePath("M0,0L20,0L20,20L0,20Z")
         val scene = MapScene(listOf(

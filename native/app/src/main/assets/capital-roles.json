@@ -1,0 +1,8 @@
+{
+  "ZA": {"roles":{"Pretoria":"administrative capital","Cape Town":"legislative capital","Bloemfontein":"judicial capital"},"source":"https://www.gov.za/about-sa/south-africa-glance-1"},
+  "SZ": {"roles":{"Mbabane":"administrative capital","Lobamba":"royal and legislative capital"},"source":"https://www.sadc.int/member-states/kingdom-of-eswatini"},
+  "BO": {"roles":{"Sucre":"constitutional capital"},"source":"https://www.bcb.gob.bo/webdocs/normativa/CONSTITUCION_POLITICA_DEL_ESTADO.pdf"},
+  "NL": {"roles":{"Amsterdam":"capital","The Hague":"seat of government, not the capital"},"source":"https://www.bundesregierung.de/breg-en/federal-government/the-netherlands-820192"},
+  "CH": {"roles":{"Bern":"federal city and de facto capital"},"source":"https://www.aboutswitzerland.eda.admin.ch/en/political-system"},
+  "LK": {"roles":{"Sri Jayawardenepura Kotte":"capital","Colombo":"commercial capital"},"aliases":["Sri Jayewardenepura Kotte","Sri Jayewardenepura"],"source":"https://www.gov.lk/sri-lanka/country-overview"}
+}

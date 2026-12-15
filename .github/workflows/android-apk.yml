@@ -1,4 +1,4 @@
-name: AtlasCraft Android APK
+name: AtlasCraft Legacy Android APK
 
 on:
   workflow_dispatch:
@@ -83,6 +83,6 @@ jobs:
       - name: Upload AtlasCraft APK
         uses: actions/upload-artifact@v7
         with:
-          name: AtlasCraft-APK
+          name: AtlasCraft-legacy-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

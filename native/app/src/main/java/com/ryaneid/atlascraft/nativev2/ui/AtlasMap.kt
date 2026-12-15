@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -58,6 +59,9 @@ import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
 import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
+import com.ryaneid.atlascraft.nativev2.domain.RiverTrace
+import com.ryaneid.atlascraft.nativev2.domain.hitRiver
 import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
 import com.ryaneid.atlascraft.nativev2.domain.markerFrame
 
@@ -89,6 +93,7 @@ fun QuizMap(
     scopes: Set<String>,
     countries: List<Country>,
     highlights: MapHighlights,
+    focusCodes: Set<String> = emptySet(),
     onSelect: (String) -> Unit,
 ) {
     val visible = remember(countries, scopes) {
@@ -99,16 +104,45 @@ fun QuizMap(
         val regions = countries.map { it.continent }.distinct()
         countries.associate { it.code to regions.indexOf(it.continent) }
     }
-    var frame by remember(scopes) { mutableStateOf<MapFrame?>(null) }
+    val effectiveScopes = remember(scopes, focusCodes, countries) {
+        if (scopes.isNotEmpty() || focusCodes.isEmpty()) scopes
+        else if (countries.filter { it.code in focusCodes }.all { it.continent == "Oceania" }) setOf("c:Oceania")
+        else scopes
+    }
+    val focus = remember(geometry, effectiveScopes, focusCodes) {
+        focusCodes.takeIf { it.isNotEmpty() }?.let(geometry.scene(effectiveScopes)::focusedFrame)
+    }
+    var frame by remember(effectiveScopes, focus) { mutableStateOf<MapFrame?>(null) }
+    val windowSize = LocalWindowInfo.current.containerSize
+    val landscape = windowSize.width > windowSize.height
     ReferenceMap(
-        geometry, scopes, tint, allowed, highlights, { frame }, { frame = it },
+        geometry, effectiveScopes, tint, allowed, highlights, { frame }, { frame = it },
         onSelect = { code -> if (code != null) onSelect(code) },
-        modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f),
-        regionPicker = {},
+        modifier = Modifier.fillMaxWidth().aspectRatio(if (landscape || effectiveScopes.isEmpty() && focus == null) 1.8f else 1.25f),
+        focusFrame = focus,
+        regionPicker = {
+            if (focus != null || effectiveScopes.isNotEmpty()) {
+                TextButton(onClick = { frame = geometry.frame(if (geometry.usesPacific(effectiveScopes)) setOf("c:Oceania") else emptySet()) },
+                    colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Text(if (geometry.usesPacific(effectiveScopes)) "Full Pacific" else "Full world")
+                }
+            }
+        },
     )
 }
 
 private data class RegionOption(val key: String, val label: String)
+
+@Composable
+internal fun MasteryCanvas(
+    geometry: AtlasGeometry, scope: String, eligible: Set<String>, colors: Map<String, Color>, selected: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val scopes = remember(scope) { setOf(scope).filter(String::isNotBlank).toSet() }
+    var frame by remember(scope) { mutableStateOf<MapFrame?>(null) }
+    ReferenceMap(geometry, scopes, emptyMap(), eligible, MapHighlights(), { frame }, { frame = it }, onSelect,
+        Modifier.fillMaxWidth().aspectRatio(if (scope.isEmpty()) 1.65f else 1.25f), countryTint = colors, regionPicker = {})
+}
 
 @Composable
 fun CountryOutline(geometry: AtlasGeometry, code: String) {
@@ -132,7 +166,7 @@ fun CountryOutline(geometry: AtlasGeometry, code: String) {
 }
 
 @Composable
-fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: GeographyShape, pacific: Boolean) {
+fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: GeographyShape, pacific: Boolean, river: Boolean = false) {
     val scopes = if (pacific) setOf("c:Oceania") else emptySet()
     val tint = remember(countries) {
         val regions = countries.map { it.continent }.distinct()
@@ -143,7 +177,27 @@ fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: Geo
     }
     var frame by remember(overlay) { mutableStateOf<MapFrame?>(null) }
     ReferenceMap(geometry, scopes, tint, allowed, MapHighlights(), { frame }, { frame = it }, {},
-        Modifier.fillMaxWidth().aspectRatio(4f / 3f), overlay = overlay, regionPicker = {})
+        Modifier.fillMaxWidth().aspectRatio(4f / 3f), overlay = overlay, waterOverlay = river, regionPicker = {})
+}
+
+@Composable
+internal fun RiverAtlasMap(
+    geometry: AtlasGeometry, features: List<GeographyFeature>, selected: String?, select: (String) -> Unit,
+) {
+    val rivers = remember(features) { features.map { feature ->
+        val shape = feature.maps.first()
+        RiverTrace(feature.id, shape.path, shape.anchor)
+    } }
+    var frame by remember { mutableStateOf<MapFrame?>(null) }
+    val selectedShape = features.firstOrNull { it.id == selected }?.maps?.firstOrNull()
+    ReferenceMap(geometry, emptySet(), emptyMap(), emptySet(), MapHighlights(),
+        { frame }, { frame = it }, { if (it != null) select(it) },
+        Modifier.fillMaxWidth().aspectRatio(1.35f), rivers = rivers, selectedRiver = selected,
+        regionPicker = {
+            if (selectedShape != null) TextButton(onClick = { frame = selectedShape.frame }) {
+                Text("Fit selected river")
+            }
+        })
 }
 
 @Composable
@@ -284,15 +338,31 @@ private fun ReferenceMap(
     onSelect: (String?) -> Unit,
     modifier: Modifier,
     overlay: GeographyShape? = null,
+    waterOverlay: Boolean = false,
+    rivers: List<RiverTrace> = emptyList(),
+    selectedRiver: String? = null,
+    focusFrame: MapFrame? = null,
+    countryTint: Map<String, Color> = emptyMap(),
     locations: List<PracticeLocation> = emptyList(),
     regionPicker: @Composable () -> Unit,
 ) {
     val scene = remember(geometry, scopes) { geometry.scene(scopes) }
-    val initial = remember(geometry, scopes, overlay, locations) { overlay?.frame ?: markerFrame(locations) ?: geometry.frame(scopes) }
+    val initial = remember(geometry, scopes, overlay, locations, focusFrame, eligible) {
+        focusFrame ?: overlay?.frame ?: markerFrame(locations) ?: geometry.frameWithRegionalTargets(scopes, eligible)
+    }
     val backdrop = remember(scene) { scene.context.map { it.androidPath() } }
     val shapes = remember(scene) { scene.countries.map { it.polygon?.androidPath() } }
     val overlayPath = remember(overlay) {
         overlay?.path?.takeIf { it.isNotEmpty() }?.let { PathParser().parsePathString(it).toPath().asAndroidPath() }
+    }
+    val riverPaths = remember(rivers) {
+        rivers.map { river ->
+            river.path.takeIf(String::isNotBlank)?.let { PathParser().parsePathString(it).toPath().asAndroidPath() }
+        }
+    }
+    val practicePaths = remember(locations) {
+        locations.map { it.shape.path.takeIf(String::isNotBlank)
+            ?.let { path -> PathParser().parsePathString(path).toPath().asAndroidPath() } }
     }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.24f
@@ -310,12 +380,14 @@ private fun ReferenceMap(
             Modifier.fillMaxSize()
                 .semantics {
                     contentDescription = when {
+                        rivers.isNotEmpty() -> "River map. Use the linked list to select a river."
+                        waterOverlay -> "River course map"
                         locations.isNotEmpty() -> "Physical location markers"
                         geometry.usesPacific(scopes) -> "Pacific country map"
                         else -> "World country map"
                     }
                 }
-                .pointerInput(scene, eligible, initial, locations) {
+                .pointerInput(scene, eligible, initial, locations, rivers) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var moving = false
@@ -332,7 +404,9 @@ private fun ReferenceMap(
                             if (count == 0) {
                                 if (!moving && !pinch) {
                                     val point = current.at(down.position.x / width, down.position.y / height)
-                                    val hit = if (locations.isEmpty()) {
+                                    val hit = if (rivers.isNotEmpty()) {
+                                        hitRiver(rivers, point, 12.dp.toPx() * current.width / width)
+                                    } else if (locations.isEmpty()) {
                                         scene.hit(point, 10.5.dp.toPx() * current.width / width, eligible)
                                     } else {
                                         val radius = 20.dp.toPx() * current.width / width
@@ -415,7 +489,7 @@ private fun ReferenceMap(
                             country.code == highlights.correct || country.code in highlights.found -> colors.correct
                             country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
                             country.code == highlights.selection -> colors.selected
-                            country.code in eligible -> colors.regions[tint[country.code] ?: 0]
+                            country.code in eligible -> countryTint[country.code] ?: colors.regions[tint[country.code] ?: 0]
                             else -> colors.outside
                         })
                     }
@@ -424,7 +498,7 @@ private fun ReferenceMap(
                             country.code == highlights.correct || country.code in highlights.found -> colors.correct
                             country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
                             country.code == highlights.selection -> colors.selected
-                            else -> colors.dot
+                            else -> countryTint[country.code] ?: colors.dot
                         })
                         target.drawCircle(country.anchor.x, country.anchor.y, dot, paint)
                     }
@@ -433,8 +507,33 @@ private fun ReferenceMap(
                         outline(colors.ring, 3.dp.toPx() / scale)
                         target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
                     }
+                    fun paintRiver(path: Path?, anchorX: Float, anchorY: Float, isSelected: Boolean) {
+                        val width = (if (isSelected) 3.4f else 1.35f).dp.toPx() / scale
+                        if (path == null) {
+                            fill(colors.waterLine)
+                            target.drawCircle(anchorX, anchorY, 4.dp.toPx() / scale, paint)
+                        } else {
+                            paint.strokeCap = Paint.Cap.ROUND
+                            paint.strokeJoin = Paint.Join.ROUND
+                            outline(colors.waterCasing, width + 1.4.dp.toPx() / scale)
+                            target.drawPath(path, paint)
+                            outline(if (isSelected) colors.waterFocus else colors.waterLine, width)
+                            target.drawPath(path, paint)
+                        }
+                    }
+                    var highlightedRiver = -1
+                    rivers.forEachIndexed { index, river ->
+                        if (river.id == selectedRiver) highlightedRiver = index
+                        else paintRiver(riverPaths[index], river.anchor.x, river.anchor.y, false)
+                    }
+                    if (highlightedRiver >= 0) {
+                        val river = rivers[highlightedRiver]
+                        paintRiver(riverPaths[highlightedRiver], river.anchor.x, river.anchor.y, true)
+                    }
                     if (overlay != null) {
-                        if (overlayPath != null) {
+                        if (waterOverlay) {
+                            paintRiver(overlayPath, overlay.anchor.x, overlay.anchor.y, true)
+                        } else if (overlayPath != null) {
                             if (overlay.path.endsWith('Z')) {
                                 fill(colors.selected.copy(alpha = 0.33f))
                                 target.drawPath(overlayPath, paint)
@@ -446,6 +545,12 @@ private fun ReferenceMap(
                             target.drawCircle(overlay.anchor.x, overlay.anchor.y, 5.dp.toPx() / scale, paint)
                             outline(colors.ring, 2.dp.toPx() / scale)
                             target.drawCircle(overlay.anchor.x, overlay.anchor.y, 7.dp.toPx() / scale, paint)
+                        }
+                    }
+                    locations.forEachIndexed { index, location ->
+                        val path = practicePaths[index]
+                        if (path != null) {
+                            paintRiver(path, location.shape.anchor.x, location.shape.anchor.y, false)
                         }
                     }
                     for ((value, label, shape) in locations) {
@@ -507,6 +612,9 @@ private class MapColors(dark: Boolean) {
     val selected = if (dark) Color(0xFFE09A14) else Color(0xFFFFB020)
     val correct = if (dark) Color(0xFF25A56A) else Color(0xFF3CCF7E)
     val incorrect = if (dark) Color(0xFFC94B4B) else Color(0xFFFF7B7B)
+    val waterLine = if (dark) Color(0xFF6DCFFF) else Color(0xFF12628F)
+    val waterFocus = if (dark) Color(0xFF7EE7FF) else Color(0xFF004985)
+    val waterCasing = if (dark) Color(0xFF122943) else Color(0xFFEDF9FF)
     val ring = Color(0xFF0F9D78)
     val regions = if (dark) {
         listOf(0xFFA8761A, 0xFF1F8A58, 0xFF2F6FB8, 0xFFB55345, 0xFF6B55C2, 0xFFA89A1F)

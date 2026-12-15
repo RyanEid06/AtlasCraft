@@ -26,7 +26,11 @@ class MapGestureTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            click(awaitNode("Open Atlas"))
+            click(awaitNode("Atlas"))
+            awaitNode("World country map")
+            // Exercise the same renderer in its non-scrolling, fully visible map viewport.
+            click(awaitNode("Full screen"))
+            awaitNode("Exit full screen")
             val map = awaitNode("World country map")
             val frame = Rect().also { map.getBoundsInScreen(it) }
             val original = sample(frame)
@@ -58,7 +62,39 @@ class MapGestureTest {
             awaitNode("Tap a country to see its name")
 
             click(awaitNode("Fit map to region"))
-            assertTrue("Fit did not restore the original map", difference(original, sample(frame)) < 8)
+            var changed = difference(original, sample(frame))
+            var waits = 0
+            while (changed >= 8 && waits++ < 8) changed = difference(original, sample(frame))
+            assertTrue("Fit did not restore the original map: $changed sampled pixels differ", changed < 8)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun riverDirectoryShowsLinkedMapBeforeOpeningAnIndividualCourse() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            click(awaitNode("Atlas"))
+            click(awaitNode("Rivers"))
+            val riverMap = awaitNode("River map. Use the linked list to select a river.")
+            val bounds = Rect().also(riverMap::getBoundsInScreen)
+            val picture = automation.takeScreenshot()
+            try {
+                var blue = 0
+                for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(picture.height) step 2) {
+                    for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(picture.width) step 2) {
+                        val pixel = picture.getPixel(x,y)
+                        val red = (pixel shr 16) and 255
+                        val green = (pixel shr 8) and 255
+                        val b = pixel and 255
+                        if (red < 35 && green in 68..120 && b in 115..180 && b - green >= 35) blue++
+                    }
+                }
+                assertTrue("River course blue was not drawn on the map ($blue pixels)", blue > 20)
+            } finally { picture.recycle() }
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
@@ -100,8 +136,9 @@ class MapGestureTest {
         val screenshot = automation.takeScreenshot().copy(Bitmap.Config.ARGB_8888, false)
         try {
             return IntArray(1200) { i ->
-                val x = frame.left + (i % 40 + 1) * frame.width() / 41
-                val y = frame.top + (i / 40 + 5) * frame.height() / 35
+                // Sample rendered geography, not the buttons' click/ripple pixels.
+                val x = frame.left + (i % 40 + 8) * frame.width() / 60
+                val y = frame.top + (i / 40 + 8) * frame.height() / 43
                 screenshot.getPixel(x, y)
             }
         } finally {
