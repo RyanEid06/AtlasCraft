@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -472,6 +477,46 @@ private fun SavedSetHistory(
     )
 }
 
+@Composable
+private fun ExpandablePracticeMap(prompt: String, answered: Boolean, map: @Composable (Modifier) -> Unit) {
+    var expanded by rememberSaveable(prompt) { mutableStateOf(false) }
+    LaunchedEffect(answered) { if (answered) expanded = false }
+    TextButton(onClick = { expanded = true }) { Text("Expand practice map") }
+    map(Modifier.fillMaxWidth().heightIn(max = 320.dp).aspectRatio(1.36f))
+    if (expanded) Dialog(onDismissRequest = { expanded = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(onClick = { expanded = false }) { Text("Close expanded map") }
+                Text(prompt, style = MaterialTheme.typography.titleMedium)
+                map(Modifier.fillMaxWidth().weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundScoreClock(run: PracticeRun, model: PracticeViewModel) {
+    var displaySeconds by remember(run) { mutableLongStateOf(roundClockSeconds(model.elapsed(run), run.timed)) }
+    LaunchedEffect(run) {
+        if (!run.paused && run.feedback == null) {
+            while (true) {
+                val elapsed = model.elapsed(run)
+                displaySeconds = roundClockSeconds(elapsed, run.timed)
+                if (run.timed && elapsed >= timedRoundLimitMs) {
+                    model.expireTimedRound()
+                    break
+                }
+                // Keep elapsed timing independent of display cadence. The header alone reads this state.
+                delay(nextClockTick(elapsed, run.timed))
+            }
+        }
+    }
+    val clock = "${displaySeconds / 60}:${(displaySeconds % 60).toString().padStart(2, '0')}"
+    Text("Score ${run.row.score} · Best streak ${run.row.bestStreak} · $clock${if (run.timed) " left" else ""}")
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LivePractice(
@@ -506,22 +551,7 @@ private fun LivePractice(
             dismissButton = { TextButton(onClick = { discard = false }) { Text("Continue") } },
         )
     }
-    var elapsed by remember(run) { mutableLongStateOf(model.elapsed(run)) }
-    LaunchedEffect(run) {
-        if (!run.paused && run.feedback == null) {
-            while (true) {
-                elapsed = model.elapsed(run)
-                if (run.timed && elapsed >= timedRoundLimitMs) {
-                    model.expireTimedRound()
-                    break
-                }
-                delay(250)
-            }
-        }
-    }
-    val seconds = if (run.timed) ((timedRoundLimitMs - elapsed).coerceAtLeast(0L) + 999L) / 1000L else elapsed / 1000L
-    val clock = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-    Text("Score ${run.row.score} · Best streak ${run.row.bestStreak} · $clock${if (run.timed) " left" else ""}")
+    RoundScoreClock(run, model)
     LinearProgressIndicator(progress = { run.attempts.size.toFloat() / run.row.total }, Modifier.fillMaxWidth())
     val feedback = run.feedback
     var advanceRemaining by rememberSaveable(run.row.id, run.row.position) { mutableLongStateOf(1_500L) }
@@ -596,15 +626,22 @@ private fun LivePractice(
     if (question.locations.isNotEmpty()) {
         LaunchedEffect(Unit) { loadMap() }
         geography.geometry?.let { geometry ->
-            if (question.locations.size == 1) GeographyMap(geometry, countries, question.locations.first().shape, pacific = false,
-                river = question.locations.first().value.startsWith("rivers-"))
-            else PracticeLocationMap(geometry, countries, question.locations,
-                correct = question.answer.takeIf { feedback != null },
-                incorrect = feedback?.takeUnless { it.correct }?.let { wrong ->
-                    question.choices.firstOrNull { it.label == wrong.submitted }?.value
-                },
-                select = { if (feedback == null && !busy) model.submit(it, sound) },
-            )
+            val terrain = question.locations.first().value.startsWith("mountain-") ||
+                question.mode == PracticeMode.FIND_RANGE || question.mode == PracticeMode.FIND_PEAK
+            val water = question.locations.first().value.startsWith("rivers-") ||
+                question.locations.first().value.startsWith("lakes-")
+            ExpandablePracticeMap(question.prompt, feedback != null) { viewport ->
+                if (question.locations.size == 1) GeographyMap(geometry, countries, question.locations.first().shape,
+                    pacific = false, river = water, terrain = terrain, modifier = viewport)
+                else PracticeLocationMap(geometry, countries, question.locations,
+                    correct = question.answer.takeIf { feedback != null },
+                    incorrect = feedback?.takeUnless { it.correct }?.let { wrong ->
+                        question.choices.firstOrNull { it.label == wrong.submitted }?.value
+                    },
+                    terrain = terrain, modifier = viewport,
+                    select = { if (feedback == null && !busy) model.submit(it, sound) },
+                )
+            }
         }
     }
     if (map || question.highlightedCode != null) {
@@ -613,16 +650,19 @@ private fun LivePractice(
         }
         LaunchedEffect(Unit) { loadMap() }
         geography.geometry?.let { geometry ->
-            QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries,
-                focusCodes = fixedFocus,
-                highlights = MapHighlights(
-                    selection = question.highlightedCode ?: question.answer.takeIf { map && run.row.guided && feedback == null },
-                    correct = if (feedback == null) null else if (question.mode == PracticeMode.NEIGHBOR) question.answer
-                        else question.subjectId,
-                    incorrect = feedback?.submitted?.takeIf { map && !feedback.correct },
-                ),
-                onSelect = { if (map && feedback == null && !busy) model.submit(it, sound) },
-            )
+            ExpandablePracticeMap(question.prompt, feedback != null) { viewport ->
+                QuizMap(geometry, decodeScopes(run.row.scopeKeys), countries,
+                    focusCodes = fixedFocus,
+                    viewport = viewport,
+                    highlights = MapHighlights(
+                        selection = question.highlightedCode ?: question.answer.takeIf { map && run.row.guided && feedback == null },
+                        correct = if (feedback == null) null else if (question.mode == PracticeMode.NEIGHBOR) question.answer
+                            else question.subjectId,
+                        incorrect = feedback?.submitted?.takeIf { map && !feedback.correct },
+                    ),
+                    onSelect = { if (map && feedback == null && !busy) model.submit(it, sound) },
+                )
+            }
         } ?: Text(if (geography.failed) "The map couldn’t open" else "Opening the map…")
     }
     if (map && feedback == null && !run.row.guided) {

@@ -196,7 +196,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
         nav.visit(Destination.Practice)
     }
 
-    val showNavigation = !fullMap && route?.startsWith("daily/") != true &&
+    val showNavigation = !fullMap && route != "geography/{id}" && route?.startsWith("daily/") != true &&
         !(route == Destination.Practice.name && run != null)
     AtlasTheme {
         BoxWithConstraints {
@@ -378,12 +378,20 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                             val id = canonicalFeatureId(detail.arguments?.getString("id").orEmpty())
                             val feature = geography.data?.features?.firstOrNull { it.id == id }
-                            val skill = "feature.$id.${if (feature?.category == "Wonders") "place" else "identity"}"
+                            val skill = "feature.$id.${when (feature?.category) {
+                                "Wonders" -> "place"
+                                "Mountain ranges" -> "location"
+                                else -> "identity"
+                            }}"
                             GeographyDetails(feature, map, catalog.countries, model::loadMap, back = { nav.popBackStack() },
                                 studied = skill in exposed,
                                 study = { if (feature != null) model.introduceFeature(skill) },
                                 practice = {
-                                    val mode = if (feature?.category == "Wonders") PracticeMode.WONDER_LOCATION else PracticeMode.IDENTIFY_FEATURE
+                                    val mode = when (feature?.category) {
+                                        "Wonders" -> PracticeMode.WONDER_LOCATION
+                                        "Mountain ranges" -> PracticeMode.FIND_RANGE
+                                        else -> PracticeMode.IDENTIFY_FEATURE
+                                    }
                                     practice.configure(PracticeConfig(mode, countryCodes = setOf(id)))
                                     nav.visit(Destination.Practice)
                                 })
@@ -619,7 +627,7 @@ private fun AtlasDirectory(
                 )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onFlashcards) { Text("Flashcards") }
-                    listOf("Rivers" to "Rivers", "Mountains" to "Mountain peaks", "Lakes" to "Lakes and reservoirs",
+                    listOf("Rivers" to "Rivers", "Mountain ranges" to "Mountain ranges", "Mountain peaks" to "Mountain peaks", "Lakes" to "Lakes and reservoirs",
                         "Wonders" to "Wonders", "Volcanoes" to "Volcanoes", "Waterfalls" to "Waterfalls",
                         "More" to "").forEach { (label, category) ->
                         TextButton(onClick = { onGeography(category) }) { Text(label) }

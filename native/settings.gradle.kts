@@ -10,8 +10,10 @@ pluginManagement {
     repositories {
         google { content { excludeGroup("com.google.devtools.ksp") } }
         maven("https://maven-central.storage-download.googleapis.com/maven2") {
-            name = "MavenCentralKspMirror"
-            content { includeGroup("com.google.devtools.ksp") }
+            name = "GoogleHostedMavenCentral"
+            // Use the same published Central artifacts, without relying on the
+            // public Central CDN rate limit during a cold GitHub runner build.
+            if (System.getenv("CI") != "true") content { includeGroup("com.google.devtools.ksp") }
         }
         mavenCentral()
         gradlePluginPortal()
@@ -23,8 +25,10 @@ dependencyResolutionManagement {
     repositories {
         google { content { excludeGroup("com.google.devtools.ksp") } }
         maven("https://maven-central.storage-download.googleapis.com/maven2") {
-            name = "MavenCentralKspMirror"
-            content { includeGroup("com.google.devtools.ksp") }
+            name = "GoogleHostedMavenCentral"
+            // Use the same published Central artifacts, without relying on the
+            // public Central CDN rate limit during a cold GitHub runner build.
+            if (System.getenv("CI") != "true") content { includeGroup("com.google.devtools.ksp") }
         }
         mavenCentral()
     }

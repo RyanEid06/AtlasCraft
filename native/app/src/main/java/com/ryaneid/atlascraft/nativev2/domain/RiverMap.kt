@@ -4,6 +4,7 @@ package com.ryaneid.atlascraft.nativev2.domain
 private val vertex = Regex("""([ML])([-+]?\d+(?:\.\d+)?),([-+]?\d+(?:\.\d+)?)""")
 
 internal class RiverTrace(val id: String, val path: String, val anchor: MapPoint, val bounds: MapFrame? = null) {
+    private val area by lazy { if (path.trimEnd().endsWith('Z')) MapPolygon.fromReferencePath(path.trimEnd()) else null }
     private val segments = buildList {
         var previous: MapPoint? = null
         for (match in vertex.findAll(path)) {
@@ -14,6 +15,7 @@ internal class RiverTrace(val id: String, val path: String, val anchor: MapPoint
     }
 
     fun distanceSquared(point: MapPoint): Float {
+        if (area?.contains(point) == true) return 0f
         if (segments.isEmpty()) return anchor.distanceSquared(point)
         var nearest = Float.POSITIVE_INFINITY
         for ((a, b) in segments) {

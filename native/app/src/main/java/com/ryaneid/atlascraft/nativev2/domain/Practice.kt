@@ -37,6 +37,7 @@ enum class PracticeMode(val title: String, val answerKind: PracticeAnswerKind) {
     FIND_RIVER("Find a river", PracticeAnswerKind.CHOICE),
     FIND_LAKE("Find a lake", PracticeAnswerKind.CHOICE),
     FIND_PEAK("Find a mountain peak", PracticeAnswerKind.CHOICE),
+    FIND_RANGE("Find a mountain range", PracticeAnswerKind.CHOICE),
     FIND_VOLCANO("Find a volcano", PracticeAnswerKind.CHOICE),
     FIND_WATERFALL("Find a waterfall", PracticeAnswerKind.CHOICE),
     IDENTIFY_FEATURE("Identify a highlighted feature", PracticeAnswerKind.CHOICE),

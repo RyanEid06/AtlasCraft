@@ -104,6 +104,15 @@ data class PracticeRun(
 
 internal const val timedRoundLimitMs = 60_000L
 
+internal fun roundClockSeconds(elapsed: Long, timed: Boolean): Long =
+    if (timed) ((timedRoundLimitMs - elapsed).coerceAtLeast(0L) + 999L) / 1000L
+    else elapsed.coerceAtLeast(0L) / 1000L
+
+internal fun nextClockTick(elapsed: Long, timed: Boolean): Long {
+    val next = 1000L - (elapsed.coerceAtLeast(0L) % 1000L)
+    return if (timed) minOf(next, timedRoundLimitMs - elapsed).coerceAtLeast(1L) else next
+}
+
 class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     private val dao = app.practice
     private val learning = app.learning

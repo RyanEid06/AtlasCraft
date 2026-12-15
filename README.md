@@ -1,6 +1,6 @@
 # AtlasCraft - World Geography
 
-AtlasCraft 2.1 is the native offline Android geography trainer (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **41 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
+AtlasCraft 2.1 is the native offline Android geography trainer (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
 
 The Atlas has bundled flags, flashcards, two-country comparison and country and physical geography reference views. The Rivers collection pairs its directory with projected river courses. Saved sets, set history, daily learning and local reminders remain available. Progress includes a mastery map, mistake notebook, learning paths and measured recall summaries. Optional English pronunciation uses an installed offline Android voice only.
 

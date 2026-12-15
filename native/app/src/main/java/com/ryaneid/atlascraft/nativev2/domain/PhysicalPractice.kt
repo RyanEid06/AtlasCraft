@@ -32,7 +32,7 @@ private val metricModes = mapOf(
     PracticeMode.RANK_RIVER_LENGTH to length, PracticeMode.COMPARE_ELEVATION to elevation,
 )
 
-val physicalModes = setOf(PracticeMode.FIND_RIVER, PracticeMode.FIND_LAKE, PracticeMode.FIND_PEAK, PracticeMode.IDENTIFY_FEATURE,
+val physicalModes = setOf(PracticeMode.FIND_RIVER, PracticeMode.FIND_LAKE, PracticeMode.FIND_PEAK, PracticeMode.FIND_RANGE, PracticeMode.IDENTIFY_FEATURE,
     PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER,
     PracticeMode.FIND_VOLCANO, PracticeMode.FIND_WATERFALL) + metricModes.keys
 
@@ -49,6 +49,7 @@ fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMod
         "Rivers" -> PracticeMode.FIND_RIVER
         "Lakes and reservoirs" -> PracticeMode.FIND_LAKE
         "Mountain peaks" -> PracticeMode.FIND_PEAK
+        "Mountain ranges" -> PracticeMode.FIND_RANGE
         "Volcanoes" -> PracticeMode.FIND_VOLCANO
         "Waterfalls" -> PracticeMode.FIND_WATERFALL
         else -> null
@@ -65,10 +66,11 @@ fun physicalQuestions(
         PracticeMode.FIND_RIVER -> setOf("Rivers")
         PracticeMode.FIND_LAKE -> setOf("Lakes and reservoirs")
         PracticeMode.FIND_PEAK -> setOf("Mountain peaks")
+        PracticeMode.FIND_RANGE -> setOf("Mountain ranges")
         PracticeMode.FIND_VOLCANO -> setOf("Volcanoes")
         PracticeMode.FIND_WATERFALL -> setOf("Waterfalls")
         PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER -> setOf("Wonders")
-        else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls")
+        else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Mountain ranges", "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls")
     }
     val bank = matches.filter {
         it.category in categories && (config.mode != PracticeMode.RANK_ELEVATION || it.collection == "The 14 eight-thousanders")
@@ -103,7 +105,9 @@ fun physicalQuestions(
             .distinctBy { normalize(it.name) }.toList()
         val options = if (identify) otherNames.shuffled(random).take(config.difficulty.choices - 1) else {
             val anchor = target.maps.first().anchor
-            val candidates = otherNames.sortedBy { it.maps.first().anchor.distanceSquared(anchor) }
+            val candidates = otherNames.sortedWith(compareBy<GeographyFeature> {
+                target.region != null && it.region != target.region && config.mode in setOf(PracticeMode.FIND_PEAK, PracticeMode.FIND_RANGE)
+            }.thenBy { it.maps.first().anchor.distanceSquared(anchor) })
             val locations = mutableListOf(target)
             for (candidate in candidates) {
                 val candidatePoint = candidate.maps.first().anchor
@@ -120,7 +124,8 @@ fun physicalQuestions(
             else ordered.mapIndexed { index, item ->
                 val shape = item.maps.first()
                 PracticeLocation(item.id, ('A' + index).toString(),
-                    if (config.mode == PracticeMode.FIND_RIVER) shape else shape.copy(path = ""))
+                    if (config.mode in setOf(PracticeMode.FIND_RIVER, PracticeMode.FIND_RANGE, PracticeMode.FIND_LAKE))
+                        shape else shape.copy(path = ""))
             }
         val choices = if (identify) ordered.map { PracticeChoice(it.id, it.name) }
             else locations.map { PracticeChoice(it.value, "Marker ${it.label}") }
@@ -139,7 +144,8 @@ private fun metricQuestion(
     fun reading(feature: GeographyFeature) = "${feature.name} · ${format.format(requireNotNull(metric.read(feature)))} ${metric.unit}"
     if (mode.answerKind == PracticeAnswerKind.NUMBER) {
         return PracticeQuestion(mode, null, "Estimate the ${metric.label} of ${target.name} in ${metric.unit}. Within 10% counts.",
-            emptyList(), value.roundToLong().toString(), reading(target), skillId = id, tolerance = value * 0.1)
+            emptyList(), value.roundToLong().toString(), reading(target), skillId = id, tolerance = value * 0.1,
+            locations = listOf(PracticeLocation(target.id, "", target.maps.first())))
     }
     val ordered = mode.answerKind == PracticeAnswerKind.ORDERED
     val alternatives = bank.asSequence().filter { it.id != target.id && normalize(it.name) != normalize(target.name) }

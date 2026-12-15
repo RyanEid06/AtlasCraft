@@ -30,7 +30,7 @@ Progress → Preferences exports and restores a checksummed backup through Andro
 
 All learning and atlas data ships with the app. Android notifications use a local WorkManager job and the widget derives activity from the same Room records as Progress.
 
-Native CI runs catalog integrity checks, native JVM tests, Android lint, debug and unsigned release builds, and a separate offline emulator job. CI debug certificates are not authorized release signing identities. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.
+Native CI runs catalog integrity checks, native JVM tests, Android lint, debug and unsigned release builds, and a dedicated offline emulator verification step. CI debug certificates are not authorized release signing identities. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.
 
 ## Curated volcanoes and waterfalls
 
@@ -62,7 +62,7 @@ The offline `alternate-capitals.json` supplements the canonical country catalog.
 - The notebook groups recorded mistakes, identifies actual paired confusions when a wrong value resolves uniquely, and prioritizes overdue recurring errors. Recovery requires successful independent recall on two distinct subsequent local dates. Learning path progress is derived from that retained evidence; the Middle East is an explicit study grouping, not another continent. Retention shows the first observed eligible recall per skill within a 7-, 30- or 90-day horizon window (respectively +2, +6, +14 days) measured against the preceding independent correct recall, for observations in the last 365 local days. It reports the evidence count, excludes same-day retries, and withholds percentages under three samples.
 - Comparison uses one consistent statistics snapshot and existing flags, map and links. Android pronunciation is optional, respects the app's audio setting, and only speaks through a verified installed non-network English voice. Pronunciation is an English approximation, not necessarily a local-language reading.
 - Backups retain the supported JSON/compressed envelopes, now reporting export date, schema and counts when present. The optional daily worker uses a persisted grant to the user-selected folder; it validates a staged file before renaming, and retains five owned successful backups where deletion is supported. Actual timing depends on Android and the storage provider. Earlier files may lack an export date. Never mistake checksums for encryption. The preferences restore journal remains available after interruption.
-- Native CI verifies debug and unsigned release builds and runs the separate airplane-mode instrumentation job. `native/tools/verify-emulator.sh` is scoped to the disposable CI AVD. Release signing happens outside CI with an authorized permanent key. Do not commit a keystore, password or backup. The legacy Android Actions artifact is a debug build for the older wrapper, not the native APK.
+- Native CI verifies debug and unsigned release builds, then runs airplane-mode instrumentation in the same runner against those artifacts. `native/tools/verify-emulator.sh` is scoped to the disposable CI AVD. Release signing happens outside CI with an authorized permanent key. Do not commit a keystore, password or backup. The legacy Android Actions artifact is a debug build for the older wrapper, not the native APK.
 
 ### Release signer and recovery
 
@@ -75,3 +75,9 @@ The former debug APKs use different certificates. Before switching signers, expo
 ### Map responsiveness and accessibility
 
 Android map paths are prepared off the main thread and shared between routes that use the same projection. Drawing skips polygons and river traces outside the current viewport, with padding for their outlines and marker hits. The original map geometry and answer keys still govern taps. Country map questions have a searchable non-map answer list that uses the same scope and scorer. Typed country, capital and numeric questions expose a keyboard Done action.
+
+The quiz clock refreshes only its own text at one-second display boundaries. Timed rounds still expire at the original 60-second elapsed limit.
+
+### Focused geography
+
+Mountain ranges and mountain peaks have separate Atlas categories. The 222 bundled Natural Earth range outlines are generalized extents, not trail maps or claims of precise boundaries. The Mountain Ranges view supports map selection and brings the chosen range into focus; Find a Mountain Range uses authentic nearby candidate outlines without revealing the answer. A selected river, range, lake, peak, or other feature opens its own map first; the map fits its real projected shape or a representative point when no polygon exists. A full-world control and separate facts view remain available. Scored map questions can open a larger view without changing the answer set or skipping scoring.

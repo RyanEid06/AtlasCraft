@@ -44,6 +44,14 @@ class CurriculumTest {
         assertFalse(countries.any { it.code == "AQ" })
         assertTrue(data.countries.values.all { (it.population == null || it.population > 0) && (it.landKm2 == null || it.landKm2 > 0) })
         assertEquals(features.size, features.map { it.id }.toSet().size)
+        val ranges = features.filter { it.category == "Mountain ranges" }
+        assertEquals(222, ranges.size)
+        assertTrue(ranges.any { it.name == "Himalayas" && it.maps.all { shape -> shape.path.endsWith("Z") } })
+        val rangeRound = physicalQuestions(features, PracticeConfig(PracticeMode.FIND_RANGE,
+            countryCodes = setOf("mountain-ranges-1159104307")), Random(10))
+        assertEquals("mountain-ranges-1159104307", rangeRound.single().subjectId)
+        assertTrue(rangeRound.single().locations.all { it.shape.path.endsWith("Z") })
+
         val rivers = features.filter { it.category == "Rivers" }
         assertTrue(rivers.all { it.maps.first().path.startsWith("M") && 'L' in it.maps.first().path })
         val riverQuiz = physicalQuestions(features, PracticeConfig(PracticeMode.FIND_RIVER, questionCount = 8), Random(10))
