@@ -82,7 +82,7 @@ fun GeographyDirectory(
                             })
                         }
                     }
-                    if (mappedCollection) {
+                    if (mappedCollection && query.isBlank()) {
                         map.geometry?.let { geometry ->
                             key(selected) { RiverAtlasMap(geometry, mapFeatures, selectedId, terrain = rangeCollection) { selectedId = it } }
                             Text(if (rangeCollection) "Warm outlines show generalized mountain ranges. Select one to focus the map."
@@ -113,7 +113,7 @@ fun GeographyDirectory(
             }
         }
         items(matches, key = { it.id }) { feature ->
-            Card(onClick = { if (riverCollection) selectedId = feature.id else select(feature.id) },
+            Card(onClick = { if (riverCollection && query.isBlank()) selectedId = feature.id else select(feature.id) },
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(feature.name, style = MaterialTheme.typography.titleMedium)

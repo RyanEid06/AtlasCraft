@@ -634,13 +634,17 @@ private fun AtlasDirectory(
                     }
                 }
                 TextButton(onClick = onCompare) { Text("Compare countries") }
-                map?.invoke()
+                if (query.isBlank()) map?.invoke()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
                     FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
                 }
                 if (catalog.countries.isEmpty()) CatalogStatus(catalog, retry)
-                else Text(if (results.isEmpty()) "No matches" else "${results.size} countries")
+                else Text(when (results.size) {
+                    0 -> "No matches"
+                    1 -> "1 country"
+                    else -> "${results.size} countries"
+                })
             }
         }
         items(results, key = { it.code }) { country ->

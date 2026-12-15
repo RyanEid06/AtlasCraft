@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.SystemClock
+import android.os.Bundle
+import org.junit.Assert.assertNull
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -100,15 +102,74 @@ class MapGestureTest {
         }
     }
 
+    @Test
+    fun atlasSearchShowsTheResultInsteadOfLeavingItBelowTheMap() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            click(awaitNode("Atlas"))
+            awaitNode("World country map")
+            enterSearch("Search countries, capitals or regions", "Lebanon")
+            awaitNode("1 country")
+            assertNull(automation.rootInActiveWindow?.find("World country map"))
+            click(awaitNode("Lebanon", excludeEditable = true))
+            awaitNode("Beirut", excludeEditable = true)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    @Test
+    fun himalayasSearchOpensTheFocusedTerrainMap() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            click(awaitNode("Atlas"))
+            click(awaitNode("Mountain ranges"))
+            enterSearch("Search geographic features", "Himalayas")
+            awaitNode("1 feature")
+            click(awaitNode("Himalayas", excludeEditable = true))
+            val node = awaitNode("Focused terrain map")
+            val frame = Rect().also(node::getBoundsInScreen)
+            val displayHeight = instrumentation.targetContext.resources.displayMetrics.heightPixels
+            assertTrue("Focused mountains map should use at least 45% of the viewport", frame.height() > displayHeight * 0.45f)
+            click(awaitNode("Full world"))
+            click(awaitNode("Fit map to region"))
+            click(awaitNode("Facts & practice"))
+            awaitNode("Practice this item")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
+    private fun enterSearch(label: String, query: String) {
+        val node = awaitNode(label)
+        var field: AccessibilityNodeInfo? = node
+        while (field != null && !field.isEditable) field = field.parent
+        if (field == null) field = automation.rootInActiveWindow?.firstEditable()
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query)
+        }
+        assertTrue("Search field did not accept $query", field?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true)
+    }
+
+    private fun AccessibilityNodeInfo.firstEditable(): AccessibilityNodeInfo? {
+        if (isEditable) return this
+        for (index in 0 until childCount) getChild(index)?.firstEditable()?.let { return it }
+        return null
+    }
+
     private fun click(node: AccessibilityNodeInfo) {
         var target: AccessibilityNodeInfo? = node
         while (target != null && !target.isClickable) target = target.parent
         check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
     }
 
-    private fun awaitNode(label: String): AccessibilityNodeInfo {
+    private fun awaitNode(label: String, excludeEditable: Boolean = false): AccessibilityNodeInfo {
         repeat(80) {
-            val node = automation.rootInActiveWindow?.find(label)
+            val node = automation.rootInActiveWindow?.find(label, excludeEditable)
             if (node != null) return node
             SystemClock.sleep(250)
         }
@@ -122,10 +183,10 @@ class MapGestureTest {
         error("Map UI did not show $label. Visible: ${visible.take(24)}")
     }
 
-    private fun AccessibilityNodeInfo.find(label: String): AccessibilityNodeInfo? {
-        if (text?.toString() == label || contentDescription?.toString() == label) return this
+    private fun AccessibilityNodeInfo.find(label: String, excludeEditable: Boolean = false): AccessibilityNodeInfo? {
+        if ((!excludeEditable || !isEditable) && (text?.toString() == label || contentDescription?.toString() == label)) return this
         for (index in 0 until childCount) {
-            getChild(index)?.find(label)?.let { return it }
+            getChild(index)?.find(label, excludeEditable)?.let { return it }
         }
         return null
     }

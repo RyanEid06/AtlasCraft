@@ -81,3 +81,5 @@ The quiz clock refreshes only its own text at one-second display boundaries. Tim
 ### Focused geography
 
 Mountain ranges and mountain peaks have separate Atlas categories. The 222 bundled Natural Earth range outlines are generalized extents, not trail maps or claims of precise boundaries. The Mountain Ranges view supports map selection and brings the chosen range into focus; Find a Mountain Range uses authentic nearby candidate outlines without revealing the answer. A selected river, range, lake, peak, or other feature opens its own map first; the map fits its real projected shape or a representative point when no polygon exists. A full-world control and separate facts view remain available. Scored map questions can open a larger view without changing the answer set or skipping scoring.
+
+While typing in Atlas or a geography collection, AtlasCraft puts matching list results first and keeps the map out of the way. Clearing the search returns to map-first browsing.
