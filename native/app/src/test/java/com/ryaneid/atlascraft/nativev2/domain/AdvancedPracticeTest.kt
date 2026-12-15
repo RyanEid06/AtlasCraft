@@ -23,6 +23,43 @@ class AdvancedPracticeTest {
     )
 
     @Test
+    fun starterCollectionsUseCuratedIdsAndNeverBroadenAnEmptyCollection() {
+        val shape = GeographyShape(MapPoint(10f, 12f), MapFrame(0f, 0f, 20f, 20f), "")
+        val features = listOf(
+            GeographyFeature("r-1", "Known river", "Rivers", null, null, null, listOf(shape), lengthKm = 50),
+            GeographyFeature("r-2", "Unmeasured river", "Rivers", null, null, null, listOf(shape)),
+            GeographyFeature("p-1", "Peak", "Mountain peaks", null, 8100, null, listOf(shape), collection = "The 14 eight-thousanders"),
+        )
+        assertEquals(setOf("c:Europe"), StarterPractice.EUROPE_FLAGS.config(emptyList())?.scopes)
+        assertEquals(setOf("r:Asia|Western Asia"), StarterPractice.WESTERN_ASIA.config(emptyList())?.scopes)
+        assertEquals(setOf("r-1"), StarterPractice.MAJOR_RIVERS.config(features)?.countryCodes)
+        assertEquals(setOf("p-1"), StarterPractice.HIGHEST_PEAKS.config(features)?.countryCodes)
+        assertEquals(null, StarterPractice.MAJOR_RIVERS.config(emptyList()))
+        assertEquals(PracticeFocus.INCORRECT, StarterPractice.MISSED.config(emptyList())?.focus)
+        assertEquals(PracticeFocus.DUE, StarterPractice.DUE.config(emptyList())?.focus)
+    }
+
+
+    @Test
+    fun capitalMatchingGradesEachSubmittedPairWithoutCreditingUnansweredPairs() {
+        val matching = question(PracticeMode.MATCH_CAPITALS)
+        val correct = matching.answer.split('|')
+        val selected = listOf(correct[0], correct[0], correct[2]).joinToString("|")
+        val pairs = matching.capitalPairResults(selected)
+        assertEquals(correct, pairs.map { it.countryCode })
+        assertEquals(listOf(true, false, true), pairs.map { it.correct })
+        assertEquals("country.${correct[1]}.capitalRecognition", pairs[1].skillId)
+        assertTrue(matching.capitalPairResults(null).isEmpty())
+        assertTrue(matching.capitalPairResults(correct[0]).isEmpty())
+        assertTrue(matching.capitalPairResults("not-a-country|${correct[1]}|${correct[2]}").isEmpty())
+        assertTrue(question(PracticeMode.RANK_POPULATION).capitalPairResults(selected).isEmpty())
+        val review = skillReviewQuestions(countries, listOf(pairs[0].skillId), 1, Random(11)).single()
+        assertEquals(PracticeMode.CAPITAL_TO_COUNTRY, review.mode)
+        assertEquals(pairs[0].skillId, review.skillId)
+    }
+
+
+    @Test
     fun guessesAndRankingsExcludeMissingStatistics() {
         val estimate = question(PracticeMode.ESTIMATE_POPULATION)
         assertTrue(estimate.accepts("1,100"))

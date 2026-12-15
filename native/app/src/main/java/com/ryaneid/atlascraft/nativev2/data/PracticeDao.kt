@@ -115,6 +115,13 @@ abstract class PracticeDao {
     )
     abstract fun history(): Flow<List<PracticeHistoryRow>>
 
+    @Query(
+        "SELECT id, mode, setName, scopeKeys, total, correct, score, bestStreak, endedAt " +
+            "FROM practice_session WHERE setId = :setId AND endedAt IS NOT NULL AND abandoned = 0 " +
+            "AND mode != 'DAILY_REPLAY' ORDER BY endedAt DESC, id",
+    )
+    abstract fun historyForSet(setId: String): Flow<List<PracticeHistoryRow>>
+
     @Query("SELECT * FROM practice_session WHERE id = :id AND endedAt IS NOT NULL AND abandoned = 0")
     abstract suspend fun completed(id: String): PracticeSessionRow?
 
@@ -269,11 +276,23 @@ abstract class PracticeDao {
 
     @Transaction
     open suspend fun recordAnswer(
-        session: PracticeSessionRow, answer: PracticeAttemptRow, review: SkillReview? = null, time: ActivityTime? = null,
+        session: PracticeSessionRow,
+        answer: PracticeAttemptRow,
+        review: SkillReview? = null,
+        time: ActivityTime? = null,
+        pairReviews: List<SkillReview> = emptyList(),
     ): Boolean {
         if (active(session.id)?.shelved != false) return false
         if (insertAnswer(answer) == -1L) return false
-        if (review != null && insertReview(review) != -1L &&
+        review?.let { recordReview(it) }
+        pairReviews.forEach { recordReview(it) }
+        if (session.endedAt != null && time != null) completeRound(session, time)
+        else update(session)
+        return true
+    }
+
+    private suspend fun recordReview(review: SkillReview) {
+        if (insertReview(review) != -1L &&
             review.outcome != RecallOutcome.OMITTED && !review.assisted
         ) {
             val canonical = canonicalSkillId(review.skillId)
@@ -285,9 +304,6 @@ abstract class PracticeDao {
             val next = (current?.recall ?: RecallState()).answer(review.outcome, review.localDay, review.responseMs)
             saveSkill(SkillProgress(canonical, next, current?.masteredBefore == true || next.intervalStep >= 4))
         }
-        if (session.endedAt != null && time != null) completeRound(session, time)
-        else update(session)
-        return true
     }
 
     @Transaction

@@ -37,9 +37,63 @@ class PracticePersistenceTest {
     private val context = instrumentation.targetContext
 
     @Test
+    fun matchedPairsAreRecordedOnceWithIndependentOutcomes() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val practice = db.practice()
+            val session = PracticeSessionRow("matching", null, PracticeMode.MATCH_CAPITALS.name, null,
+                "[]", "[]", 1, 0, 0, 0, 0, 0, 0L, 1L)
+            practice.create(session)
+            val answer = PracticeAttemptRow(session.id, 0, "LB", "Match capitals", "LB|IT|FR",
+                "LB|DE|FR", false, 0, 5000, 2)
+            val overall = SkillReview(session.id, 0, "country.LB.capitalMatching", RecallOutcome.INCORRECT,
+                false, 12, answer.expected, answer.submitted, answer.responseMs, 2)
+            val pairReviews = listOf(
+                overall.copy(position = -1, skillId = "country.LB.capitalRecognition", outcome = RecallOutcome.CORRECT),
+                overall.copy(position = -2, skillId = "country.IT.capitalRecognition"),
+                overall.copy(position = -3, skillId = "country.FR.capitalRecognition", outcome = RecallOutcome.CORRECT),
+            )
+            assertTrue(practice.recordAnswer(session, answer, overall, pairReviews = pairReviews))
+            assertFalse(practice.recordAnswer(session, answer, overall, pairReviews = pairReviews))
+            assertEquals(1, practice.answers(session.id).size)
+            assertEquals((pairReviews + overall).toSet(), practice.recentReviews().first().toSet())
+            assertEquals(1, practice.skill("country.LB.capitalRecognition")?.recall?.correct)
+            assertEquals(0, practice.skill("country.IT.capitalRecognition")?.recall?.correct)
+            assertEquals(1, practice.skill("country.FR.capitalRecognition")?.recall?.correct)
+            assertEquals(null, practice.skill("country.DE.capitalRecognition"))
+            assertEquals(null, practice.skill("country.LB.capital"))
+        } finally {
+            db.close()
+        }
+    }
+
+
+    @Test
     fun migratesEveryPriorSchemaAndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
         for (version in 1..6) verifyMigration(version)
     }
+
+    @Test
+    fun savedSetHistoryUsesStableIdAndOnlyCompletedRounds() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val practice = db.practice()
+            val mode = PracticeMode.CAPITAL_MATCH.name
+            val base = PracticeSessionRow("older", "set-a", mode, "Old name", "[]", "[]",
+                2, 2, 1, 50, 0, 1, 1000, 1, endedAt = 10)
+            practice.create(base)
+            practice.create(base.copy(id = "newer", setName = "New name", endedAt = 20, score = 100))
+            practice.create(base.copy(id = "other-set", setId = "set-b", setName = "New name", endedAt = 30))
+            practice.create(base.copy(id = "abandoned", abandoned = true, endedAt = 40))
+            practice.create(base.copy(id = "paused", shelved = true, endedAt = null))
+            assertEquals(listOf("newer", "older"), practice.historyForSet("set-a").first().map { it.id })
+            assertEquals(listOf("other-set"), practice.historyForSet("set-b").first().map { it.id })
+            assertTrue(practice.historyForSet("missing").first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
 
     private suspend fun verifyMigration(version: Int) {
         val name = "practice-test-${UUID.randomUUID()}.db"

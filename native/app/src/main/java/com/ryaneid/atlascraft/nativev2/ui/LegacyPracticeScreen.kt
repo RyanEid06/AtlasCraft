@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
@@ -51,10 +53,13 @@ import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
 import com.ryaneid.atlascraft.nativev2.domain.PracticeDifficulty
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
+import com.ryaneid.atlascraft.nativev2.domain.StarterPractice
 import com.ryaneid.atlascraft.nativev2.domain.ordinaryModes
 import com.ryaneid.atlascraft.nativev2.domain.standaloneModes
 import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.domain.physicalModes
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.delay
 
 @Composable
@@ -81,7 +86,7 @@ fun LegacyPracticeScreen(
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         when {
             countries.isEmpty() -> Text("Opening the country catalog…")
-            current == null -> PracticeSetup(countries, model, busy)
+            current == null -> PracticeSetup(countries, geography, loadMap, model, busy)
             current.done -> PracticeResult(current, countries, geography, loadMap, model, busy)
             else -> LivePractice(current, countries, geography, loadMap, model, busy, profile)
         }
@@ -90,7 +95,13 @@ fun LegacyPracticeScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, busy: Boolean) {
+private fun PracticeSetup(
+    countries: List<Country>,
+    geography: MapContent,
+    loadMap: () -> Unit,
+    model: PracticeViewModel,
+    busy: Boolean,
+) {
     val sets by model.sets.collectAsStateWithLifecycle()
     val records by model.setRecords.collectAsStateWithLifecycle()
     val paused by model.pausedRounds.collectAsStateWithLifecycle()
@@ -109,7 +120,10 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
     var configuring by rememberSaveable { mutableStateOf(false) }
     var showRegions by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showItemMap by rememberSaveable { mutableStateOf(false) }
+    var showStarterSets by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SavedPracticeSet?>(null) }
+    var historySetId by rememberSaveable { mutableStateOf<String?>(null) }
     val scopes = remember(scopeValue) { decodeScopes(scopeValue) }
     val codes = remember(itemKeys) { decodeScopes(itemKeys) }
     val extras = remember(extraModeKeys) { decodeScopes(extraModeKeys).mapTo(mutableSetOf(), PracticeMode::valueOf) }
@@ -134,7 +148,7 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             oneMinute = it.oneMinute
             roundLength = it.questionCount ?: 0
             configuring = true
-            showFilters = it.countryCodes.isNotEmpty()
+            showFilters = it.countryCodes.isNotEmpty() || it.focus != PracticeFocus.ALL || it.additionalModes.isNotEmpty()
             model.consumePreset()
         }
     }
@@ -144,6 +158,10 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
     val continents = remember(countries) { countries.groupBy { it.continent } }
     fun toggleScope(value: String) {
         scopeValue = encodeScopes(if (value in scopes) scopes - value else scopes + value)
+    }
+    fun toggleFixedItem(id: String) {
+        val selected = decodeScopes(itemKeys)
+        itemKeys = encodeScopes(if (id in selected) selected - id else selected + id)
     }
     if (!configuring) {
         if (paused.isNotEmpty()) {
@@ -189,6 +207,20 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             }
         }
         OutlinedButton(onClick = { configuring = true }) { Text("Customize practice") }
+        TextButton(onClick = { showStarterSets = !showStarterSets }) {
+            Text(if (showStarterSets) "Hide starter sets" else "Browse starter sets")
+        }
+        if (showStarterSets) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                StarterPractice.entries.forEach { starter ->
+                    OutlinedButton(enabled = !busy, onClick = {
+                        editing = null
+                        name = starter.label
+                        model.configureStarter(starter)
+                    }) { Text(starter.label) }
+                }
+            }
+        }
     }
     if (configuring) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -236,6 +268,26 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                         }
                     }
                 }
+                if (countryMode) {
+                    TextButton(onClick = { showItemMap = !showItemMap }) {
+                        Text(if (showItemMap) "Hide country picker" else "Choose countries on map")
+                    }
+                    if (showItemMap) {
+                        LaunchedEffect(Unit) { loadMap() }
+                        Text("Tap a country to add or remove it. You can also search by name below.")
+                        val geometry = geography.geometry
+                        if (geometry != null) {
+                            QuizMap(
+                                geometry, scopes, countries, MapHighlights(found = codes),
+                                onSelect = ::toggleFixedItem,
+                            )
+                        } else if (geography.failed) {
+                            TextButton(onClick = loadMap) { Text("Retry map") }
+                        } else {
+                            Text("Opening the map.")
+                        }
+                    }
+                }
                 OutlinedTextField(
                     itemQuery, { itemQuery = it }, Modifier.fillMaxWidth(),
                     label = { Text("Search items to include") }, singleLine = true,
@@ -254,7 +306,7 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                 Text(if (codes.isEmpty()) "Dynamic set · all eligible items" else "Fixed items · ${codes.size} selected")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     matches.forEach { (id, label) ->
-                        FilterChip(id in codes, onClick = { itemKeys = encodeScopes(if (id in codes) codes - id else codes + id) },
+                        FilterChip(id in codes, onClick = { toggleFixedItem(id) },
                             label = { Text(label) })
                     }
                 }
@@ -347,11 +399,24 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
                         name = set.name
                         configuring = true
                     }) { Text("Edit") }
+                    TextButton(onClick = { historySetId = set.id }) { Text("History") }
                     TextButton(enabled = !busy, onClick = { model.duplicate(set) }) { Text("Duplicate") }
                     TextButton(enabled = !busy, onClick = { deleting = set }) { Text("Delete") }
                 }
             }
         }
+    }
+    sets.firstOrNull { it.id == historySetId }?.let { set ->
+        SavedSetHistory(
+            set = set,
+            model = model,
+            onDismiss = { historySetId = null },
+            replay = { id ->
+                historySetId = null
+                model.replay(countries, id)
+            },
+            busy = busy,
+        )
     }
     deleting?.let { set ->
         AlertDialog(
@@ -362,6 +427,39 @@ private fun PracticeSetup(countries: List<Country>, model: PracticeViewModel, bu
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
+}
+
+@Composable
+private fun SavedSetHistory(
+    set: SavedPracticeSet,
+    model: PracticeViewModel,
+    onDismiss: () -> Unit,
+    replay: (String) -> Unit,
+    busy: Boolean,
+) {
+    val history = remember(model, set.id) { model.historyForSet(set.id) }
+    val rounds by history.collectAsStateWithLifecycle(initialValue = emptyList())
+    val dates = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(set.name + " history") },
+        text = {
+            if (rounds.isEmpty()) {
+                Text("No completed rounds for this set yet.")
+            } else {
+                LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(rounds, key = { it.id }) { round ->
+                        Column {
+                            Text(dates.format(Date(round.endedAt)), style = MaterialTheme.typography.titleSmall)
+                            Text("${round.correct}/${round.total} correct · ${round.score} points")
+                            TextButton(enabled = !busy, onClick = { replay(round.id) }) { Text("Replay round") }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -548,14 +646,26 @@ private fun LivePractice(
                 if (picks.isNotEmpty()) Text(picks.mapNotNull { value ->
                     question.choices.firstOrNull { it.value == value }?.label
                 }.joinToString(" → "))
-                question.choices.filter { it.value !in picks }.forEach { choice ->
+                val matching = question.mode == PracticeMode.MATCH_CAPITALS
+                if (matching) {
+                    val capitals = question.prompt.substringAfter(": ").removeSuffix(".").split(" → ")
+                    val current = capitals.getOrNull(picks.size)
+                    if (current != null) Text("Match ${picks.size + 1} of ${capitals.size}: $current")
+                    Text("Each capital is graded separately. Choices stay available for every match.")
+                }
+                val availableChoices = when {
+                    matching && picks.size < question.choices.size -> question.choices
+                    matching -> emptyList()
+                    else -> question.choices.filter { it.value !in picks }
+                }
+                availableChoices.forEach { choice ->
                     OutlinedButton(enabled = !busy, onClick = { order = (picks + choice.value).joinToString("|") }) {
                         Text(choice.label)
                     }
                 }
                 if (picks.isNotEmpty()) TextButton(onClick = { order = picks.dropLast(1).joinToString("|") }) { Text("Undo last choice") }
                 Button(enabled = !busy && picks.size == question.choices.size, onClick = { model.submit(order, sound) }) {
-                    Text("Check order")
+                    Text(if (matching) "Check matches" else "Check order")
                 }
             }
         }

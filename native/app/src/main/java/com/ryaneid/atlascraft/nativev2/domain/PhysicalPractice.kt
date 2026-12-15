@@ -33,7 +33,8 @@ private val metricModes = mapOf(
 )
 
 val physicalModes = setOf(PracticeMode.FIND_RIVER, PracticeMode.FIND_LAKE, PracticeMode.FIND_PEAK, PracticeMode.IDENTIFY_FEATURE,
-    PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER) + metricModes.keys
+    PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER,
+    PracticeMode.FIND_VOLCANO, PracticeMode.FIND_WATERFALL) + metricModes.keys
 
 fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMode? = when (attribute) {
     "identity" -> if (feature.category == "Wonders") PracticeMode.IDENTIFY_WONDER else PracticeMode.IDENTIFY_FEATURE
@@ -48,6 +49,8 @@ fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMod
         "Rivers" -> PracticeMode.FIND_RIVER
         "Lakes and reservoirs" -> PracticeMode.FIND_LAKE
         "Mountain peaks" -> PracticeMode.FIND_PEAK
+        "Volcanoes" -> PracticeMode.FIND_VOLCANO
+        "Waterfalls" -> PracticeMode.FIND_WATERFALL
         else -> null
     }
     else -> null
@@ -62,8 +65,10 @@ fun physicalQuestions(
         PracticeMode.FIND_RIVER -> setOf("Rivers")
         PracticeMode.FIND_LAKE -> setOf("Lakes and reservoirs")
         PracticeMode.FIND_PEAK -> setOf("Mountain peaks")
+        PracticeMode.FIND_VOLCANO -> setOf("Volcanoes")
+        PracticeMode.FIND_WATERFALL -> setOf("Waterfalls")
         PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER -> setOf("Wonders")
-        else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Islands", "Deserts", "Seas")
+        else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls")
     }
     val bank = matches.filter {
         it.category in categories && (config.mode != PracticeMode.RANK_ELEVATION || it.collection == "The 14 eight-thousanders")

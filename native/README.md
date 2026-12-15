@@ -31,3 +31,18 @@ Progress → Preferences exports and restores a checksummed backup through Andro
 All learning and atlas data ships with the app. Android notifications use a local WorkManager job and the widget derives activity from the same Room records as Progress.
 
 The native CI workflow builds the debug APK and instrumentation APK and runs the native JVM tests and Android lint. Its debug signer differs from the local development signer. See [verification and APK delivery](VERIFICATION.md) for the upgrade boundary and public release gates.
+
+## Curated volcanoes and waterfalls
+
+The offline Atlas now has two small starter collections and dedicated map-identification modes. These are curated examples, not a complete global inventory. They use the same World and Pacific projections and original map renderer; no background geography or flag assets are replaced. The project stores source URLs and factual reference points, not third-party pictures, descriptions or map tiles.
+
+| Feature | Reference |
+|---|---|
+| Vesuvius | [Smithsonian Global Volcanism Program, 211020](https://volcano.si.edu/volcano.cfm?vn=211020) |
+| Kīlauea | [Smithsonian Global Volcanism Program, 332010](https://volcano.si.edu/volcano.cfm?vn=332010) |
+| Mount St. Helens | [Smithsonian Global Volcanism Program, 321050](https://volcano.si.edu/volcano.cfm?vn=321050) |
+| Niagara Falls | [Canadian Geographical Names Database, FDOSE](https://geonames.nrcan.gc.ca/search-place-names/unique?id=FDOSE) |
+| Yosemite Falls | [U.S. Geological Survey GNIS, 252230](https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/252230) |
+| Mosi-oa-Tunya / Victoria Falls | [UNESCO World Heritage property reference point](https://whc.unesco.org/en/list/509/maps) |
+
+Run `node native/tools/import-curriculum.mjs` from the repository root to reproduce the asset. Existing Iguazu and Mount Fuji records are not duplicated to populate these categories.

@@ -110,6 +110,12 @@ fun GeographyDetails(
         Text(when {
             feature.category == "Wonders" && feature.collection?.startsWith("Seven Wonders of the Ancient") == true -> "Source · National Geographic"
             feature.category == "Wonders" -> "Source · New7Wonders Foundation"
+            feature.category == "Volcanoes" -> "Source · Smithsonian Global Volcanism Program"
+            feature.category == "Waterfalls" -> when (feature.id) {
+                "waterfall-niagara" -> "Source · Canadian Geographical Names Database"
+                "waterfall-yosemite" -> "Source · U.S. Geological Survey"
+                else -> "Source · UNESCO World Heritage Centre"
+            }
             feature.collection != null -> "Sources · UIAA and 8000ers.com"
             else -> "Map source · Natural Earth"
         })

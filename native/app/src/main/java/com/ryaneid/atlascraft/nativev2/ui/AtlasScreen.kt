@@ -584,7 +584,8 @@ private fun AtlasDirectory(
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onFlashcards) { Text("Flashcards") }
                     listOf("Rivers" to "Rivers", "Mountains" to "Mountain peaks", "Lakes" to "Lakes and reservoirs",
-                        "Wonders" to "Wonders", "More" to "").forEach { (label, category) ->
+                        "Wonders" to "Wonders", "Volcanoes" to "Volcanoes", "Waterfalls" to "Waterfalls",
+                        "More" to "").forEach { (label, category) ->
                         TextButton(onClick = { onGeography(category) }) { Text(label) }
                     }
                 }

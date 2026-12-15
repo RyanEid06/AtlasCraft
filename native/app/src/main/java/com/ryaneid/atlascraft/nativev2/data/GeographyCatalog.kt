@@ -43,10 +43,11 @@ class GeographyCatalog(private val assets: AssetManager) {
         val wonders = assets.open("wonders.json").bufferedReader().use { JSONArray(it.readText()) }
         val peaks = assets.open("highest-peaks.json").bufferedReader().use { JSONArray(it.readText()) }
             .features().associateBy { it.id }
+        val landforms = assets.open("curated-landforms.json").bufferedReader().use { JSONArray(it.readText()) }
         val raw = canonicalFeatures(data.getJSONArray("features").features())
         val rawIds = raw.mapTo(mutableSetOf()) { it.id }
         val items = raw.map { feature -> peaks[feature.id]?.copy(maps = feature.maps) ?: feature } +
-            peaks.values.filterNot { it.id in rawIds } + wonders.features()
+            peaks.values.filterNot { it.id in rawIds } + wonders.features() + landforms.features()
         return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items)
     }
 

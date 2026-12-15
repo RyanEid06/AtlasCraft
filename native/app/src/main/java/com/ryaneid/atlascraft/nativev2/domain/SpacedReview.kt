@@ -84,6 +84,7 @@ fun skillReviewQuestions(
         val topic = id.substringAfterLast('.')
         val mode = when (topic) {
             "capital" -> if (id in recallChallenges) PracticeMode.CAPITAL_TO_COUNTRY else PracticeMode.CAPITAL_MATCH
+            "capitalRecognition" -> PracticeMode.CAPITAL_TO_COUNTRY
             "capitalOnMap" -> PracticeMode.FIND_CAPITAL
             "capitalMatching" -> PracticeMode.MATCH_CAPITALS
             "location" -> PracticeMode.FIND_COUNTRY

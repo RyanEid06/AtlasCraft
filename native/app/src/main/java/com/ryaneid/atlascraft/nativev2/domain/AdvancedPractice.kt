@@ -11,6 +11,28 @@ data class PracticeReference(
     val features: List<GeographyFeature> = emptyList(),
 )
 
+internal data class CapitalPairResult(
+    val countryCode: String,
+    val expected: String,
+    val submitted: String,
+    val correct: Boolean,
+) {
+    val skillId get() = "country.$countryCode.capitalRecognition"
+}
+
+internal fun PracticeQuestion.capitalPairResults(submitted: String?): List<CapitalPairResult> {
+    if (mode != PracticeMode.MATCH_CAPITALS || submitted == null) return emptyList()
+    val expected = answer.split('|')
+    val picked = submitted.split('|')
+    val labels = choices.associate { it.value to it.label }
+    if (expected.size != 3 || expected.distinct().size != 3 || picked.size != expected.size ||
+        (expected + picked).any { it !in labels }
+    ) return emptyList()
+    return expected.zip(picked) { target, guess ->
+        CapitalPairResult(target, labels.getValue(target), labels.getValue(guess), target == guess)
+    }
+}
+
 val referenceModes = setOf(
     PracticeMode.SILHOUETTE, PracticeMode.NEIGHBOR, PracticeMode.POPULATION, PracticeMode.AREA,
     PracticeMode.HIGHER_LOWER, PracticeMode.RANK_POPULATION, PracticeMode.MATCH_CAPITALS, PracticeMode.ESTIMATE_POPULATION,

@@ -84,3 +84,26 @@ const peakRows = peaks.map(([id, name, region, elevationM, longitude, latitude])
 assert.equal(new Set(peakRows.map(peak => peak.id)).size, 14)
 assert(peakRows.every((row, index) => row.elevationM > 8000 && (!index || row.elevationM < peakRows[index - 1].elevationM)))
 writeFileSync(new URL('highest-peaks.json', assets), JSON.stringify(peakRows, null, 2) + '\n')
+
+
+// Curated factual reference points only; no copied photos, text, or geometry.
+const landforms = [
+  ['volcano-211020', 'Vesuvius', 'Volcanoes', 'Italy', 'Europe', 14.426, 40.821,
+    'https://volcano.si.edu/volcano.cfm?vn=211020', 'A stratovolcano beside the Bay of Naples.'],
+  ['volcano-332010', 'Kīlauea', 'Volcanoes', 'United States', 'Oceania', -155.287, 19.421,
+    'https://volcano.si.edu/volcano.cfm?vn=332010', 'A shield volcano on the Island of Hawaiʻi.'],
+  ['volcano-321050', 'Mount St. Helens', 'Volcanoes', 'United States', 'North America', -122.18, 46.2,
+    'https://volcano.si.edu/volcano.cfm?vn=321050', 'A Cascade volcano in Washington state.'],
+  ['waterfall-niagara', 'Niagara Falls', 'Waterfalls', 'Canada and United States', 'North America', -79.07472, 43.07945,
+    'https://geonames.nrcan.gc.ca/search-place-names/unique?id=FDOSE', 'The marker is on the Niagara River at the Ontario–New York border.'],
+  ['waterfall-yosemite', 'Yosemite Falls', 'Waterfalls', 'United States', 'North America', -119.5951658, 37.7582583,
+    'https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/252230', 'Yosemite Creek drops from the north wall of Yosemite Valley.'],
+  ['waterfall-victoria', 'Mosi-oa-Tunya / Victoria Falls', 'Waterfalls', 'Zambia and Zimbabwe', 'Africa', 25.85539, -17.92453,
+    'https://whc.unesco.org/en/list/509/maps', 'The falls are on the Zambezi. The marker is UNESCO’s reference point for the shared World Heritage site.'],
+].map(([id, name, category, region, continent, longitude, latitude, source, fact]) => ({
+  id, name, category, region, continent, source, fact,
+  collection: category === 'Volcanoes' ? 'Notable volcanoes' : 'Notable waterfalls',
+  maps: markers(longitude, latitude),
+}))
+assert.equal(new Set(landforms.map(feature => feature.id)).size, 6)
+writeFileSync(new URL('curated-landforms.json', assets), JSON.stringify(landforms, null, 2) + '\n')

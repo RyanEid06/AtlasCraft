@@ -12,6 +12,8 @@ import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
+import com.ryaneid.atlascraft.nativev2.domain.capitalPairResults
+import com.ryaneid.atlascraft.nativev2.domain.StarterPractice
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
@@ -102,6 +104,8 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     private val sharing = SharingStarted.WhileSubscribed(5_000)
     val sets = dao.sets().stateIn(viewModelScope, sharing, emptyList())
     val setRecords = dao.setRecords().stateIn(viewModelScope, sharing, emptyList())
+
+    fun historyForSet(setId: String) = dao.historyForSet(setId)
     val history = dao.history().stateIn(viewModelScope, sharing, emptyList())
     val pausedRounds = dao.pausedRounds().stateIn(viewModelScope, sharing, emptyList())
     private val canonicalProgress = dao.skillProgress().map { rows ->
@@ -137,6 +141,16 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     fun configure(config: PracticeConfig) {
         if (_run.value?.done == true) leaveFinished()
         _preset.value = config
+    }
+
+    internal fun configureStarter(starter: StarterPractice) = write {
+        val features = if (starter.needsFeatures) practiceFeatures() else emptyList()
+        val config = starter.config(features)
+        if (config == null) _message.value = "This collection has no eligible items."
+        else {
+            _message.value = null
+            configure(config)
+        }
     }
 
     fun consumePreset() { _preset.value = null }
@@ -482,7 +496,14 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                 elapsedMs = active.row.elapsedMs + segmentMs,
                 endedAt = if (position >= active.row.total || (active.survival && !correct)) time.instant else null,
             )
-            if (!dao.recordAnswer(row, record, review.takeUnless { replay }, time)) return@write
+            val pairs = if (replay || active.row.guided) emptyList() else
+                attempt.capitalPairResults(value).mapIndexed { index, pair ->
+                    // Negative review positions separate individual matches from question-level attempts.
+                    review.copy(position = -1 - 3 * record.position - index, skillId = pair.skillId,
+                        outcome = if (pair.correct) RecallOutcome.CORRECT else RecallOutcome.INCORRECT,
+                        expected = pair.expected, submitted = pair.submitted)
+                }
+            if (!dao.recordAnswer(row, record, review.takeUnless { replay }, time, pairs)) return@write
             stageStarted = SystemClock.elapsedRealtime()
             _run.value = active.copy(row = finishedRow(row), attempts = active.attempts + record)
             _message.value = null

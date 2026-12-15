@@ -1,0 +1,158 @@
+[
+  {
+    "id": "volcano-211020",
+    "name": "Vesuvius",
+    "category": "Volcanoes",
+    "region": "Italy",
+    "continent": "Europe",
+    "source": "https://volcano.si.edu/volcano.cfm?vn=211020",
+    "fact": "A stratovolcano beside the Bay of Naples.",
+    "collection": "Notable volcanoes",
+    "maps": [
+      [
+        536.8,
+        128.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        115.6,
+        128.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "volcano-332010",
+    "name": "Kīlauea",
+    "category": "Volcanoes",
+    "region": "United States",
+    "continent": "Oceania",
+    "source": "https://volcano.si.edu/volcano.cfm?vn=332010",
+    "fact": "A shield volcano on the Island of Hawaiʻi.",
+    "collection": "Notable volcanoes",
+    "maps": [
+      [
+        76.2,
+        197.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        608.4,
+        197.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "volcano-321050",
+    "name": "Mount St. Helens",
+    "category": "Volcanoes",
+    "region": "United States",
+    "continent": "North America",
+    "source": "https://volcano.si.edu/volcano.cfm?vn=321050",
+    "fact": "A Cascade volcano in Washington state.",
+    "collection": "Notable volcanoes",
+    "maps": [
+      [
+        196.2,
+        111.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        681.1,
+        111.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "waterfall-niagara",
+    "name": "Niagara Falls",
+    "category": "Waterfalls",
+    "region": "Canada and United States",
+    "continent": "North America",
+    "source": "https://geonames.nrcan.gc.ca/search-place-names/unique?id=FDOSE",
+    "fact": "The marker is on the Niagara River at the Ontario–New York border.",
+    "collection": "Notable waterfalls",
+    "maps": [
+      [
+        300.2,
+        121.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        792.9,
+        121.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "waterfall-yosemite",
+    "name": "Yosemite Falls",
+    "category": "Waterfalls",
+    "region": "United States",
+    "continent": "North America",
+    "source": "https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/252230",
+    "fact": "Yosemite Creek drops from the north wall of Yosemite Valley.",
+    "collection": "Notable waterfalls",
+    "maps": [
+      [
+        190.6,
+        138.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        695.1,
+        138.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "waterfall-victoria",
+    "name": "Mosi-oa-Tunya / Victoria Falls",
+    "category": "Waterfalls",
+    "region": "Zambia and Zimbabwe",
+    "continent": "Africa",
+    "source": "https://whc.unesco.org/en/list/509/maps",
+    "fact": "The falls are on the Zambezi. The marker is UNESCO’s reference point for the shared World Heritage site.",
+    "collection": "Notable waterfalls",
+    "maps": [
+      [
+        570.7,
+        317.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        119.3,
+        317.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  }
+]
