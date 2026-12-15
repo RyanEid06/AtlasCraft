@@ -139,9 +139,15 @@ internal fun MasteryCanvas(
     onSelect: (String?) -> Unit,
 ) {
     val scopes = remember(scope) { setOf(scope).filter(String::isNotBlank).toSet() }
-    var frame by remember(scope) { mutableStateOf<MapFrame?>(null) }
+    val focus = remember(geometry, scopes, eligible) {
+        if (scopes.isEmpty() && eligible.isNotEmpty() && eligible.size < geometry.world.countries.size) {
+            geometry.world.focusedFrame(eligible)
+        } else null
+    }
+    var frame by remember(scope, focus) { mutableStateOf<MapFrame?>(null) }
     ReferenceMap(geometry, scopes, emptyMap(), eligible, MapHighlights(), { frame }, { frame = it }, onSelect,
-        Modifier.fillMaxWidth().aspectRatio(if (scope.isEmpty()) 1.65f else 1.25f), countryTint = colors, regionPicker = {})
+        Modifier.fillMaxWidth().aspectRatio(if (scope.isEmpty() && focus == null) 1.65f else 1.25f),
+        focusFrame = focus, countryTint = colors, regionPicker = {})
 }
 
 @Composable

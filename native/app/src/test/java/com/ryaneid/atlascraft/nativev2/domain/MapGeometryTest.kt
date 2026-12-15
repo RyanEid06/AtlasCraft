@@ -8,6 +8,20 @@ import org.junit.Test
 
 class MapGeometryTest {
     @Test
+    fun implicitCountrySetsUseTheirRegionWithoutChangingExplicitOrPhysicalScopes() {
+        val countries = listOf(
+            Country("FR", "France", "Paris", "Europe", "Western Europe", "", emptyList()),
+            Country("ES", "Spain", "Madrid", "Europe", "Southern Europe", "", emptyList()),
+            Country("LB", "Lebanon", "Beirut", "Asia", "Western Asia", "", emptyList()),
+        )
+        assertEquals(setOf("c:Europe"), practiceMapScope(emptySet(), countries, setOf("FR","ES")))
+        assertEquals(emptySet<String>(), practiceMapScope(emptySet(), countries, setOf("FR","LB")))
+        assertEquals(emptySet<String>(), practiceMapScope(emptySet(), countries, setOf("rivers-123")))
+        assertEquals(setOf("r:Europe|Western Europe"), practiceMapScope(setOf("r:Europe|Western Europe"), countries, setOf("FR")))
+    }
+
+
+    @Test
     fun fittingKeepsCenterAndZoomKeepsPointerAnchor() {
         val source = MapFrame(-39.7f, -10.2f, 1079.3f, 472.7f)
         val fit = source.fit(4f / 3f)

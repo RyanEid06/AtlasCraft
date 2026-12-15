@@ -80,3 +80,7 @@
 - Added nullable question-mode evidence via Room schema 8 and staged automatic folder backups. Backup verification includes malformed input, interrupted preference recovery and a compact five-year fixture. No phone was wiped, no production signer was published and no public APK was released.
 - Local verification: 40 JVM tests and 15 airplane-mode instrumentation tests passed, with zero lint errors and an unsigned release build. The earlier inline map sample was affected by its clipped viewport; the rebuilt gesture test uses the expanded map and samples actual map pixels outside chrome.
 - See the [current verification matrix](native/VERIFICATION.md) for the actual release gates and coverage.
+
+- Offline visual smoke confirmed river overlays, the selected Lebanon/Portugal comparison, and all four Learning Studio pages. The scope follow-up selects a continent viewport for country-only sets within one region without changing country hit rules.
+- The first GitHub clean build could not resolve the pinned KSP plug-in marker. Direct resolution targets the same pinned implementation, with a scoped official Maven Central mirror. No test or lint gate was disabled.
+- The owner chose a new permanent signing key. A local protected recovery copy was verified; the old debug install still requires verified backup migration. The certificate fingerprint and storage-independent recovery guidance are in the native documentation.

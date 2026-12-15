@@ -63,3 +63,11 @@ The offline `alternate-capitals.json` supplements the canonical country catalog.
 - Comparison uses one consistent statistics snapshot and existing flags, map and links. Android pronunciation is optional, respects the app's audio setting, and only speaks through a verified installed non-network English voice. Pronunciation is an English approximation, not necessarily a local-language reading.
 - Backups retain the supported JSON/compressed envelopes, now reporting export date, schema and counts when present. The optional daily worker uses a persisted grant to the user-selected folder; it validates a staged file before renaming, and retains five owned successful backups where deletion is supported. Actual timing depends on Android and the storage provider. Earlier files may lack an export date. Never mistake checksums for encryption. The preferences restore journal remains available after interruption.
 - Native CI verifies debug and unsigned release builds and runs the separate airplane-mode instrumentation job. `native/tools/verify-emulator.sh` is scoped to the disposable CI AVD. Release signing happens outside CI with an authorized permanent key. Do not commit a keystore, password or backup. The legacy Android Actions artifact is a debug build for the older wrapper, not the native APK.
+
+### Release signer and recovery
+
+The owner-approved permanent Android signer has public certificate SHA-256
+`4ce7d1c7ac7e6f708f7771f0b80d3946cf71a344735ff1775403d458cb29efcc`.
+CI does not have the private key. Use the same key for future local release signing. The Windows signing password and recovery copy are held outside this repository; no secrets are checked into source. Make an independently stored encrypted recovery keystore using the local recovery helper, and keep its passphrase separately.
+
+The former debug APKs use different certificates. Before switching signers, export an AtlasCraft native backup and verify the file; keep the old installation until you have done so. Android will not allow a direct update from the old debug signer to the permanent signer. Test restore in a disposable environment before relying on it.

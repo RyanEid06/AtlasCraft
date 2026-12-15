@@ -23,6 +23,7 @@ import com.ryaneid.atlascraft.nativev2.domain.mistakes
 import com.ryaneid.atlascraft.nativev2.domain.confusions
 import com.ryaneid.atlascraft.nativev2.domain.weaknessOrder
 import com.ryaneid.atlascraft.nativev2.domain.practiceQuestion
+import com.ryaneid.atlascraft.nativev2.domain.practiceMapScope
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
@@ -231,7 +232,8 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                 config.additionalModes.isEmpty() -> config.mode
                 else -> PracticeMode.MIXED_EXAM
             }
-            createRun(questions, mode.name, encodeScopes(config.scopes), set?.id, set?.name)
+            val scopes = practiceMapScope(config.scopes, countries, config.countryCodes)
+            createRun(questions, mode.name, encodeScopes(scopes), set?.id, set?.name)
         }
     }
 

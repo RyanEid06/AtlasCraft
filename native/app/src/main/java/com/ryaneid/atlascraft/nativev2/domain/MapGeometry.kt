@@ -131,6 +131,13 @@ data class MapScene(val countries: List<MapCountry>, val context: List<MapPolygo
     }
 }
 
+internal fun practiceMapScope(scopes: Set<String>, countries: List<Country>, codes: Set<String>): Set<String> {
+    if (scopes.isNotEmpty() || codes.isEmpty()) return scopes
+    val members = countries.filter { it.code in codes }
+    if (members.size != codes.size) return scopes // Feature IDs are not country scope keys.
+    return members.map { it.continent }.distinct().singleOrNull()?.let { setOf("c:$it") } ?: scopes
+}
+
 data class AtlasGeometry(val world: MapScene, val pacific: MapScene, val frames: Map<String, MapFrame>) {
     fun usesPacific(scopes: Set<String>) = scopes.isNotEmpty() &&
         scopes.all { it == "c:Oceania" || it.startsWith("r:Oceania|") }
