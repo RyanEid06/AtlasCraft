@@ -95,8 +95,11 @@ data class PracticeQuestion(
 
     fun accepts(value: String): Boolean = when (mode.answerKind) {
         PracticeAnswerKind.MAP, PracticeAnswerKind.CHOICE -> value == answer
-        PracticeAnswerKind.TEXT -> if (mode == PracticeMode.TYPE_ALL_CAPITALS) normalize(value) == normalize(answer)
-            else resolveCountryName(value, listOfNotNull(target)) != null
+        PracticeAnswerKind.TEXT -> if (mode == PracticeMode.TYPE_ALL_CAPITALS) {
+            val typed = normalize(value)
+            typed.isNotEmpty() && (typed == normalize(answer) ||
+                target?.alternateCapitals.orEmpty().any { typed == normalize(it) })
+        } else resolveCountryName(value, listOfNotNull(target)) != null
         PracticeAnswerKind.ORDERED -> value == answer
         PracticeAnswerKind.NUMBER -> {
             val number = value.trim().replace(",", "").replace(" ", "").toLongOrNull()

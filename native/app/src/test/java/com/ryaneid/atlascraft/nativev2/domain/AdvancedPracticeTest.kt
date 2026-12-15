@@ -23,6 +23,27 @@ class AdvancedPracticeTest {
     )
 
     @Test
+    fun typedCapitalsAcceptVerifiedAlternatesWithoutChangingTheCanonicalAnswer() {
+        val southAfrica = country("ZA", "South Africa", "Pretoria").copy(
+            alternateCapitals = listOf("Cape Town", "Bloemfontein"),
+        )
+        val config = PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS)
+        val question = practiceQuestions(listOf(southAfrica, first), config, Random(17))
+            .single { it.subjectId == "ZA" }
+        assertEquals("Pretoria", question.answer)
+        assertEquals("country.ZA.capital", question.skillId)
+        for (answer in listOf("Pretoria", " cape-town ", "BLOEMFONTEIN")) {
+            assertTrue(answer, question.accepts(answer))
+        }
+        assertFalse(question.accepts("Johannesburg"))
+        assertFalse(question.accepts("Cape"))
+        val ordinary = practiceQuestions(listOf(first), config, Random(17)).single()
+        assertTrue(ordinary.accepts("Alpha"))
+        assertFalse(ordinary.accepts("Cape Town"))
+    }
+
+
+    @Test
     fun starterCollectionsUseCuratedIdsAndNeverBroadenAnEmptyCollection() {
         val shape = GeographyShape(MapPoint(10f, 12f), MapFrame(0f, 0f, 20f, 20f), "")
         val features = listOf(

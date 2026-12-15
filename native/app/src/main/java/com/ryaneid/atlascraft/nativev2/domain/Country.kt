@@ -12,6 +12,7 @@ data class Country(
     val subregion: String,
     val fact: String,
     val aliases: List<String>,
+    val alternateCapitals: List<String> = emptyList(),
 ) {
     val capitalSkill: String get() = "country.$code.capital"
 

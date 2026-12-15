@@ -46,3 +46,7 @@ The offline Atlas now has two small starter collections and dedicated map-identi
 | Mosi-oa-Tunya / Victoria Falls | [UNESCO World Heritage property reference point](https://whc.unesco.org/en/list/509/maps) |
 
 Run `node native/tools/import-curriculum.mjs` from the repository root to reproduce the asset. Existing Iguazu and Mount Fuji records are not duplicated to populate these categories.
+
+## Alternate answers for typed capitals
+
+The offline `alternate-capitals.json` supplements the canonical country catalog. In Type All Capitals, South Africa accepts Pretoria (administrative), Cape Town (legislative), or Bloemfontein (judicial) for a single country answer. Other modes keep the existing canonical map and multiple-choice labels. [Source: South African Government](https://www.gov.za/about-sa/south-africa-glance).

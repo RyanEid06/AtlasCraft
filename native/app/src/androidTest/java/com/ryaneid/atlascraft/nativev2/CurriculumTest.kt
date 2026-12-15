@@ -27,6 +27,13 @@ class CurriculumTest {
         val data = app.geography.load()
         val features = data.features
         assertEquals(197, countries.size)
+        val capitalsRound = practiceQuestions(countries, PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS), Random(8))
+        val southAfrica = capitalsRound.single { it.subjectId == "ZA" }
+        assertEquals("Pretoria", southAfrica.answerLabel)
+        assertTrue(southAfrica.accepts("Cape Town"))
+        assertTrue(southAfrica.accepts("Bloemfontein"))
+        assertFalse(southAfrica.accepts("Johannesburg"))
+        assertEquals(listOf("ZA"), capitalsRound.filter { it.accepts("Cape Town") }.map { it.subjectId })
         assertEquals(features.size, features.map { it.id }.toSet().size)
         assertEquals(5, features.count { it.category == "Oceans" })
         assertEquals(1, features.count { it.name == "Yangtze" })
