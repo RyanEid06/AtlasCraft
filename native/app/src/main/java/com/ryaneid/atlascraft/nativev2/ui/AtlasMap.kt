@@ -33,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +60,10 @@ import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
+import com.ryaneid.atlascraft.nativev2.domain.MapScene
+import java.util.WeakHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.RiverTrace
@@ -190,15 +196,24 @@ fun GeographyMap(geometry: AtlasGeometry, countries: List<Country>, overlay: Geo
 internal fun RiverAtlasMap(
     geometry: AtlasGeometry, features: List<GeographyFeature>, selected: String?, select: (String) -> Unit,
 ) {
-    val rivers = remember(features) { features.map { feature ->
-        val shape = feature.maps.first()
-        RiverTrace(feature.id, shape.path, shape.anchor)
+    val rivers by key(features) { produceState<List<RiverTrace>?>(null) {
+        value = withContext(Dispatchers.Default) {
+            features.map { feature ->
+                val shape = feature.maps.first()
+                RiverTrace(feature.id, shape.path, shape.anchor, shape.frame)
+            }
+        }
     } }
+    val traces = rivers
+    if (traces == null) {
+        Text("Preparing river courses…")
+        return
+    }
     var frame by remember { mutableStateOf<MapFrame?>(null) }
     val selectedShape = features.firstOrNull { it.id == selected }?.maps?.firstOrNull()
     ReferenceMap(geometry, emptySet(), emptyMap(), emptySet(), MapHighlights(),
         { frame }, { frame = it }, { if (it != null) select(it) },
-        Modifier.fillMaxWidth().aspectRatio(1.35f), rivers = rivers, selectedRiver = selected,
+        Modifier.fillMaxWidth().aspectRatio(1.35f), rivers = traces, selectedRiver = selected,
         regionPicker = {
             if (selectedShape != null) TextButton(onClick = { frame = selectedShape.frame }) {
                 Text("Fit selected river")
@@ -356,20 +371,28 @@ private fun ReferenceMap(
     val initial = remember(geometry, scopes, overlay, locations, focusFrame, eligible) {
         focusFrame ?: overlay?.frame ?: markerFrame(locations) ?: geometry.frameWithRegionalTargets(scopes, eligible)
     }
-    val backdrop = remember(scene) { scene.context.map { it.androidPath() } }
-    val shapes = remember(scene) { scene.countries.map { it.polygon?.androidPath() } }
-    val overlayPath = remember(overlay) {
-        overlay?.path?.takeIf { it.isNotEmpty() }?.let { PathParser().parsePathString(it).toPath().asAndroidPath() }
-    }
-    val riverPaths = remember(rivers) {
-        rivers.map { river ->
-            river.path.takeIf(String::isNotBlank)?.let { PathParser().parsePathString(it).toPath().asAndroidPath() }
+    val cachedPaths by key(scene) { produceState<PreparedMapPaths?>(null) {
+        value = withContext(Dispatchers.Default) { preparedPaths(scene) }
+    } }
+    val linePaths by key(overlay, rivers, locations) { produceState<OverlayPaths?>(null) {
+        value = if (overlay == null && rivers.isEmpty() && locations.isEmpty()) OverlayPaths(null, emptyList(), emptyList())
+        else withContext(Dispatchers.Default) {
+            fun path(svg: String?): Path? = svg?.takeIf(String::isNotBlank)?.let {
+                PathParser().parsePathString(it).toPath().asAndroidPath()
+            }
+            OverlayPaths(path(overlay?.path), rivers.map { path(it.path) }, locations.map { path(it.shape.path) })
         }
+    } }
+    val prepared = cachedPaths
+    val outlines = linePaths
+    if (prepared == null || outlines == null) {
+        Box(modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center) { Text("Preparing map…") }
+        return
     }
-    val practicePaths = remember(locations) {
-        locations.map { it.shape.path.takeIf(String::isNotBlank)
-            ?.let { path -> PathParser().parsePathString(path).toPath().asAndroidPath() } }
-    }
+    val overlayPath = outlines.detail
+    val riverPaths = outlines.rivers
+    val practicePaths = outlines.practice
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.24f
     val colors = remember(dark) { MapColors(dark) }
@@ -488,10 +511,15 @@ private fun ReferenceMap(
                         outline(colors.line, border)
                         target.drawPath(path, paint)
                     }
-                    backdrop.forEach { paintPath(it, colors.context) }
+                    // Keep source paths and hit rules exact. Avoid submitting off-screen shapes for
+                    // tessellation on every drag/pinch frame. Padding retains boundary strokes.
+                    for (shape in prepared.backdrop) {
+                        if (viewport.overlaps(shape.bounds, border)) paintPath(shape.path, colors.context)
+                    }
                     for ((index, country) in scene.countries.withIndex()) {
-                        val path = shapes[index] ?: continue
-                        paintPath(path, when {
+                        val shape = prepared.countries[index] ?: continue
+                        if (!viewport.overlaps(shape.bounds, border)) continue
+                        paintPath(shape.path, when {
                             country.code == highlights.correct || country.code in highlights.found -> colors.correct
                             country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
                             country.code == highlights.selection -> colors.selected
@@ -499,7 +527,8 @@ private fun ReferenceMap(
                             else -> colors.outside
                         })
                     }
-                    for (country in scene.countries) if (country.hasDot && country.code in eligible) {
+                    for (country in scene.countries) if (country.hasDot && country.code in eligible &&
+                        viewport.overlaps(MapFrame(country.anchor.x, country.anchor.y, 0f, 0f), dot)) {
                         fill(when {
                             country.code == highlights.correct || country.code in highlights.found -> colors.correct
                             country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
@@ -529,6 +558,7 @@ private fun ReferenceMap(
                     }
                     var highlightedRiver = -1
                     rivers.forEachIndexed { index, river ->
+                        if (river.bounds?.let { !viewport.overlaps(it, 8.dp.toPx() / scale) } == true) return@forEachIndexed
                         if (river.id == selectedRiver) highlightedRiver = index
                         else paintRiver(riverPaths[index], river.anchor.x, river.anchor.y, false)
                     }
@@ -598,6 +628,18 @@ private fun MapButton(symbol: String, action: String, onClick: () -> Unit) {
             .semantics { contentDescription = action },
         contentPadding = ButtonDefaults.TextButtonContentPadding,
     ) { Text(symbol) }
+}
+
+private data class BoundedPath(val path: Path, val bounds: MapFrame)
+private data class PreparedMapPaths(val backdrop: List<BoundedPath>, val countries: List<BoundedPath?>)
+private data class OverlayPaths(val detail: Path?, val rivers: List<Path?>, val practice: List<Path?>)
+private val pathCache = WeakHashMap<MapScene, PreparedMapPaths>()
+
+private fun preparedPaths(scene: MapScene): PreparedMapPaths = synchronized(pathCache) {
+    pathCache.getOrPut(scene) {
+        fun shape(polygon: MapPolygon) = BoundedPath(polygon.androidPath(), polygon.bounds)
+        PreparedMapPaths(scene.context.map(::shape), scene.countries.map { it.polygon?.let(::shape) })
+    }
 }
 
 private fun MapPolygon.androidPath(): Path = Path().apply {

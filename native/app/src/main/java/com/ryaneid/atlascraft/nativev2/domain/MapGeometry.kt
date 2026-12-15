@@ -28,6 +28,10 @@ data class MapFrame(val x: Float, val y: Float, val width: Float, val height: Fl
 
     fun at(fractionX: Float, fractionY: Float) = MapPoint(x + width * fractionX, y + height * fractionY)
 
+    fun overlaps(other: MapFrame, padding: Float = 0f): Boolean =
+        x <= other.x + other.width + padding && x + width + padding >= other.x &&
+            y <= other.y + other.height + padding && y + height + padding >= other.y
+
     fun encloses(point: MapPoint) = point.x in x..x + width && point.y in y..y + height
 }
 

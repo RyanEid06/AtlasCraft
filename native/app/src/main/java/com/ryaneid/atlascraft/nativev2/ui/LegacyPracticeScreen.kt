@@ -644,15 +644,46 @@ private fun LivePractice(
                 }
             }
             PracticeAnswerKind.TEXT -> {
-                OutlinedTextField(input, { input = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Country name") }, singleLine = true)
-                Button(enabled = !busy && input.isNotBlank(), onClick = { model.submit(input, sound) }) { Text("Check answer") }
+                val submitAnswer = { if (!busy && input.isNotBlank()) model.submit(input, sound) }
+                OutlinedTextField(input, { input = it.take(160) }, Modifier.fillMaxWidth(),
+                    label = { Text(if (question.mode == PracticeMode.TYPE_ALL_CAPITALS) "Capital name" else "Country name") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { submitAnswer() }))
+                Button(enabled = !busy && input.isNotBlank(), onClick = submitAnswer) { Text("Check answer") }
             }
-            PracticeAnswerKind.MAP -> Unit
+            PracticeAnswerKind.MAP -> {
+                var showAnswers by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
+                var query by rememberSaveable(run.row.id, run.row.position) { mutableStateOf("") }
+                TextButton(onClick = { showAnswers = !showAnswers }) {
+                    Text(if (showAnswers) "Hide country choices" else "Choose from country list")
+                }
+                if (showAnswers) {
+                    val scope = remember(run.row.scopeKeys) { decodeScopes(run.row.scopeKeys) }
+                    val matches = remember(countries, scope, query) {
+                        val term = normalize(query)
+                        countries.filter { c -> (scope.isEmpty() || scope.any(c::inScope)) &&
+                            (normalize(c.name).contains(term) ||
+                                c.aliases.any { normalize(it).contains(term) }) }.sortedBy { it.name }
+                    }
+                    OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(),
+                        label = { Text("Search country choices") }, singleLine = true)
+                    if (matches.isEmpty()) Text("No country matches.")
+                    if (matches.size > 16) Text("Showing the first 16 matches. Search to narrow the list.")
+                    matches.take(16).forEach { option ->
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
+                            onClick = { model.submit(option.code, sound) },
+                        ) { Text(option.name) }
+                    }
+                }
+            }
             PracticeAnswerKind.NUMBER -> {
                 OutlinedTextField(input, { if (it.length <= 22) input = it }, Modifier.fillMaxWidth(),
                     label = { Text("Your estimate") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = {
+                        if (!busy && input.isNotBlank()) model.submit(input, sound)
+                    }))
                 Button(enabled = !busy && input.isNotBlank(), onClick = { model.submit(input, sound) }) { Text("Check estimate") }
             }
             PracticeAnswerKind.ORDERED -> {

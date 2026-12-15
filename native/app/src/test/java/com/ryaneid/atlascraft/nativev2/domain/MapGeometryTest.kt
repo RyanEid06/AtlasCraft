@@ -8,6 +8,16 @@ import org.junit.Test
 
 class MapGeometryTest {
     @Test
+    fun viewportCullKeepsTouchingOutlineAndOnlyRejectsDefinitelyOffscreenShapes() {
+        val viewport = MapFrame(10f, 10f, 10f, 20f)
+        assertTrue(viewport.overlaps(MapFrame(20f, 12f, 2f, 2f)))
+        assertTrue(viewport.overlaps(MapFrame(20.2f, 12f, 2f, 2f), padding = 0.3f))
+        assertFalse(viewport.overlaps(MapFrame(21f, 12f, 2f, 2f), padding = 0.3f))
+        assertFalse(viewport.overlaps(MapFrame(16f, 31f, 2f, 2f), padding = 0.3f))
+        assertTrue(viewport.overlaps(MapFrame(9f, 9f, 20f, 22f)))
+    }
+
+    @Test
     fun implicitCountrySetsUseTheirRegionWithoutChangingExplicitOrPhysicalScopes() {
         val countries = listOf(
             Country("FR", "France", "Paris", "Europe", "Western Europe", "", emptyList()),

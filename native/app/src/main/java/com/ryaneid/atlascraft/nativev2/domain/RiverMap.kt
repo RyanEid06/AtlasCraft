@@ -3,7 +3,7 @@ package com.ryaneid.atlascraft.nativev2.domain
 // The fixed, bundled Natural Earth export uses absolute M/L commands in projected coordinates.
 private val vertex = Regex("""([ML])([-+]?\d+(?:\.\d+)?),([-+]?\d+(?:\.\d+)?)""")
 
-internal class RiverTrace(val id: String, val path: String, val anchor: MapPoint) {
+internal class RiverTrace(val id: String, val path: String, val anchor: MapPoint, val bounds: MapFrame? = null) {
     private val segments = buildList {
         var previous: MapPoint? = null
         for (match in vertex.findAll(path)) {
@@ -34,6 +34,7 @@ internal fun hitRiver(rivers: List<RiverTrace>, point: MapPoint, radius: Float):
     var nearest = radius * radius
     var hit: String? = null
     for (river in rivers) {
+        if (river.bounds?.overlaps(MapFrame(point.x, point.y, 0f, 0f), radius) == false) continue
         val d = river.distanceSquared(point)
         if (d <= nearest && (hit == null || d < nearest)) {
             nearest = d

@@ -71,3 +71,7 @@ The owner-approved permanent Android signer has public certificate SHA-256
 CI does not have the private key. Use the same key for future local release signing. The Windows signing password and recovery copy are held outside this repository; no secrets are checked into source. Make an independently stored encrypted recovery keystore using the local recovery helper, and keep its passphrase separately.
 
 The former debug APKs use different certificates. Before switching signers, export an AtlasCraft native backup and verify the file; keep the old installation until you have done so. Android will not allow a direct update from the old debug signer to the permanent signer. Test restore in a disposable environment before relying on it.
+
+### Map responsiveness and accessibility
+
+Android map paths are prepared off the main thread and shared between routes that use the same projection. Drawing skips polygons and river traces outside the current viewport, with padding for their outlines and marker hits. The original map geometry and answer keys still govern taps. Country map questions have a searchable non-map answer list that uses the same scope and scorer. Typed country, capital and numeric questions expose a keyboard Done action.
