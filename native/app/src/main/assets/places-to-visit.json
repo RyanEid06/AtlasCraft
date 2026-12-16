@@ -1,0 +1,809 @@
+[
+  {
+    "code": "GB",
+    "label": "Elizabeth Tower",
+    "country": "United Kingdom",
+    "longitude": -0.124569,
+    "latitude": 51.500669,
+    "fact": "The London tower houses the bell known as Big Ben and stands 96.3 m tall.",
+    "sourceUrl": "https://www.parliament.uk/about/living-heritage/building/palace/architecture/palacestructure/towers-of-parliament/",
+    "source": "UK Parliament • Wikidata Q41225",
+    "focus": "london",
+    "maps": [
+      [
+        499.7,
+        94.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        101.7,
+        94.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "FR",
+    "label": "Eiffel Tower",
+    "country": "France",
+    "longitude": 2.294478,
+    "latitude": 48.858297,
+    "fact": "Paris’s iron tower reaches 330 m, including its antenna.",
+    "sourceUrl": "https://www.toureiffel.paris/en/news/history-and-culture/15-essential-things-know-about-eiffel-tower",
+    "source": "Tour Eiffel operator • Wikidata Q243",
+    "focus": "paris",
+    "maps": [
+      [
+        505.6,
+        102.9,
+        30,
+        23,
+        ""
+      ],
+      [
+        101.3,
+        102.9,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TR",
+    "label": "Hagia Sophia",
+    "country": "Türkiye",
+    "longitude": 28.98,
+    "latitude": 41.008333,
+    "fact": "A domed landmark in Istanbul’s Historic Areas.",
+    "sourceUrl": "https://goturkiye.com/faith/the-divine-masterpieces-of-istanbul",
+    "source": "GoTürkiye • Wikidata Q12506",
+    "focus": "hagia",
+    "maps": [
+      [
+        573.9,
+        127.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        153,
+        127.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "LB",
+    "label": "Baalbek",
+    "country": "Lebanon",
+    "longitude": 36.204167,
+    "latitude": 34.006667,
+    "fact": "A Roman temple complex in Lebanon’s Beqaa Valley.",
+    "sourceUrl": "https://whc.unesco.org/en/list/294/maps/",
+    "source": "UNESCO World Heritage component 294-001",
+    "focus": "baalbek",
+    "maps": [
+      [
+        595,
+        150.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        162,
+        150.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "AE",
+    "label": "Burj Khalifa",
+    "country": "United Arab Emirates",
+    "longitude": 55.27417,
+    "latitude": 25.1972,
+    "fact": "Dubai’s 828 m landmark tower.",
+    "sourceUrl": "https://www.som.com/projects/burj-khalifa/",
+    "source": "Skidmore, Owings & Merrill",
+    "focus": "dubai",
+    "maps": [
+      [
+        648.9,
+        178.8,
+        30,
+        23,
+        ""
+      ],
+      [
+        204.3,
+        178.8,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "LR",
+    "label": "Providence Island",
+    "country": "Liberia",
+    "latitude": 6.319349,
+    "longitude": -10.800984,
+    "fact": "This small island in Monrovia is associated with Liberia's founding history.",
+    "sourceUrl": "https://whc.unesco.org/en/tentativelists/6247/",
+    "coordinateSource": "https://whc.unesco.org/en/tentativelists/6247/",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        470.1,
+        239.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        12.6,
+        239.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "GQ",
+    "label": "Pico Basilé National Park",
+    "country": "Equatorial Guinea",
+    "latitude": 3.587778,
+    "longitude": 8.761944,
+    "fact": "The national park protects mountain habitat on Bioko. The pin marks the park, not the summit.",
+    "sourceUrl": "https://whc.unesco.org/en/tentativelists/7005/",
+    "coordinateSource": "https://whc.unesco.org/en/tentativelists/7005/",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        524.3,
+        248.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        66.3,
+        248.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "BI",
+    "label": "Livingstone–Stanley Monument",
+    "country": "Burundi",
+    "latitude": -3.476,
+    "longitude": 29.3514,
+    "fact": "This commemorative monument stands south of Bujumbura near Lake Tanganyika.",
+    "sourceUrl": "https://tourisme.gov.bi/en/monuments-and-museums/",
+    "coordinateSource": "https://mapcarta.com/13196716",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        581.5,
+        271.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        123.4,
+        271.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "DJ",
+    "label": "Lake Assal",
+    "country": "Djibouti",
+    "latitude": 11.683333,
+    "longitude": 42.416667,
+    "fact": "This salt lake lies in a closed basin.",
+    "sourceUrl": "https://whc.unesco.org/en/tentativelists/5959/",
+    "coordinateSource": "https://whc.unesco.org/en/tentativelists/5959/",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        617.1,
+        222.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        161.6,
+        222.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "SO",
+    "label": "Laas Geel",
+    "country": "Somalia",
+    "latitude": 9.78091,
+    "longitude": 44.44364,
+    "fact": "Paintings of cattle and people survive in these rock shelters.",
+    "sourceUrl": "https://africanrockart.britishmuseum.org/country/somalia-somaliland/laas-geel/",
+    "coordinateSource": "https://en.wikipedia.org/wiki/Laas_Geel",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        622.9,
+        228.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        166.6,
+        228.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "SZ",
+    "label": "Sibebe Rock",
+    "country": "Eswatini",
+    "latitude": -26.26258,
+    "longitude": 31.17251,
+    "fact": "A granite dome rises outside Mbabane.",
+    "sourceUrl": "https://www.thekingdomofeswatini.com/central-eswatini/sibebe-rock/",
+    "coordinateSource": "https://mapcarta.com/N1860721502",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        583.8,
+        344.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        140.4,
+        344.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TW",
+    "label": "Taipei 101",
+    "country": "Taiwan",
+    "latitude": 25.0336,
+    "longitude": 121.5647,
+    "fact": "The tower is named for its 101 floors above ground.",
+    "sourceUrl": "https://eng.taiwan.net.tw/m1.aspx?id=3469&sno=0002090",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q83101",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        827.7,
+        179.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        382.9,
+        179.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "BN",
+    "label": "Omar Ali Saifuddien Mosque",
+    "country": "Brunei",
+    "latitude": 4.889694,
+    "longitude": 114.939453,
+    "fact": "A gold dome rises beside a lagoon in Bandar Seri Begawan.",
+    "sourceUrl": "https://www.bruneitourism.com/places/omar-ali-saifuddien-mosque/",
+    "coordinateSource": "https://mapcarta.com/W45840473",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        818.9,
+        244.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        361.1,
+        244.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TL",
+    "label": "Cristo Rei of Dili",
+    "country": "Timor-Leste",
+    "latitude": -8.520527,
+    "longitude": 125.608322,
+    "fact": "This hilltop statue depicts Christ standing on a globe.",
+    "sourceUrl": "https://timorleste.tl/destinations/cristo-rei",
+    "coordinateSource": "https://latlong.info/east-timor/dili-municipality/cristo-rei",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        847.7,
+        287.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        390.9,
+        287.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "BT",
+    "label": "Paro Taktsang",
+    "country": "Bhutan",
+    "latitude": 27.4919111,
+    "longitude": 89.3634889,
+    "fact": "The Buddhist monastery is built against a cliff above the Paro Valley.",
+    "sourceUrl": "https://dcdd.moha.gov.bt/collection/paro-taktshang/",
+    "coordinateSource": "https://en.wikipedia.org/wiki/Paro_Taktsang",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        739.4,
+        171.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        297.4,
+        171.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "MV",
+    "label": "Malé Friday Mosque",
+    "country": "Maldives",
+    "latitude": 4.177992,
+    "longitude": 73.512381,
+    "fact": "The mosque dates to 1658 and is noted for carved coral stone.",
+    "sourceUrl": "https://whc.unesco.org/en/tentativelists/5812/",
+    "coordinateSource": "https://coralstonemosques.com/male-friday-mosque/",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        704,
+        246.6,
+        30,
+        23,
+        ""
+      ],
+      [
+        246.1,
+        246.6,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "KW",
+    "label": "Kuwait Towers",
+    "country": "Kuwait",
+    "latitude": 29.39,
+    "longitude": 48.00306,
+    "fact": "The three waterfront towers were built as part of a water-storage project.",
+    "sourceUrl": "https://www.tec.com.kw/Attractions/detail/Kuwait-Tower",
+    "coordinateSource": "https://mapcarta.com/37247752",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        627.9,
+        165.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        188.3,
+        165.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "LI",
+    "label": "Vaduz Castle",
+    "country": "Liechtenstein",
+    "latitude": 47.13944,
+    "longitude": 9.52444,
+    "fact": "The hilltop castle serves as the residence of the prince.",
+    "sourceUrl": "https://www.vaduz.li/en/living-environment/living-building/listed-buildings/schloss-vaduz",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q694782",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        523.6,
+        108.3,
+        30,
+        23,
+        ""
+      ],
+      [
+        115.4,
+        108.3,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "MC",
+    "label": "Prince’s Palace",
+    "country": "Monaco",
+    "latitude": 43.731389,
+    "longitude": 7.420278,
+    "fact": "The palace sits on the Rock of Monaco.",
+    "sourceUrl": "https://www.visitepalaisdemonaco.com/en/",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1164788",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        518.7,
+        119.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        103.2,
+        119.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "XK",
+    "label": "NEWBORN Monument",
+    "country": "Kosovo",
+    "latitude": 42.660539,
+    "longitude": 21.158209,
+    "fact": "Seven large letters form this public sculpture in Pristina.",
+    "sourceUrl": "https://prishtinaonline.com/uploads/ndertimi_i_bazes_se_monumentit_new_born_616-19-189-521.pdf",
+    "coordinateSource": "https://mapcarta.com/W206455042",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        553.6,
+        122.5,
+        30,
+        23,
+        ""
+      ],
+      [
+        135.9,
+        122.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "BS",
+    "label": "Queen’s Staircase",
+    "country": "Bahamas",
+    "latitude": 25.07364,
+    "longitude": -77.33856,
+    "fact": "This Nassau staircase was cut into limestone.",
+    "sourceUrl": "https://www.bahamas.com/plan-your-trip/things-to-do/the-queens-staircase",
+    "coordinateSource": "https://www.bahamas.com/plan-your-trip/things-to-do/the-queens-staircase",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        291.5,
+        179.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        817.2,
+        179.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "GD",
+    "label": "Grand Etang Lake",
+    "country": "Grenada",
+    "latitude": 12.09716,
+    "longitude": -61.69603,
+    "fact": "A crater lake lies inside this forest reserve.",
+    "sourceUrl": "https://www.puregrenada.com/product/grand-etang-national-park-forest-reserve/",
+    "coordinateSource": "https://mapcarta.com/19506202",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        329.8,
+        221.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        867.8,
+        221.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "VC",
+    "label": "La Soufrière",
+    "country": "Saint Vincent and the Grenadines",
+    "latitude": 13.33,
+    "longitude": -61.18,
+    "fact": "A stratovolcano rises on the north of the island of Saint Vincent.",
+    "sourceUrl": "https://volcano.si.edu/volcano.cfm?vn=360150",
+    "coordinateSource": "https://volcano.si.edu/volcano.cfm?vn=360150",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        331.5,
+        217.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        868.7,
+        217.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TT",
+    "label": "La Brea Pitch Lake",
+    "country": "Trinidad and Tobago",
+    "latitude": 10.25,
+    "longitude": -61.616667,
+    "fact": "This lake contains naturally occurring asphalt.",
+    "sourceUrl": "https://nationaltrust.tt/location/pitch-lake/",
+    "coordinateSource": "https://whc.unesco.org/en/tentativelists/5645/",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        329.7,
+        227,
+        30,
+        23,
+        ""
+      ],
+      [
+        868.7,
+        227,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "GY",
+    "label": "Kaieteur Falls",
+    "country": "Guyana",
+    "latitude": 5.1756,
+    "longitude": -59.48028,
+    "fact": "The Potaro River drops over the edge at Kaieteur Falls.",
+    "sourceUrl": "https://ntg.gov.gy/monument/kaieteur-falls/",
+    "coordinateSource": "https://gy.geoview.info/kaieteur_falls,3378105",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        335,
+        243.4,
+        30,
+        23,
+        ""
+      ],
+      [
+        876,
+        243.4,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "NR",
+    "label": "Buada Lagoon",
+    "country": "Nauru",
+    "latitude": -0.535333,
+    "longitude": 166.92225,
+    "fact": "This inland lagoon is one of the island's notable wetlands.",
+    "sourceUrl": "https://nauru-data.sprep.org/system/files/Directory%20of%20Wetlands%20of%20Nauru%202016_FINAL.pdf#page=19",
+    "coordinateSource": "https://nauru-data.sprep.org/system/files/Directory%20of%20Wetlands%20of%20Nauru%202016_FINAL.pdf#page=19",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        963.7,
+        261.7,
+        30,
+        23,
+        ""
+      ],
+      [
+        505.3,
+        261.7,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "WS",
+    "label": "To Sua Ocean Trench",
+    "country": "Samoa",
+    "latitude": -14.04392,
+    "longitude": -171.56229,
+    "fact": "This natural swimming hole is on the south coast of Upolu.",
+    "sourceUrl": "https://www.samoa.travel/plan-book/activities/to-sua-ocean-trench",
+    "coordinateSource": "https://mapcarta.com/W317700281",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        27.8,
+        305.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        564.5,
+        305.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TO",
+    "label": "Haʻamonga ʻa Maui",
+    "country": "Tonga",
+    "latitude": -21.1367,
+    "longitude": -175.0481,
+    "fact": "Two upright stones support the lintel of this ancient gateway.",
+    "sourceUrl": "https://whc.unesco.org/en/tentativelists/5167/",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1433433",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        23.9,
+        328.1,
+        30,
+        23,
+        ""
+      ],
+      [
+        554.3,
+        328.1,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "code": "TV",
+    "label": "Funafuti Conservation Area",
+    "country": "Tuvalu",
+    "latitude": -8.464743,
+    "longitude": 179.071603,
+    "fact": "The conservation area protects reef, lagoon and islets. The pin marks its northern boundary.",
+    "sourceUrl": "https://tourism.gov.tv/funafuti-marine-conservation-2/",
+    "coordinateSource": "https://tuvalu-legislation.tv/cms/images/LEGISLATION/SUBORDINATE/1999/1999-0012/1999-0012_2.pdf#page=6",
+    "source": "Local reference or site authority",
+    "focus": null,
+    "maps": [
+      [
+        995.8,
+        287.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        539,
+        287.2,
+        30,
+        23,
+        ""
+      ]
+    ]
+  }
+]

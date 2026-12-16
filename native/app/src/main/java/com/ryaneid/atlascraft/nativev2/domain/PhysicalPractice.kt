@@ -14,6 +14,9 @@ data class GeographyFeature(
     val fact: String? = null,
     val source: String? = null,
     val lengthKm: Int? = null,
+    val coordinateSource: String? = null,
+    val hasRegionalRelief: Boolean = false,
+    val catalogOnly: Boolean = false,
 )
 
 data class PracticeLocation(val value: String, val label: String, val shape: GeographyShape)
@@ -73,7 +76,7 @@ fun physicalQuestions(
         else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Mountain ranges", "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls")
     }
     val bank = matches.filter {
-        it.category in categories && (config.mode != PracticeMode.RANK_ELEVATION || it.collection == "The 14 eight-thousanders")
+        !it.catalogOnly && it.category in categories && (config.mode != PracticeMode.RANK_ELEVATION || it.collection == "The 14 eight-thousanders")
     }
     val count = config.questionCount ?: bank.size
     val identify = config.mode in setOf(PracticeMode.IDENTIFY_FEATURE, PracticeMode.IDENTIFY_WONDER)

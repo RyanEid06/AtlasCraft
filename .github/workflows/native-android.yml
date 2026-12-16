@@ -32,8 +32,19 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Audit bundled catalog
         run: node native/tools/audit-catalog.mjs
-      - name: Build debug and unsigned release, compile instrumentation, and run JVM tests and lint
-        run: bash native/tools/ci-gradle.sh :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Prepare pinned native game renderer
+        run: bash native/tools/ci-expedition-runtime.sh
+      - name: Build the x86-64 game and offline QA APK
+        run: bash native/tools/ci-gradle.sh -PatlasExpedition=true -PatlasExpeditionAbi=x86_64 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Build the unsigned ARM64 game and check release lint
+        run: bash native/tools/ci-gradle.sh -PatlasExpedition=true -PatlasExpeditionAbi=arm64-v8a :app:lintRelease :app:assembleRelease
+      - name: Verify the bundled game pack offline
+        run: |
+          set -euo pipefail
+          pack="$PWD/native/expedition/build/generated/expedition-assets/expedition.pck"
+          (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --fixed-fps 60 --quit-after 450 -- --qa) 2>&1 | tee "$RUNNER_TEMP/expedition-smoke.txt"
+          if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/expedition-smoke.txt"; then exit 1; fi
+          grep -q '^PASS: native game routes' "$RUNNER_TEMP/expedition-smoke.txt"
       - name: Check manifest, package, and debug signature
         run: |
           set -euo pipefail
@@ -42,6 +53,9 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify "$debug"
           for apk in "$debug" "$release"; do
+            test "$(stat -c %s "$apk")" -le 70000000
+            unzip -Z1 "$apk" > "$RUNNER_TEMP/atlas-apk-contents"
+            grep -Fx assets/expedition.pck "$RUNNER_TEMP/atlas-apk-contents"
             permissions="$("$tools/aapt" dump permissions "$apk")"
             if grep -Eq 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|SCHEDULE_EXACT_ALARM|USE_EXACT_ALARM)' <<< "$permissions"; then
               echo "Forbidden permission in $apk"
@@ -49,6 +63,9 @@ jobs:
             fi
             "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/atlas-badging"
             grep -F "package: name='com.ryaneid.atlascraft.nativev2'" "$RUNNER_TEMP/atlas-badging"
+            abi=x86_64
+            if [[ "$apk" == "$release" ]]; then abi=arm64-v8a; fi
+            grep -E "^native-code: '$abi'[[:space:]]*$" "$RUNNER_TEMP/atlas-badging"
           done
           if grep -q '^application-debuggable' "$RUNNER_TEMP/atlas-badging"; then
             echo 'Release is debuggable'
@@ -63,7 +80,14 @@ jobs:
           sudo chgrp kvm /dev/kvm
           sudo chmod g+rw /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          echo no | avdmanager create avd -n atlas-ci -k "system-images;android-36;google_apis;x86_64" -d pixel_6 --force
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/atlascraft-avds"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_AVD_HOME=%s\n' "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          avdmanager create avd -n atlas-ci -k "system-images;android-36;google_apis;x86_64" -d pixel_6 \
+            --path "$ANDROID_AVD_HOME/atlas-ci.avd" --force <<< no
+          test -s "$ANDROID_AVD_HOME/atlas-ci.ini"
+          test -s "$ANDROID_AVD_HOME/atlas-ci.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx atlas-ci
       - name: Run the instrumentation suite in airplane mode
         run: bash native/tools/verify-emulator.sh
       - uses: actions/upload-artifact@v7

@@ -1,5 +1,7 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
+import com.ryaneid.atlascraft.nativev2.data.isFeaturedPuzzleSnapshot
+import com.ryaneid.atlascraft.nativev2.data.questionSnapshot
 import android.Manifest
 import android.app.TimePickerDialog
 import android.net.Uri
@@ -66,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -156,9 +159,19 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
         }
     }
     val dueCount = remember(skills, reviewDay) { skills.count { (it.recall.dueDay ?: Long.MAX_VALUE) <= reviewDay } }
-    val assignmentDay = maxOf(reviewDay, assignments.firstOrNull()?.day ?: reviewDay, rewards.firstOrNull()?.day ?: reviewDay)
+    val assignmentDay = maxOf(reviewDay, assignments.firstOrNull { it.endedAt != null }?.day ?: reviewDay,
+        rewards.firstOrNull()?.day ?: reviewDay)
     val todayAssignments = assignments.filter { it.day == assignmentDay }
-    LaunchedEffect(profile.name, assignments, rewards, dueCount) { AtlasWidget().updateAll(context) }
+    val featuredPuzzleStreak = remember(assignments, assignmentDay) {
+        val featured = assignments.asSequence().filter {
+            it.kind == DailyKind.PUZZLE && it.endedAt != null && it.total == 1
+        }.filter {
+            isFeaturedPuzzleSnapshot(it.questions)
+        }.toList()
+        if (featured.any { it.day == assignmentDay && it.correct != 1 }) 0
+        else activityStreak(featured.filter { it.correct == 1 }.map { it.day }, assignmentDay).current
+    }
+    LaunchedEffect(assignmentDay, assignments, rewards) { AtlasWidget().updateAll(context) }
     LaunchedEffect(profile.reminderMinute) { profile.reminderMinute?.let { scheduleReminder(context, it) } }
     val reviewReady = exposed.isNotEmpty() && catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false
     val error by model.error.collectAsStateWithLifecycle()
@@ -169,14 +182,34 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    LaunchedEffect(route, target) {
+    var widgetAnimation by remember { mutableStateOf(0) }
+    LaunchedEffect(route, target, run, practiceBusy) {
         if (route != null && target != null) {
+            val daily = target == WidgetRoute.LESSON || target == WidgetRoute.PUZZLE
+            // A widget tap on a paused round must not route through the daily
+            // screen, whose navigation pause can interrupt that same round.
+            if (daily && practiceBusy) return@LaunchedEffect
+            if (daily && run?.done == false) {
+                if (!practice.resumePlaying()) return@LaunchedEffect
+                consumeTarget()
+                widgetAnimation += 1
+                if (route != Destination.Practice.name) nav.visit(Destination.Practice)
+                return@LaunchedEffect
+            }
             consumeTarget()
+            if (daily) widgetAnimation += 1
+            val widgetRequest = android.os.SystemClock.elapsedRealtimeNanos()
             when (target) {
-                WidgetRoute.LESSON -> nav.navigate("daily/${DailyKind.LESSON.name}") { launchSingleTop = true }
-                WidgetRoute.PUZZLE -> nav.navigate("daily/${DailyKind.PUZZLE.name}") { launchSingleTop = true }
+                WidgetRoute.LESSON, WidgetRoute.PUZZLE -> {
+                    val kind = if (target == WidgetRoute.LESSON) DailyKind.LESSON else DailyKind.PUZZLE
+                    // Lesson and puzzle share one Navigation destination ID.
+                    // SingleTop can reuse its already-consumed entry state.
+                    if (route.startsWith("daily/")) nav.popBackStack()
+                    nav.navigate("daily/${kind.name}?widget=$widgetRequest")
+                }
                 WidgetRoute.REVIEW -> nav.navigate("skill-progress") { launchSingleTop = true }
                 WidgetRoute.HOME -> nav.visit(Destination.Home)
+                WidgetRoute.ATLAS -> nav.visit(Destination.Atlas)
             }
         }
     }
@@ -204,7 +237,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
             Scaffold(
                 topBar = {
                     val title = when {
-                        route == "daily/{kind}" -> entry?.arguments?.getString("kind")?.let(DailyKind::valueOf)?.title ?: "Daily learning"
+                        route?.startsWith("daily/") == true -> entry?.arguments?.getString("kind")?.let(DailyKind::valueOf)?.title ?: "Daily learning"
                         route == Destination.Practice.name && run != null ->
                             run?.row?.mode?.let { PracticeMode.valueOf(it).title } ?: "Practice"
                         else -> "AtlasCraft"
@@ -214,7 +247,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (showNavigation) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(26.dp))
+                        if (widgetAnimation != 0) WidgetArrival(widgetAnimation) { widgetAnimation = 0 }
+                        else if (showNavigation) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(26.dp))
                         Text(title, Modifier.weight(1f).padding(vertical = 12.dp),
                             style = MaterialTheme.typography.titleMedium, color = Color.White)
                         if (route == Destination.Progress.name) TextButton(onClick = { nav.navigate("Profile") }) {
@@ -252,7 +286,15 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             Page {
                                 Heading("Hello, ${profile.name}")
                                 if (catalog.countries.isNotEmpty()) {
-                                    DailyOverview(todayAssignments, rewards, reviewDay)
+                                    StudyCard {
+                                        Text("Continue learning", style = MaterialTheme.typography.titleLarge)
+                                        Text(if (run?.done == false) "Pick up where you left off."
+                                            else "Learn locations, then flags, then capitals.")
+                                        Button(onClick = {
+                                            if (run?.done == false) nav.visit(Destination.Practice)
+                                            else nav.navigate("learning/${StudyPage.PATHS.name}")
+                                        }) { Text(if (run?.done == false) "Resume round" else "Open learning track") }
+                                    }
                                     val lesson = todayAssignments.firstOrNull { it.kind == DailyKind.LESSON }
                                     val completed = lesson?.endedAt != null
                                     val mascot = remember(completed) {
@@ -282,23 +324,14 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     val puzzle = todayAssignments.firstOrNull { it.kind == DailyKind.PUZZLE }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         HomeShortcut("Daily Puzzle", when {
-                                            puzzle?.endedAt != null -> "Completed today"
+                                            puzzle?.endedAt != null && puzzle.correct == puzzle.total -> "Solved today"
+                                            puzzle?.endedAt != null -> "Finished today"
                                             puzzle?.sessionId != null -> "In progress"
-                                            exposed.isEmpty() -> "Unlock by learning"
-                                            else -> "Recall what you know"
+                                            featuredPuzzleStreak > 0 -> "$featuredPuzzleStreak-day puzzle streak"
+                                            else -> "Find one country in 5 guesses"
                                         }, Modifier.weight(1f)) { nav.navigate("daily/${DailyKind.PUZZLE.name}") }
                                         HomeShortcut("Quick Review", "$dueCount due", Modifier.weight(1f)) {
                                             if (reviewReady) openReview() else nav.navigate("skill-progress")
-                                        }
-                                    }
-                                    StudyCard {
-                                        Text("Continue Learning", style = MaterialTheme.typography.titleMedium)
-                                        if (run?.done == false) {
-                                            Text(run?.row?.mode?.let { PracticeMode.valueOf(it).title }.orEmpty())
-                                            TextButton(onClick = { nav.visit(Destination.Practice) }) { Text("Resume round") }
-                                        } else {
-                                            Text("Build one region at a time, at your own pace.")
-                                            TextButton(onClick = { nav.navigate("learning/${StudyPage.PATHS.name}") }) { Text("Open learning paths") }
                                         }
                                     }
                                     StudyCard {
@@ -310,7 +343,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                         }
                         composable(Destination.Atlas.name) {
-                            LaunchedEffect(Unit) { model.loadMap() }
+                            LaunchedEffect(Unit) { model.loadMap(); model.loadGeography() }
                             val openCountry: (Country) -> Unit = {
                                 model.camera.selected = it.code
                                 nav.navigate("country/${it.code}")
@@ -336,6 +369,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                         toggleFullScreen = { nav.navigate("atlas-map") },
                                         modifier = Modifier.weight(1.3f).padding(vertical = 16.dp, horizontal = 12.dp),
                                         startPractice = practiceCountry, addToSet = setCountry,
+                                        geographicFeatures = geography.data?.features.orEmpty(),
+                                        openFeature = { nav.navigate("geography/$it") },
                                     )
                                     AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, Modifier.weight(1f),
                                         model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
@@ -349,6 +384,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                         map, catalog.countries, model.camera, model::loadMap, openCountry,
                                         toggleFullScreen = { nav.navigate("atlas-map") },
                                         startPractice = practiceCountry, addToSet = setCountry,
+                                        geographicFeatures = geography.data?.features.orEmpty(),
+                                        openFeature = { nav.navigate("geography/$it") },
                                     )
                                 }
                             }
@@ -383,8 +420,16 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 "Mountain ranges" -> "location"
                                 else -> "identity"
                             }}"
+                            val expedition = context.expeditionAction(geographicExpedition(id))
                             GeographyDetails(feature, map, catalog.countries, model::loadMap, back = { nav.popBackStack() },
                                 studied = skill in exposed,
+                                explore = expedition ?: feature?.takeIf { it.hasRegionalRelief }?.let {
+                                    context.regionalReliefAction(it.id)
+                                },
+                                exploreLabel = if (expedition != null) "Explore in 3D" else "Explore regional terrain",
+                                catalogueLoaded = geography.data != null,
+                                catalogueFailed = geography.failed,
+                                retryCatalogue = model::loadGeography,
                                 study = { if (feature != null) model.introduceFeature(skill) },
                                 practice = {
                                     val mode = when (feature?.category) {
@@ -409,6 +454,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 toggleFullScreen = { nav.popBackStack() },
                                 modifier = Modifier.fillMaxSize().padding(12.dp),
                                 fullScreen = true,
+                                geographicFeatures = geography.data?.features.orEmpty(),
+                                openFeature = { nav.navigate("geography/$it") },
                             )
                         }
                         composable("country/{code}") { detail ->
@@ -464,6 +511,33 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                                 if (details.currencies.isNotEmpty()) Text(
                                                     "Currencies (${data.currencyDate}) · ${details.currencies.joinToString(", ")}")
                                                 if (details.zones.isNotEmpty()) Text("IANA time zones · ${details.zones.joinToString(", ")}")
+                                            }
+                                        }
+                                    }
+                                    val places = remember(country.code) { context.reviewedPlaces(country.code) }
+                                    val heritage = geography.data?.heritageByCountry?.get(country.code).orEmpty()
+                                    if (places.isNotEmpty() || heritage.isNotEmpty()) StudyCard {
+                                        Text("Places to visit", style = MaterialTheme.typography.titleMedium)
+                                        for (place in places) {
+                                            Text(place.name, style = MaterialTheme.typography.titleSmall)
+                                            Text(place.description)
+                                            val explore = context.expeditionAction(place.expedition)
+                                            if (explore != null) {
+                                                TextButton(onClick = explore) { Text("Explore in 3D") }
+                                            } else {
+                                                TextButton(onClick = { nav.navigate("geography/${place.id}") }) { Text("View on map") }
+                                            }
+                                        }
+                                        if (heritage.isNotEmpty()) {
+                                            var allHeritage by rememberSaveable(country.code) { mutableStateOf(false) }
+                                            Text("UNESCO World Heritage", style = MaterialTheme.typography.titleSmall)
+                                            for (site in if (allHeritage) heritage else heritage.take(3)) {
+                                                TextButton(onClick = { nav.navigate("geography/${site.id}") }) { Text(site.name) }
+                                            }
+                                            if (heritage.size > 3) {
+                                                TextButton(onClick = { allHeritage = !allHeritage }) {
+                                                    Text(if (allHeritage) "Show fewer" else "Show all ${heritage.size} sites")
+                                                }
                                             }
                                         }
                                     }
@@ -544,31 +618,70 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 },
                             )
                         }
-                        composable("daily/{kind}") { destination ->
+                        composable("daily/{kind}?widget={widget}", arguments = listOf(
+                            navArgument("widget") { type = NavType.LongType; defaultValue = 0L },
+                        )) { destination ->
                             val kind = destination.arguments?.getString("kind")?.let(DailyKind::valueOf)
                                 ?: return@composable
                             val assignment = todayAssignments.firstOrNull { it.kind == kind }
                             LaunchedEffect(kind, catalog.countries, assignmentDay, exposed, profile.dailyFocus, profile.dailyGoal) {
                                 practice.prepareDaily(kind, profile.dailyGoal, catalog.countries, profile.dailyFocus)
                             }
+                            val widgetRequest = destination.arguments?.getLong("widget") ?: 0L
+                            var widgetEntry by rememberSaveable(destination.id, widgetRequest) {
+                                mutableStateOf(widgetRequest != 0L)
+                            }
+                            val showPractice = { nav.visit(Destination.Practice) }
+                            val startToday: (com.ryaneid.atlascraft.nativev2.data.DailyAssignment) -> Unit = {
+                                practice.startDaily(it, catalog.countries, showPractice)
+                            }
+                            val resumeToday: (String?, Boolean, () -> Unit) -> Unit = { sessionId, fromWidget, onStarted ->
+                                if (sessionId != null && sessionId != run?.row?.id) {
+                                    practice.resumeStored(catalog.countries, sessionId, playImmediately = fromWidget,
+                                        onStarted = onStarted)
+                                } else {
+                                    if (!fromWidget || practice.resumePlaying()) onStarted()
+                                }
+                            }
+                            LaunchedEffect(widgetEntry, assignment, run, practiceBusy, catalog.countries) {
+                                if (!widgetEntry || practiceBusy || catalog.countries.isEmpty()) return@LaunchedEffect
+                                val hasGuidedSteps = assignment?.let {
+                                    it.guidedCount < questionSnapshot(it.introductionCodes).length()
+                                } == true
+                                val decision = widgetDailyLaunch(assignment != null, assignment?.endedAt != null,
+                                    hasGuidedSteps, assignment?.sessionId, run?.takeUnless { it.done }?.row?.id)
+                                val showWidgetPractice = {
+                                    widgetEntry = false
+                                    showPractice()
+                                }
+                                when (decision) {
+                                    WidgetDailyLaunch.Start -> assignment?.let {
+                                        // Assignment preparation can start a write before Compose
+                                        // receives the busy state. Consume only on a real start.
+                                        practice.startDaily(it, catalog.countries, showWidgetPractice)
+                                    }
+                                    WidgetDailyLaunch.ResumeStored -> resumeToday(assignment?.sessionId, true, showWidgetPractice)
+                                    WidgetDailyLaunch.ResumeActive -> resumeToday(null, true, showWidgetPractice)
+                                    WidgetDailyLaunch.ShowDaily -> widgetEntry = false
+                                    WidgetDailyLaunch.Wait -> Unit
+                                }
+                            }
                             DailyScreen(
                                 kind, assignment, catalog.countries, map, model::loadMap,
                                 run, practiceBusy, dailyMessage, geography.data?.features.orEmpty(), model::loadGeography,
                                 practice::advanceDaily,
-                                start = { assignment ->
-                                    practice.startDaily(assignment, catalog.countries) { nav.visit(Destination.Practice) }
-                                },
-                                resume = { sessionId ->
-                                    if (sessionId != null && sessionId != run?.row?.id) {
-                                        practice.resumeStored(catalog.countries, sessionId) { nav.visit(Destination.Practice) }
-                                    } else nav.visit(Destination.Practice)
-                                },
+                                start = startToday,
+                                resume = { sessionId -> resumeToday(sessionId, false, showPractice) },
                                 shelve = practice::shelve,
                                 back = { nav.popBackStack() },
                                 startLearning = {
                                     nav.navigate("daily/${DailyKind.LESSON.name}") { launchSingleTop = true }
                                 },
                                 rewardXp = rewards.firstOrNull { it.source == "$kind:${assignment?.day}" }?.xp,
+                                featuredStreak = featuredPuzzleStreak,
+                                openExtras = if (kind == DailyKind.PUZZLE) {
+                                    { nav.navigate("daily/${DailyKind.EXTRAS.name}") }
+                                } else null,
                                 replay = { id ->
                                     practice.replay(catalog.countries, id)
                                     nav.visit(Destination.Practice)
@@ -872,7 +985,7 @@ private fun DailyOverview(assignments: List<DailyAssignment>, rewards: List<Dail
     val streak = activityStreak(rewards.map { it.day }, today)
     Text("Level ${xp / 100 + 1} · $xp XP · ${streak.current}-day streak",
         style = MaterialTheme.typography.titleMedium)
-    val completed = assignments.count { it.endedAt != null }
+    val completed = assignments.count { it.kind != DailyKind.EXTRAS && it.endedAt != null }
     if (completed > 0) Text("Today: $completed of 2 daily rounds completed")
 }
 

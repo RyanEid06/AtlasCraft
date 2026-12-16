@@ -3,29 +3,22 @@ package com.ryaneid.atlascraft.nativev2.widget
 import java.util.Calendar
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetStatusTest {
     @Test
-    fun switchesMascotAcrossTheDayAndPrioritizesStreakRisk() {
-        fun mood(hour: Int, streak: Int = 0) = widgetStatus("Ryan", hour, streak, false, false, false, false, 0).mood
-        val moods = listOf(MascotMood.SLEEPING, MascotMood.HAPPY, MascotMood.CURIOUS,
-            MascotMood.ENCOURAGING, MascotMood.IMPATIENT)
-        assertEquals(moods, listOf(5, 8, 12, 15, 18).map { mood(it) })
-        assertEquals(listOf(MascotMood.WORRIED, MascotMood.ANGRY, MascotMood.PANICKING), listOf(19, 21, 23).map { mood(it, 3) })
-        assertEquals(MascotMood.SAD, widgetStatus("Ryan", 10, 0, false, true, false, false, 0).mood)
-    }
-
-    @Test
-    fun completionSelectsPersonalizedMilestonesAndTheNextRelevantAction() {
-        val milestone = widgetStatus("Ryan", 20, 30, true, false, true, false, 2)
-        assertEquals(MascotMood.MILESTONE, milestone.mood)
-        assertEquals(WidgetRoute.REVIEW, milestone.primary)
-        assertTrue(milestone.message.contains("30") && milestone.message.contains("Ryan"))
-        assertEquals(MascotMood.PROUD, widgetStatus("Ryan", 13, 1, true, false, true, false, 0).mood)
-        assertEquals(MascotMood.EXCITED, widgetStatus("Ryan", 13, 1, true, false, false, true, 0).mood)
-        assertEquals(WidgetRoute.HOME, widgetStatus("Ryan", 13, 1, true, false, true, true, 0).primary)
+    fun dailyActivityShowsExactlyOneRelevantAction() {
+        assertEquals(WidgetPrompt("Start learning", "Daily challenge", WidgetRoute.LESSON),
+            widgetPrompt(false, false, false, false))
+        assertEquals(WidgetPrompt("Keep learning", "Daily challenge", WidgetRoute.LESSON),
+            widgetPrompt(false, true, false, false))
+        assertEquals(WidgetPrompt("Play puzzle", "Daily puzzle", WidgetRoute.PUZZLE),
+            widgetPrompt(true, false, false, false))
+        assertEquals(WidgetPrompt("Keep playing", "Daily puzzle", WidgetRoute.PUZZLE),
+            widgetPrompt(true, false, false, true))
+        assertEquals(WidgetPrompt("Explore Atlas", "Daily goals done", WidgetRoute.ATLAS),
+            widgetPrompt(true, true, true, true))
+        assertEquals(WidgetRoute.LESSON, widgetPrompt(false, false, true, false).route)
     }
 
     @Test

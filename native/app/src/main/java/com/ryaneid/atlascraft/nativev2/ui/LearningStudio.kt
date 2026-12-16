@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MasteryLevel
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
+import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeDifficulty
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
@@ -42,6 +43,9 @@ import com.ryaneid.atlascraft.nativev2.domain.StudyEvidence
 import com.ryaneid.atlascraft.nativev2.domain.confusions
 import com.ryaneid.atlascraft.nativev2.domain.coreSkills
 import com.ryaneid.atlascraft.nativev2.domain.delayedRecall
+import com.ryaneid.atlascraft.nativev2.domain.learningTrack
+import com.ryaneid.atlascraft.nativev2.domain.mixedCoreModes
+import com.ryaneid.atlascraft.nativev2.domain.LearningLevel
 import com.ryaneid.atlascraft.nativev2.domain.masteryLevel
 import com.ryaneid.atlascraft.nativev2.domain.mistakes
 import com.ryaneid.atlascraft.nativev2.domain.normalize
@@ -241,39 +245,42 @@ internal fun LearningStudio(
                 }
             }
             StudyPage.PATHS -> {
-                val routeSteps = listOf("Orient in Atlas", "Find countries", "Recall flags", "Recall capitals", "Mix the skills", "Consolidate", "Mastery check")
-                val stageMode = listOf(PracticeMode.FIND_COUNTRY, PracticeMode.FIND_COUNTRY, PracticeMode.TYPE_FLAG,
-                    PracticeMode.TYPE_ALL_CAPITALS, PracticeMode.MIXED_EXAM, PracticeMode.FIND_COUNTRY, PracticeMode.MIXED_EXAM)
-                val mastered = levels.count { (_, values) -> values.values.all { it == MasteryLevel.MASTERED } }
-                val next = visible.firstOrNull { country -> levels[country.code]?.values?.any { it != MasteryLevel.MASTERED } == true }
+                val track = learningTrack(codes, levelIds)
+                val next = track.indexOfFirst { !it.complete }
+                val dueCore = codes.any { code ->
+                    coreSkills.any { skill -> (progress["country.$code.$skill"]?.dueDay ?: Long.MAX_VALUE) <= today }
+                }
                 item {
-                    StudioCard(teal, "$region journey") {
-                        Text("$mastered of ${codes.size} countries currently mastered across all three core skills.")
-                        LinearProgressIndicator(progress = { if (codes.isEmpty()) 0f else mastered.toFloat() / codes.size }, modifier = Modifier.fillMaxWidth())
-                        if (next != null) Text("Next country to build on: ${next.name}")
-                        Text("Mastery advances on demonstrated recall, not XP or by opening a step. You can practice any step.")
+                    StudioCard(teal, "Learning track: $region") {
+                        Text(when {
+                            codes.isEmpty() -> "No countries are available in this region."
+                            next < 0 -> "All levels complete in this region."
+                            else -> "Level ${next + 1} is next. You can practice any level."
+                        })
+                        TextButton(enabled = visible.isNotEmpty(), onClick = { atlas(visible.firstOrNull()?.code) }) {
+                            Text("Study the map")
+                        }
+                        TextButton(enabled = canStart && dueCore, onClick = {
+                            start(PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS, countryCodes = codes, questionCount = 8,
+                                focus = PracticeFocus.DUE, additionalModes = mixedCoreModes))
+                        }) { Text("Review due skills") }
                     }
                 }
-                items(routeSteps.size) { index ->
-                    StudioCard(if (index % 2 == 0) forest else purple, "${index + 1}. ${routeSteps[index]}") {
-                        if (index == 0) TextButton(onClick = { atlas(next?.code) }) { Text("Explore in Atlas") }
-                        else {
-                            val practiceCodes = if (index <= 3) visible.filter {
-                                val axis = coreSkills[index - 1]
-                                levels[it.code]?.get(axis) != MasteryLevel.MASTERED
-                            }.map { it.code }.toSet() else codes
-                            val target = practiceCodes.ifEmpty { codes }
-                            val stepCount = if (index == 3) 8 else 10
-                            Text(if (practiceCodes.isEmpty()) "All countries meet this skill’s milestone. Revisit anytime."
-                                else "${target.size} countries are eligible. A short round fits this step.")
-                            TextButton(enabled = canStart && target.isNotEmpty(), onClick = {
-                                val mixed = if (stageMode[index] == PracticeMode.MIXED_EXAM)
-                                    setOf(PracticeMode.FIND_COUNTRY, PracticeMode.TYPE_FLAG, PracticeMode.CAPITAL_MATCH) else emptySet()
-                                start(PracticeConfig(stageMode[index], countryCodes = target.take(stepCount).toSet(),
-                                    questionCount = stepCount, additionalModes = mixed,
-                                    difficulty = if (index == 6) PracticeDifficulty.ADVANCED else PracticeDifficulty.STANDARD))
-                            }) { Text("Practice this step") }
-                        }
+                items(track) { stage ->
+                    val index = stage.level.ordinal
+                    StudioCard(if (index == next) forest else purple, "Level ${index + 1}: ${stage.level.label}") {
+                        val habit = if (stage.level == LearningLevel.MIXED) "with all three skills"
+                            else "with a correct independent answer"
+                        Text("${stage.cleared} of ${stage.requirement} countries $habit")
+                        LinearProgressIndicator(progress = {
+                            if (stage.requirement == 0) 0f else stage.cleared.toFloat() / stage.requirement
+                        }, modifier = Modifier.fillMaxWidth())
+                        if (stage.complete) Text("Complete")
+                        Button(enabled = canStart && stage.toPractice.isNotEmpty(), onClick = {
+                            start(PracticeConfig(stage.level.mode, countryCodes = stage.toPractice,
+                                questionCount = stage.toPractice.size * stage.level.skills.size,
+                                additionalModes = if (stage.level == LearningLevel.MIXED) mixedCoreModes else emptySet()))
+                        }) { Text("Continue level") }
                     }
                 }
             }

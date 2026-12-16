@@ -1,5 +1,17 @@
 # AtlasCraft 2.0 verification
 
+## Current review candidate
+
+Unpushed local review changes on top of `91f2145`. The results here supersede older claims where they conflict. The staging APK is not the final ARM64 build.
+
+- **Offline Android:** 17 instrumentation tests passed on the disposable API 37 emulator. The pinch check initially targeted the clipped map from the outgoing screen. It now waits for the full-size viewport; pinch, drag, and fit passed three targeted runs plus the full suite. Both the geography data and hit rules are unchanged by this test adjustment.
+- **Build:** staging debug and instrumentation APKs compiled, debug lint ran, and the JVM reports had 46 tests with zero failures or errors. The legacy build, lint, and tests also passed locally before the Android test adjustment. Final release lint, compilation, and tests must still be repeated on the exact reviewed source.
+- **Compact geography:** the focused Himalayas map occupied 60% of screen height at 320 dp and 150% font scale. The full world control was still available; Pacific projection and practice remained reachable via Facts & practice.
+- **Widget:** lesson and puzzle links opened the intended screens offline. This does not cover launcher host resizing, live widget refresh, or physical reminder delivery.
+- **Performance:** two matched Atlas pans improved from 30.8/30.9 to 36.6/36.6 compositor FPS after simplifying only the rendered outline at appropriate zoom levels. The emulator still misses the 60 FPS target. The separate 3D terrain and landmark prototype recorded 38.7 compositor FPS during an Everest orbit; it is not integrated into the release.
+- **Distribution:** no final push, public release, or signed Desktop APK for this candidate. Owner review comes first, then both GitHub workflows on the exact SHA. The Country Trainer HTML matches the pinned map importer hash, but neither its source text nor the original import commit names a redistribution source or terms for the background geometry.
+
+
 ## Native 2.1 candidate acceptance
 
 This section supersedes status statements in the historical reports below. Starting checkpoint: `5160056924ce1a6bbd6a719803163d25df35a6dd`, confirmed as live `origin/main` before work. This candidate retains the original native package, the 197-country roster, flags, and map asset bytes. The prior goal and eight reference images were available on the development computer; screenshot acceptance is not exhaustive.
@@ -142,3 +154,30 @@ A fresh source rebuild on the laptop did not finish in this handoff. Offline Gra
 ### Final CI and screen checks for this checkpoint
 
 Both linked GitHub runs completed successfully for `088ec123abbc64617f6889190d4a38c34ec6981b`. I exercised the four tabs at 320 dp with 150% text and checked Atlas in standard-font landscape. These are representative screen checks, not a full TalkBack or accessibility audit. The lesson route from a cold start and the puzzle route from a warm app both reached the intended screens offline. A real launcher notification and the complete widget state/size sweep still need a phone and launcher check. The normal Graphify launcher still fails on this Windows setup, so the earlier graph index is not evidence for this checkpoint.
+
+## Expedition, learning track, and featured puzzle
+
+The sections above describe historical builds, not this Android candidate. Current verification targets are:
+
+- Source audit: all 197 countries have at least one sourced target in their country guide. The metadata includes 1,270 UNESCO properties across 173 of those countries plus 29 individually reviewed records, including the 24 gap countries. The UNESCO field extract is separately licensed CC BY-SA 4.0; no UNESCO media is packaged.
+- Engine smoke: the exact packed game passes headless route and input checks. Render inspection covers twelve compact screens (eleven detailed 3D visits and the opening map). Other destinations have a sourced map view rather than a fake model.
+- Android QA: whole-atlas zoom thresholds, country-guide links, one-tap widget at launcher and while running, offline end-to-end game creation, a five-guess cap with duplicate-country protection and cross-process resume, dedicated puzzle streak, optional practice isolation, and learning-level unlocks. Retest against the current candidate; prior widget and renderer scores do not certify a new build.
+- Data and upgrades: Room v9 adds one field for guesses; the existing ID, past attempts, and signing workflow are unchanged. Instrumentation checks schemas v1 through v8 and both current and legacy backup imports. Do not bypass an Android signature mismatch by uninstalling a real installation.
+
+Use `node native/tools/audit-catalog.mjs`, the Android workflow, and the serial-guarded `verify-launcher-widget.py` / `verify-daily-puzzle.py` tools. GPU performance on a physical phone, notifications, the complete launcher-size matrix, and original reference map redistribution provenance remain distinct release gates.
+
+## AtlasCraft 2.2 acceptance boundary
+
+- Native game candidate keeps existing package, local saves and four main tabs.
+  The offline Atlas includes 197 country guides, 1,270 licensed heritage sites,
+  1,209 Smithsonian volcano references and measured regional terrain. Regional
+  terrain is not a building model. Eleven authored expeditions have their own scenes.
+- One five-guess puzzle has a separate streak. Three optional practice challenges,
+  regional learning levels and one-action widget do not require a network.
+- Previous exact Windows stage passed 17 offline emulator tests, including
+  the disposable test build. Separate launcher and five-guess restart checks
+  were verified before the final candidate. Test later changes separately.
+- Renderer smoke and desktop visual QA are not an Android app runtime or device
+  test. Real TalkBack, physical upgrade and notifications still require acceptance.
+- Keep original release signing identity on the owner’s Windows machine. Only
+  sign the exact green GitHub revision. Public map redistribution remains unresolved.

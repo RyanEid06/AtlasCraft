@@ -117,6 +117,8 @@ class BackupStoreTest {
             val evidence = payload.getJSONObject("tables").getJSONObject("skill_review")
             assertEquals("questionMode", evidence.getJSONArray("fields").remove(10))
             evidence.getJSONArray("rows").getJSONArray(0).remove(10)
+            val sessions = payload.getJSONObject("tables").getJSONObject("practice_session").getJSONArray("fields")
+            assertEquals("puzzleWrongGuesses", sessions.remove(sessions.length() - 1))
             val legacy = payload.toString()
             val checksum = MessageDigest.getInstance("SHA-256").digest(legacy.toByteArray())
                 .joinToString("") { "%02x".format(it) }
@@ -188,7 +190,7 @@ class BackupStoreTest {
             val preview = reader.preview(bytes.inputStream())
             assertEquals(days, preview.roundCount)
             assertEquals(sets, preview.setCount)
-            assertEquals(8, preview.schema)
+            assertEquals(9, preview.schema)
             assertEquals(days * attemptsPerDay, preview.attempts)
             assertTrue(reader.restore(preview))
             assertEquals(days, target.practice().history().first().size)

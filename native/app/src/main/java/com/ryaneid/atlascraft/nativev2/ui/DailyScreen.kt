@@ -1,5 +1,7 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
+import com.ryaneid.atlascraft.nativev2.data.isFeaturedPuzzleSnapshot
+import com.ryaneid.atlascraft.nativev2.data.questionSnapshot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,25 +35,32 @@ fun DailyScreen(
     features: List<GeographyFeature>, loadGeography: () -> Unit, onAdvance: (DailyAssignment) -> Unit,
     start: (DailyAssignment) -> Unit, resume: (String?) -> Unit, shelve: () -> Unit,
     back: () -> Unit, startLearning: () -> Unit, rewardXp: Int?, replay: (String) -> Unit,
+    featuredStreak: Int = 0, openExtras: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         TextButton(onClick = back) { Text("Back to Home") }
+        if (kind == DailyKind.PUZZLE) {
+            Text("Puzzle streak: $featuredStreak ${if (featuredStreak == 1) "day" else "days"}",
+                style = MaterialTheme.typography.titleMedium)
+        }
         if (assignment == null) {
             Text(if (busy || message == null) "Opening today’s assignment…" else message)
-            if (kind == DailyKind.PUZZLE && !busy && message != null) {
+            if (kind == DailyKind.EXTRAS && !busy && message != null) {
                 Button(onClick = startLearning) { Text("Start learning") }
             }
             return@Column
         }
+        val featured = remember(assignment.questions) { isFeaturedPuzzleSnapshot(assignment.questions) }
         if (assignment.endedAt != null) {
             Text("Completed · ${assignment.correct} of ${assignment.total} correct")
             if (rewardXp != null) Text("$rewardXp XP earned")
             assignment.sessionId?.let { id ->
                 TextButton(onClick = { replay(id) }, enabled = !busy && run?.done != false) { Text("Review this round") }
             }
+            openExtras?.let { TextButton(onClick = it) { Text("Practice challenges") } }
             return@Column
         }
         if (run?.done == false && run.row.id != assignment.sessionId) {
@@ -110,7 +119,9 @@ fun DailyScreen(
             Text("This lesson item is unavailable.")
         } else {
             Text(when {
-                kind == DailyKind.PUZZLE -> "Recall geography you’ve already studied."
+                kind == DailyKind.PUZZLE && featured -> "Find the country in five guesses. Solve it to keep your puzzle streak going."
+                kind == DailyKind.PUZZLE -> "This saved puzzle uses the previous practice format."
+                kind == DailyKind.EXTRAS -> "Optional practice from topics you've studied. No effect on your puzzle streak."
                 introductions.length() == 0 -> "Reinforce skills from your current curriculum."
                 else -> "Recall what you just studied."
             })
@@ -119,8 +130,13 @@ fun DailyScreen(
                 Text(if (count == 1) "1 question" else "$count questions")
             }
             Button(onClick = { start(assignment) }, enabled = !busy) {
-                Text(if (kind == DailyKind.PUZZLE) "Start puzzle" else "Start recall")
+                Text(when (kind) {
+                    DailyKind.PUZZLE -> "Start puzzle"
+                    DailyKind.EXTRAS -> "Start practice"
+                    DailyKind.LESSON -> "Start recall"
+                })
             }
+            openExtras?.let { TextButton(onClick = it) { Text("Practice challenges") } }
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
 import android.os.SystemClock
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.domain.Country
@@ -551,7 +554,7 @@ private fun LivePractice(
             dismissButton = { TextButton(onClick = { discard = false }) { Text("Continue") } },
         )
     }
-    RoundScoreClock(run, model)
+    if (run.questions.none { it.guessLimit > 1 }) RoundScoreClock(run, model)
     LinearProgressIndicator(progress = { run.attempts.size.toFloat() / run.row.total }, Modifier.fillMaxWidth())
     val feedback = run.feedback
     var advanceRemaining by rememberSaveable(run.row.id, run.row.position) { mutableLongStateOf(1_500L) }
@@ -604,6 +607,10 @@ private fun LivePractice(
     val question = run.question ?: return
     Text("Question ${run.row.position + 1} of ${run.row.total}", style = MaterialTheme.typography.labelLarge)
     Text(question.prompt, style = MaterialTheme.typography.titleLarge)
+    if (question.guessLimit > 1 && feedback == null) {
+        val remaining = question.guessLimit - run.wrongPuzzleGuesses.size
+        Text(if (remaining == 1) "1 guess left" else "$remaining guesses left")
+    }
     if (question.clues.isNotEmpty()) {
         var reveal by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(1) }
         val shown = if (run.row.guided) maxOf(2, reveal) else 1
@@ -623,6 +630,10 @@ private fun LivePractice(
         CountryFlag(code, Modifier.fillMaxWidth().heightIn(max = 120.dp), description = "Flag in the question")
     }
     val map = question.mode.answerKind == PracticeAnswerKind.MAP
+    val showFeedbackBeforeMap = map || question.locations.isNotEmpty() || question.highlightedCode != null
+    if (feedback != null && showFeedbackBeforeMap) {
+        PracticeAnswerFeedback(run, feedback, busy, model::next, bringActionIntoView = true)
+    }
     if (question.locations.isNotEmpty()) {
         LaunchedEffect(Unit) { loadMap() }
         geography.geometry?.let { geometry ->
@@ -659,13 +670,14 @@ private fun LivePractice(
                         correct = if (feedback == null) null else if (question.mode == PracticeMode.NEIGHBOR) question.answer
                             else question.subjectId,
                         incorrect = feedback?.submitted?.takeIf { map && !feedback.correct },
+                        missed = run.wrongPuzzleGuesses.toSet(),
                     ),
                     onSelect = { if (map && feedback == null && !busy) model.submit(it, sound) },
                 )
             }
         } ?: Text(if (geography.failed) "The map couldn’t open" else "Opening the map…")
     }
-    if (map && feedback == null && !run.row.guided) {
+    if (map && feedback == null && !run.row.guided && question.guessLimit == 1) {
         TextButton(enabled = !busy, onClick = model::enableQuestionHint) { Text("Hint") }
     }
     if (feedback == null) {
@@ -692,28 +704,32 @@ private fun LivePractice(
                 Button(enabled = !busy && input.isNotBlank(), onClick = submitAnswer) { Text("Check answer") }
             }
             PracticeAnswerKind.MAP -> {
-                var showAnswers by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
-                var query by rememberSaveable(run.row.id, run.row.position) { mutableStateOf("") }
-                TextButton(onClick = { showAnswers = !showAnswers }) {
-                    Text(if (showAnswers) "Hide country choices" else "Choose from country list")
-                }
-                if (showAnswers) {
-                    val scope = remember(run.row.scopeKeys) { decodeScopes(run.row.scopeKeys) }
-                    val matches = remember(countries, scope, query) {
-                        val term = normalize(query)
-                        countries.filter { c -> (scope.isEmpty() || scope.any(c::inScope)) &&
-                            (normalize(c.name).contains(term) ||
-                                c.aliases.any { normalize(it).contains(term) }) }.sortedBy { it.name }
+                if (question.guessLimit > 1) {
+                    Text("Tap a country on the map. Pinch to zoom.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    var showAnswers by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
+                    var query by rememberSaveable(run.row.id, run.row.position) { mutableStateOf("") }
+                    TextButton(onClick = { showAnswers = !showAnswers }) {
+                        Text(if (showAnswers) "Hide country choices" else "Choose from country list")
                     }
-                    OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(),
-                        label = { Text("Search country choices") }, singleLine = true)
-                    if (matches.isEmpty()) Text("No country matches.")
-                    if (matches.size > 16) Text("Showing the first 16 matches. Search to narrow the list.")
-                    matches.take(16).forEach { option ->
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
-                            onClick = { model.submit(option.code, sound) },
-                        ) { Text(option.name) }
+                    if (showAnswers) {
+                        val scope = remember(run.row.scopeKeys) { decodeScopes(run.row.scopeKeys) }
+                        val matches = remember(countries, scope, query) {
+                            val term = normalize(query)
+                            countries.filter { c -> (scope.isEmpty() || scope.any(c::inScope)) &&
+                                (normalize(c.name).contains(term) ||
+                                    c.aliases.any { normalize(it).contains(term) }) }.sortedBy { it.name }
+                        }
+                        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(),
+                            label = { Text("Search country choices") }, singleLine = true)
+                        if (matches.isEmpty()) Text("No country matches.")
+                        if (matches.size > 16) Text("Showing the first 16 matches. Search to narrow the list.")
+                        matches.take(16).forEach { option ->
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
+                                onClick = { model.submit(option.code, sound) },
+                            ) { Text(option.name) }
+                        }
                     }
                 }
             }
@@ -755,27 +771,47 @@ private fun LivePractice(
                 }
             }
         }
-        TextButton(enabled = !busy, onClick = { model.submit(null, sound) }) { Text("Skip question") }
-    } else {
-        val positive = Color(0xFF0B765A)
-        Card(colors = CardDefaults.cardColors(containerColor = if (feedback.correct) Color(0xFFE1F5EC)
-            else MaterialTheme.colorScheme.errorContainer)) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                val title = when {
-                    feedback.correct && run.row.mode == PracticeMode.DAILY_REPLAY.name -> "Correct"
-                    feedback.correct -> "Correct · ${feedback.points} points"
-                    feedback.submitted == null -> "Skipped"
-                    else -> "Incorrect"
-                }
-                Text(title, style = MaterialTheme.typography.titleMedium,
-                    color = if (feedback.correct) positive else MaterialTheme.colorScheme.onErrorContainer)
-                if (!feedback.correct) feedback.submitted?.let { Text("Your answer · $it") }
-                Text("Answer · ${feedback.expected}")
-                if (run.row.guided) Text("Practiced with a hint")
-            }
+        TextButton(enabled = !busy, onClick = { model.submit(null, sound) }) {
+            Text(if (question.guessLimit > 1) "Give up" else "Skip question")
         }
-        Button(enabled = !busy, onClick = model::next, modifier = Modifier.fillMaxWidth()) {
-            Text(if (run.row.position + 1 == run.row.total) "See results" else "Next question")
+    } else if (!showFeedbackBeforeMap) {
+        PracticeAnswerFeedback(run, feedback, busy, model::next)
+    }
+}
+
+@Composable
+private fun PracticeAnswerFeedback(
+    run: PracticeRun,
+    feedback: PracticeAttemptRow,
+    busy: Boolean,
+    next: () -> Unit,
+    bringActionIntoView: Boolean = false,
+) {
+    val positive = Color(0xFF0B765A)
+    Card(colors = CardDefaults.cardColors(containerColor = if (feedback.correct) Color(0xFFE1F5EC)
+        else MaterialTheme.colorScheme.errorContainer)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            val title = when {
+                feedback.correct && run.row.mode == PracticeMode.DAILY_REPLAY.name -> "Correct"
+                feedback.correct -> "Correct · ${feedback.points} points"
+                feedback.submitted == null -> "Skipped"
+                else -> "Incorrect"
+            }
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                color = if (feedback.correct) positive else MaterialTheme.colorScheme.onErrorContainer)
+            if (!feedback.correct) feedback.submitted?.let { Text("Your answer · $it") }
+            Text("Answer · ${feedback.expected}")
+            if (run.row.guided) Text("Practiced with a hint")
+        }
+    }
+    val advance = remember { BringIntoViewRequester() }
+    Button(enabled = !busy, onClick = next, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(advance)) {
+        Text(if (run.row.position + 1 == run.row.total) "See results" else "Next question")
+    }
+    LaunchedEffect(run.row.id, run.row.position, bringActionIntoView) {
+        if (bringActionIntoView) {
+            delay(90)
+            advance.bringIntoView()
         }
     }
 }

@@ -1,12 +1,16 @@
 # AtlasCraft - World Geography
 
-AtlasCraft 2.1 is the native offline Android geography trainer (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
+AtlasCraft 2.2 is an offline Android geography game (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
 
 The Atlas has bundled flags, flashcards, two-country comparison and country and physical geography reference views. The Rivers collection pairs its directory with projected river courses. Saved sets, set history, daily learning and local reminders remain available. Progress includes a mastery map, mistake notebook, learning paths and measured recall summaries. Optional English pronunciation uses an installed offline Android voice only.
 
+The **Daily Puzzle** gives you up to five map guesses and its own solve streak. Three optional practice challenges draw on studied material without affecting that streak. The learning track leads from orientation through map, flag, capital and mixed recall. The home-screen widget has one action and resumes available play.
+
+Zoom into the Atlas to reveal landmarks and physical features. Guides cover all 197 countries and 11 detailed offline 3D expeditions. Thousands of other reference points use coarse measured regional terrain, not individual landmark models. See the [expedition sources and build notes](native/expedition/README.md).
+
 ### Build, test and update
 
-Build the Android app with JDK 21 and Android SDK/Build Tools 36.
+Build with JDK 21 and Android SDK/Build Tools 36. For the full game, use the [pinned Godot integration](native/expedition/README.md) and the ARM64 phone or x86-64 emulator target.
 
 ```powershell
 .\android\gradlew.bat -p native :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest

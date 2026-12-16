@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.Country
@@ -101,6 +104,10 @@ fun GeographyDirectory(
                             }
                         }
                     }
+                    if (selected == "Volcanoes" || selected == "Holocene volcano reference") {
+                        Text("Featured volcanoes and geological reference points. Not live eruption status.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     Text(when (matches.size) {
                         0 -> "No matches"
                         1 -> "1 feature"
@@ -132,7 +139,9 @@ fun GeographyDirectory(
 @Composable
 fun GeographyDetails(
     feature: GeographyFeature?, map: MapContent, countries: List<Country>, loadMap: () -> Unit, back: () -> Unit,
-    studied: Boolean, study: () -> Unit, practice: () -> Unit,
+    studied: Boolean, study: () -> Unit, practice: () -> Unit, explore: (() -> Unit)? = null,
+    exploreLabel: String = "Explore in 3D",
+    catalogueLoaded: Boolean = false, catalogueFailed: Boolean = false, retryCatalogue: () -> Unit = {},
 ) {
     var pacific by rememberSaveable(feature?.id) { mutableStateOf(false) }
     var showFacts by rememberSaveable(feature?.id) { mutableStateOf(false) }
@@ -140,16 +149,33 @@ fun GeographyDetails(
     if (feature == null) {
         Column(Modifier.padding(16.dp)) {
             TextButton(onClick = back) { Text("Back to Geography") }
-            Text("Opening geographic feature.")
+            when {
+                catalogueFailed -> {
+                    Text("The geography catalog couldn’t open.")
+                    OutlinedButton(onClick = retryCatalogue) { Text("Retry geography catalog") }
+                }
+                catalogueLoaded -> Text("This place wasn’t found in the bundled atlas.")
+                else -> Text("Opening geographic feature.")
+            }
         }
         return
     }
+    val window = LocalConfiguration.current
+    val compactMap = window.screenWidthDp < 360 || window.screenHeightDp < 480 ||
+        (window.screenWidthDp < 440 && LocalDensity.current.fontScale > 1.25f)
     val terrain = feature.category in setOf("Mountain ranges", "Mountain peaks", "Volcanoes", "Deserts")
     val water = feature.category in setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls")
+    val referenceVisit = feature.catalogOnly || feature.category in setOf("World Heritage", "Landmarks", "Polar regions")
+    val uriHandler = LocalUriHandler.current
+    var failedSource by remember(feature.id) { mutableStateOf(false) }
     val source = when {
         feature.category == "Wonders" && feature.collection?.startsWith("Seven Wonders of the Ancient") == true -> "National Geographic"
         feature.category == "Wonders" -> "New7Wonders Foundation"
-        feature.category == "Volcanoes" -> "Smithsonian Global Volcanism Program"
+        feature.category == "Volcanoes" -> if (feature.source?.contains("usgs.gov") == true)
+            "U.S. Geological Survey" else "Smithsonian Global Volcanism Program"
+        feature.category == "Landmarks" -> "Official landmark sources"
+        feature.category == "World Heritage" -> "UNESCO DataHub • World Heritage List • CC BY-SA 4.0"
+        feature.category == "Polar regions" -> "NOAA ETOPO 2022"
         feature.category == "Waterfalls" -> when (feature.id) {
             "waterfall-niagara" -> "Canadian Geographical Names Database"
             "waterfall-yosemite" -> "U.S. Geological Survey"
@@ -161,20 +187,26 @@ fun GeographyDetails(
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = back) { Text("Back to Geography") }
-            TextButton(onClick = { showFacts = !showFacts }) { Text(if (showFacts) "Focused map" else "Facts & practice") }
+            TextButton(onClick = back) { Text(if (compactMap) "Back" else "Back to Geography") }
+            TextButton(onClick = { showFacts = !showFacts }) {
+                Text(if (showFacts) "Focused map" else if (referenceVisit) "Site details" else "Facts & practice")
+            }
         }
         Text(feature.name, style = MaterialTheme.typography.titleLarge)
         Text(listOfNotNull(feature.category, feature.region).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
         if (!showFacts) {
             val geometry = map.geometry
             if (geometry != null) GeographyMap(geometry, countries, feature.maps[if (pacific) 1 else 0], pacific,
-                river = water, terrain = terrain, modifier = Modifier.weight(1f).fillMaxWidth(), showOverviewControl = true)
+                river = water, terrain = terrain, modifier = Modifier.weight(1f).fillMaxWidth(),
+                showOverviewControl = true, animateFocus = true)
             else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
             else Text("Opening the focused map.")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = pacific, onClick = { pacific = !pacific }, label = { Text("Pacific projection") })
-                TextButton(onClick = practice) { Text("Practice this item") }
+            if (explore != null) TextButton(onClick = explore) { Text(exploreLabel) }
+            if (!compactMap) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = pacific, onClick = { pacific = !pacific }, label = { Text("Pacific projection") })
+                    if (!referenceVisit) TextButton(onClick = practice) { Text("Practice this item") }
+                }
             }
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
@@ -190,10 +222,28 @@ fun GeographyDetails(
                         Text(if (feature.maps.first().path.isNotBlank()) "Map: generalized outline for study, not an exact boundary."
                             else "Map: representative point, not a full outline.")
                         Text("Source: $source", style = MaterialTheme.typography.bodySmall)
+                        feature.source?.takeIf { it.startsWith("https://") }?.let { url ->
+                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
+                                Text("Open source (internet)")
+                            }
+                        }
+                        feature.coordinateSource?.takeIf { it.startsWith("https://") && it != feature.source }?.let { url ->
+                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
+                                Text("Open map reference (internet)")
+                            }
+                        }
+                        if (failedSource) Text("No app could open this source.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                TextButton(onClick = study, enabled = !studied) { Text(if (studied) "Studied" else "Mark studied") }
-                TextButton(onClick = practice) { Text("Practice this item") }
+                if (explore != null) TextButton(onClick = explore) { Text(exploreLabel) }
+                if (compactMap) {
+                    FilterChip(selected = pacific, onClick = { pacific = !pacific },
+                        label = { Text("Pacific projection") })
+                }
+                if (!referenceVisit) {
+                    TextButton(onClick = study, enabled = !studied) { Text(if (studied) "Studied" else "Mark studied") }
+                    TextButton(onClick = practice) { Text("Practice this item") }
+                }
             }
         }
     }

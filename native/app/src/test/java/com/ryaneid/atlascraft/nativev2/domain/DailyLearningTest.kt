@@ -27,21 +27,39 @@ class DailyLearningTest {
     fun puzzleAvoidsYesterdayWhenAlternativesExistAndRetainsDueSkills() {
         val bank = List(12) { index -> lebanon.copy(code = "T$index", name = "Country $index", capital = "Capital $index") }
         val exposed = bank.map { "country.${it.code}.flag" }.toSet()
-        val before = dailyContent(DailyKind.PUZZLE, 10, 3, bank, exposed, emptyMap()).questions.map { it.skillId }.toSet()
+        val before = dailyPracticeChallenges(10, bank, exposed, emptyMap()).map { it.skillId }.toSet()
+        assertEquals(3, before.size)
         val due = before.first()
-        val next = dailyContent(DailyKind.PUZZLE, 11, 3, bank, exposed,
-            mapOf(due to RecallState(dueDay = 11)), previousSkills = before).questions
+        val next = dailyPracticeChallenges(11, bank, exposed,
+            mapOf(due to RecallState(dueDay = 11)), previousSkills = before)
         assertEquals(setOf(due), next.map { it.skillId }.toSet().intersect(before))
     }
 
     @Test
     fun puzzleOnlyUsesExposedSkillsAndPrefersOverdueRecall() {
-        assertTrue(dailyContent(DailyKind.PUZZLE, 10L, 3, countries, emptySet(), emptyMap()).questions.isEmpty())
+        assertTrue(dailyPracticeChallenges(10L, countries, emptySet(), emptyMap()).isEmpty())
         val due = "country.JP.capital"
         val exposed = setOf("country.LB.capital", due)
-        val puzzle = dailyContent(DailyKind.PUZZLE, 10L, 3, countries, exposed,
+        val puzzle = dailyPracticeChallenges(10L, countries, exposed,
             mapOf(due to RecallState(dueDay = 9L)))
-        assertEquals(listOf(due, "country.LB.capital"), puzzle.questions.map { it.skillId })
+        assertEquals(listOf(due, "country.LB.capital"), puzzle.map { it.skillId })
+    }
+
+    @Test
+    fun featuredPuzzleHasOneCountryAndFiveTriesEvenForNewPlayers() {
+        val first = dailyContent(DailyKind.PUZZLE, 10L, 10, countries, emptySet(), emptyMap())
+        assertEquals(first, dailyContent(DailyKind.PUZZLE, 10L, 1, countries, emptySet(), emptyMap()))
+        assertEquals(PracticeMode.FIND_COUNTRY, first.questions.single().mode)
+        assertEquals(5, first.questions.single().guessLimit)
+    }
+
+    @Test
+    fun countryPuzzleCountsDistinctChoicesAndEndsOnFifthMiss() {
+        val used = listOf("LB", "JP", "FR", "IT")
+        assertEquals(MapPuzzlePick.IGNORED, classifyMapPuzzlePick(used, "LB", false, 5))
+        assertEquals(MapPuzzlePick.SOLVED, classifyMapPuzzlePick(used, "DE", true, 5))
+        assertEquals(MapPuzzlePick.FAILED, classifyMapPuzzlePick(used, "DE", false, 5))
+        assertEquals(MapPuzzlePick.TRY_AGAIN, classifyMapPuzzlePick(used.take(3), "DE", false, 5))
     }
 
     @Test
@@ -51,5 +69,15 @@ class DailyLearningTest {
         assertEquals(Streak(0, 3), activityStreak(days, 12L))
         assertEquals(Streak(1, 3), activityStreak(days, 13L))
         assertEquals(Streak(0, 0), activityStreak(emptyList(), 20L))
+    }
+
+    @Test
+    fun optionalChallengesUseThreeLearnedSkillsEvenForOneCountry() {
+        val studied = countryLessonSkills.map { "country.LB.$it" }.toSet()
+        val due = studied.associateWith { RecallState(dueDay = 8L) }
+        val questions = dailyPracticeChallenges(10L, countries, studied, due)
+        assertEquals(3, questions.size)
+        assertEquals(studied, questions.map { it.skillId }.toSet())
+        assertTrue(questions.all { it.subjectId == "LB" })
     }
 }

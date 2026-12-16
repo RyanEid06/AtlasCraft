@@ -20,6 +20,7 @@ coverage/
 *.sqlite3
 *.db
 .playwright-cli/
+__pycache__/
 
 # OS & editor files
 .DS_Store

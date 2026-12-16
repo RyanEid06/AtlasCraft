@@ -33,8 +33,13 @@ class MapGestureTest {
             // Exercise the same renderer in its non-scrolling, fully visible map viewport.
             click(awaitNode("Full screen"))
             awaitNode("Exit full screen")
-            val map = awaitNode("World country map")
-            val frame = Rect().also { map.getBoundsInScreen(it) }
+            // During navigation both the clipped directory map and the full-screen map
+            // can expose the same description. Wait for the actual gesture viewport.
+            val minHeight = instrumentation.targetContext.resources.displayMetrics.heightPixels * 0.45f
+            val map = awaitNode("World country map") { node ->
+                Rect().also(node::getBoundsInScreen).height() >= minHeight
+            }
+            val frame = Rect().also(map::getBoundsInScreen)
             val original = sample(frame)
             val centerX = frame.exactCenterX()
             val centerY = frame.exactCenterY()
@@ -53,7 +58,7 @@ class MapGestureTest {
                 centerY, centerX - half * 2.25f, centerX + half * 2.25f)
             send(down, MotionEvent.ACTION_UP, centerY, centerX - half * 2.25f)
             assertTrue("Pinch did not change the map pixels", difference(original, sample(frame)) > 30)
-            awaitNode("Tap a country to see its name")
+            awaitNode("Tap a country, or zoom in to find places.")
 
             val beforeDrag = sample(frame)
             val drag = SystemClock.uptimeMillis()
@@ -61,7 +66,7 @@ class MapGestureTest {
             for (step in 1..5) send(drag, MotionEvent.ACTION_MOVE, centerY, centerX + half * step / 3)
             send(drag, MotionEvent.ACTION_UP, centerY, centerX + half * 5 / 3)
             assertTrue("Drag did not change the map pixels", difference(beforeDrag, sample(frame)) > 30)
-            awaitNode("Tap a country to see its name")
+            awaitNode("Tap a country, or zoom in to find places.")
 
             click(awaitNode("Fit map to region"))
             var changed = difference(original, sample(frame))
@@ -167,9 +172,13 @@ class MapGestureTest {
         check(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
     }
 
-    private fun awaitNode(label: String, excludeEditable: Boolean = false): AccessibilityNodeInfo {
+    private fun awaitNode(
+        label: String,
+        excludeEditable: Boolean = false,
+        accepts: (AccessibilityNodeInfo) -> Boolean = { true },
+    ): AccessibilityNodeInfo {
         repeat(80) {
-            val node = automation.rootInActiveWindow?.find(label, excludeEditable)
+            val node = automation.rootInActiveWindow?.find(label, excludeEditable, accepts)
             if (node != null) return node
             SystemClock.sleep(250)
         }
@@ -183,10 +192,16 @@ class MapGestureTest {
         error("Map UI did not show $label. Visible: ${visible.take(24)}")
     }
 
-    private fun AccessibilityNodeInfo.find(label: String, excludeEditable: Boolean = false): AccessibilityNodeInfo? {
-        if ((!excludeEditable || !isEditable) && (text?.toString() == label || contentDescription?.toString() == label)) return this
+    private fun AccessibilityNodeInfo.find(
+        label: String,
+        excludeEditable: Boolean = false,
+        accepts: (AccessibilityNodeInfo) -> Boolean = { true },
+    ): AccessibilityNodeInfo? {
+        if (isVisibleToUser && (!excludeEditable || !isEditable) &&
+            (text?.toString() == label || contentDescription?.toString() == label) && accepts(this)
+        ) return this
         for (index in 0 until childCount) {
-            getChild(index)?.find(label, excludeEditable)?.let { return it }
+            getChild(index)?.find(label, excludeEditable, accepts)?.let { return it }
         }
         return null
     }

@@ -18,6 +18,7 @@ data class TerritoryDetails(
 data class GeographyData(
     val year: Int, val currencyDate: String, val countries: Map<String, CountryStatistics>,
     val territories: Map<String, TerritoryDetails>, val features: List<GeographyFeature>,
+    val heritageByCountry: Map<String, List<GeographyFeature>> = emptyMap(),
 )
 
 class GeographyCatalog(private val assets: AssetManager) {
@@ -44,11 +45,50 @@ class GeographyCatalog(private val assets: AssetManager) {
         val peaks = assets.open("highest-peaks.json").bufferedReader().use { JSONArray(it.readText()) }
             .features().associateBy { it.id }
         val landforms = assets.open("curated-landforms.json").bufferedReader().use { JSONArray(it.readText()) }
+        val volcanoes = assets.open("volcano-reference.json").bufferedReader().use {
+            JSONObject(it.readText()).getJSONArray("features").features()
+        }
+        val visits = assets.open("places-to-visit.json").bufferedReader().use { JSONArray(it.readText()) }
+        val visitFeatures = List(visits.length()) { visits.getJSONObject(it) }
+            .filter { it.has("maps") }
+            .map { place -> JSONObject().apply {
+                put("id", reviewedVisitId(place.textOrNull("focus"), place.getString("code")))
+                put("name", place.getString("label"))
+                put("category", "Landmarks")
+                put("region", place.getString("country"))
+                put("source", place.getString("sourceUrl"))
+                put("coordinateSource", place.textOrNull("coordinateSource"))
+                put("fact", place.getString("fact"))
+                put("maps", place.getJSONArray("maps"))
+            } }
         val raw = canonicalFeatures(data.getJSONArray("features").features())
         val rawIds = raw.mapTo(mutableSetOf()) { it.id }
-        val items = raw.map { feature -> peaks[feature.id]?.copy(maps = feature.maps) ?: feature } +
-            peaks.values.filterNot { it.id in rawIds } + wonders.features() + landforms.features()
-        return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items)
+        val heritageRows = assets.open("world-heritage.json").bufferedReader().use {
+            JSONObject(it.readText()).getJSONArray("features")
+        }
+        val heritageSites = List(heritageRows.length()) { heritageRows.getJSONObject(it) }
+        val heritage = JSONArray(heritageSites.map { row ->
+            row.apply {
+                put("category", "World Heritage")
+                put("source", "https://whc.unesco.org/en/list/${getString("id").removePrefix("heritage-")}/")
+                val reference = if (getBoolean("shared")) " The pin marks one reference point of this shared site and may lie in another country." else ""
+                put("fact", "Inscribed in ${getInt("year")} on the UNESCO World Heritage List.$reference")
+            }
+        }).features()
+        val byCountry = buildMap<String, MutableList<GeographyFeature>> {
+            heritageSites.zip(heritage).forEach { (row, feature) ->
+                row.strings("codes").forEach { code -> getOrPut(code) { mutableListOf() }.add(feature) }
+            }
+        }
+        val terrainIds = assets.open("regional-terrain-sites.json").bufferedReader().use {
+            JSONObject(it.readText()).keys().asSequence().toSet()
+        }
+        val items = (raw.map { feature -> peaks[feature.id]?.copy(maps = feature.maps) ?: feature } +
+            peaks.values.filterNot { it.id in rawIds } + wonders.features() + landforms.features() +
+            JSONArray(visitFeatures).features() + heritage + volcanoes).map { feature ->
+            if (feature.id in terrainIds) feature.copy(hasRegionalRelief = true) else feature
+        }
+        return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items, byCountry)
     }
 
     private fun JSONArray.features() = List(length()) { index ->
@@ -71,11 +111,15 @@ class GeographyCatalog(private val assets: AssetManager) {
                 collection = row.textOrNull("collection"),
                 fact = row.textOrNull("fact"),
                 source = row.textOrNull("source"),
+                coordinateSource = row.textOrNull("coordinateSource"),
+                catalogOnly = row.optBoolean("catalogOnly"),
             )
     }
 }
 
 private fun JSONObject.textOrNull(name: String): String? = if (isNull(name)) null else getString(name)
+
+internal fun reviewedVisitId(focus: String?, code: String) = "place-${focus ?: code.lowercase()}"
 
 private fun JSONObject.strings(key: String): List<String> =
     getJSONArray(key).let { items -> List(items.length()) { items.getString(it) } }

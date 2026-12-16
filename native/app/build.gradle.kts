@@ -1,10 +1,10 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id("com.android.application") version "8.13.0"
-    id("org.jetbrains.kotlin.android") version "2.2.21"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21"
-    id("com.google.devtools.ksp") version "2.2.21-2.0.4"
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -13,15 +13,24 @@ android {
     buildToolsVersion = "36.0.0"
 
     defaultConfig {
+        if (findProject(":expedition") != null) {
+            val abi = providers.gradleProperty("atlasExpeditionAbi").getOrElse("arm64-v8a")
+            require(abi in setOf("arm64-v8a", "x86_64")) { "AtlasCraft expedition ABI must be arm64-v8a or x86_64." }
+            ndk.abiFilters += abi
+        }
         applicationId = "com.ryaneid.atlascraft.nativev2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.1"
+        versionCode = 5
+        versionName = "2.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures { compose = true }
+    if (findProject(":expedition") != null) {
+        androidResources.noCompress += "pck"
+        packaging.jniLibs.useLegacyPackaging = true
+    }
     sourceSets.getByName("androidTest").assets.srcDir("schemas")
 
     compileOptions {
@@ -35,6 +44,7 @@ kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }
 ksp { arg("room.schemaLocation", project.file("schemas").path) }
 
 dependencies {
+    if (findProject(":expedition") != null) implementation(project(":expedition"))
     implementation(platform("androidx.compose:compose-bom:2025.11.01"))
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

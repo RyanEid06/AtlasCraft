@@ -10,16 +10,31 @@ if "$a" devices | grep -q "^$serial"; then
   echo "Refusing to test against an existing emulator on $serial" >&2
   exit 1
 fi
-"$emulator" -avd atlas-ci -port 5564 -no-window -no-snapshot -no-audio -gpu swiftshader   >"$out/emulator.log" 2>&1 &
+if ! "$emulator" -list-avds | tee "$out/available-avds.txt" | grep -Fx atlas-ci; then
+  echo "The Android emulator does not recognize the atlas-ci AVD; check ANDROID_AVD_HOME and AVD creation." >&2
+  exit 1
+fi
+"$emulator" -avd atlas-ci -port 5564 -no-window -no-snapshot -no-audio -gpu swiftshader >"$out/emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-timeout 300 "$a" -s "$serial" wait-for-device
+print_boot_failure() {
+  echo "$1" >&2
+  tail -n 70 "$out/emulator.log" >&2
+  exit 1
+}
+for i in {1..150}; do
+  if ! kill -0 "$pid" 2>/dev/null; then print_boot_failure "The atlas-ci emulator exited during startup."; fi
+  if [[ "$("$a" -s "$serial" get-state 2>/dev/null)" == device ]]; then break; fi
+  sleep 2
+done
+[[ "$("$a" -s "$serial" get-state 2>/dev/null)" == device ]] || print_boot_failure "Timed out waiting for adb to see the atlas-ci emulator."
 test "$("$a" -s "$serial" emu avd name | head -n 1 | tr -d "\r")" = atlas-ci
 for i in {1..150}; do
+  if ! kill -0 "$pid" 2>/dev/null; then print_boot_failure "The atlas-ci emulator exited before Android finished booting."; fi
   if [[ "$("$a" -s "$serial" shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; then break; fi
   sleep 2
 done
-test "$("$a" -s "$serial" shell getprop sys.boot_completed | tr -d "\r")" = 1
+[[ "$("$a" -s "$serial" shell getprop sys.boot_completed | tr -d "\r")" == 1 ]] || print_boot_failure "Android on atlas-ci did not finish booting."
 "$a" -s "$serial" shell input keyevent 82
 "$a" -s "$serial" shell cmd connectivity airplane-mode enable
 "$a" -s "$serial" shell svc wifi disable

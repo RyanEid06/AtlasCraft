@@ -32,8 +32,8 @@
     "region": "United States",
     "continent": "Oceania",
     "source": "https://volcano.si.edu/volcano.cfm?vn=332010",
-    "fact": "A shield volcano on the Island of Hawaiʻi.",
-    "collection": "Notable volcanoes",
+    "fact": "An active shield volcano on Hawaiʻi. Active does not mean continuously erupting.",
+    "collection": "Active volcano examples",
     "maps": [
       [
         76.2,
@@ -45,6 +45,32 @@
       [
         608.4,
         197.5,
+        30,
+        23,
+        ""
+      ]
+    ]
+  },
+  {
+    "id": "volcano-321030",
+    "name": "Mount Rainier",
+    "category": "Volcanoes",
+    "region": "United States",
+    "continent": "North America",
+    "source": "https://www.usgs.gov/publications/volcano-hazards-mount-rainier-washington",
+    "fact": "A glacier-covered volcano that USGS describes as dormant. Dormant does not mean extinct.",
+    "collection": "Dormant volcano examples",
+    "maps": [
+      [
+        198.3,
+        109.2,
+        30,
+        23,
+        ""
+      ],
+      [
+        681.5,
+        109.2,
         30,
         23,
         ""

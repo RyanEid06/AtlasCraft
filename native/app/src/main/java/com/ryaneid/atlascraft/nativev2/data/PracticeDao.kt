@@ -52,6 +52,7 @@ data class PracticeSessionRow(
     @ColumnInfo(defaultValue = "0") val guided: Boolean = false,
     @ColumnInfo(defaultValue = "0") val abandoned: Boolean = false,
     @ColumnInfo(defaultValue = "0") val shelved: Boolean = false,
+    @ColumnInfo(defaultValue = "''") val puzzleWrongGuesses: String = "",
 )
 
 @Entity(
@@ -201,7 +202,7 @@ abstract class PracticeDao {
     @Query("SELECT * FROM daily_reward ORDER BY day DESC")
     abstract fun rewards(): Flow<List<DailyReward>>
 
-    @Query("SELECT MAX(day) FROM (SELECT day FROM daily_assignment UNION ALL SELECT day FROM daily_reward)")
+    @Query("SELECT MAX(day) FROM (SELECT day FROM daily_assignment WHERE endedAt IS NOT NULL UNION ALL SELECT day FROM daily_reward)")
     abstract suspend fun latestActivityDay(): Long?
 
     @Query("SELECT * FROM daily_assignment WHERE day = :day AND kind = :kind")
@@ -218,6 +219,16 @@ abstract class PracticeDao {
 
     @Update abstract suspend fun updateAssignment(assignment: DailyAssignment)
 
+    @Transaction
+    open suspend fun replaceUnstartedAssignment(expected: DailyAssignment, replacement: DailyAssignment): Boolean {
+        if (replacement.day != expected.day || replacement.kind != expected.kind ||
+            replacement.sessionId != null || replacement.endedAt != null) return false
+        val current = assignment(expected.day, expected.kind) ?: return false
+        if (current != expected || current.sessionId != null || current.endedAt != null) return false
+        updateAssignment(replacement)
+        return true
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     abstract suspend fun introduceSkills(skills: List<SkillIntroduction>)
 
@@ -232,6 +243,9 @@ abstract class PracticeDao {
         )
     """)
     abstract suspend fun scoredAttempts(id: String): Int
+
+    @Query("SELECT EXISTS(SELECT 1 FROM practice_attempt WHERE sessionId = :id AND submitted IS NULL)")
+    abstract suspend fun hasOmittedAttempt(id: String): Boolean
 
     @Query("SELECT * FROM practice_session WHERE id = :id AND endedAt IS NULL")
     abstract suspend fun active(id: String): PracticeSessionRow?
@@ -254,7 +268,7 @@ abstract class PracticeDao {
     @Transaction
     open suspend fun startAssignment(row: DailyAssignment, session: PracticeSessionRow): Boolean {
         val current = assignment(row.day, row.kind) ?: return false
-        if (current.sessionId != null || resumable() != null) return false
+        if (current != row || current.sessionId != null || current.endedAt != null || resumable() != null) return false
         create(session)
         updateAssignment(current.copy(sessionId = session.id))
         return true
@@ -264,7 +278,16 @@ abstract class PracticeDao {
     open suspend fun completeRound(row: PracticeSessionRow, time: ActivityTime) {
         if (active(row.id)?.shelved != false) return
         val assignment = assignmentForSession(row.id)
-        if (scoredAttempts(row.id) == 0) {
+        if (scoredAttempts(row.id) == 0 && row.puzzleWrongGuesses.isBlank()) {
+            // Give Up is a terminal failure for this puzzle, even before the first guess.
+            // Merely leaving/abandoning an untouched round has no attempt and stays restartable.
+            if (row.endedAt != null && row.correct == 0 && row.total == 1 &&
+                assignment?.kind == DailyKind.PUZZLE && assignment.endedAt == null &&
+                isFeaturedPuzzleSnapshot(assignment.questions) && hasOmittedAttempt(row.id)) {
+                update(row)
+                updateAssignment(assignment.copy(endedAt = time.instant, correct = 0, total = 1))
+                return
+            }
             update(row.copy(abandoned = true))
             assignment?.let { updateAssignment(it.copy(sessionId = null)) }
             return
@@ -282,6 +305,7 @@ abstract class PracticeDao {
         val xp = when (assignment.kind) {
             DailyKind.LESSON -> 15 + assignment.guidedCount * 3 + row.correct * 2
             DailyKind.PUZZLE -> 10 + row.correct * 3
+            DailyKind.EXTRAS -> 5
         }
         award(DailyReward("${assignment.kind}:${assignment.day}", day, time.zone, time.instant, xp))
     }

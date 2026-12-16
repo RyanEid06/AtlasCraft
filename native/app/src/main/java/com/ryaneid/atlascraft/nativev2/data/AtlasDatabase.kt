@@ -52,7 +52,7 @@ interface LearningDao {
         DailyAssignment::class, DailyReward::class,
         RestoreJournal::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
@@ -174,3 +174,12 @@ val EvidenceMigration = object : Migration(7, 8) {
         db.execSQL("ALTER TABLE skill_review ADD COLUMN questionMode TEXT")
     }
 }
+
+val PuzzleGuessesMigration = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE practice_session ADD COLUMN puzzleWrongGuesses TEXT NOT NULL DEFAULT ''")
+    }
+}
+
+internal val atlasMigrations = arrayOf(PracticeMigration, ReviewMigration, DailyMigration,
+    BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration, PuzzleGuessesMigration)

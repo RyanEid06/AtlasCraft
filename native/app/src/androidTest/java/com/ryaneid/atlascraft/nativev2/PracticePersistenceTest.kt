@@ -6,16 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ryaneid.atlascraft.nativev2.data.AtlasDatabase
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
-import com.ryaneid.atlascraft.nativev2.data.BackupMigration
-import com.ryaneid.atlascraft.nativev2.data.SessionMigration
-import com.ryaneid.atlascraft.nativev2.data.PausedRoundsMigration
-import com.ryaneid.atlascraft.nativev2.data.EvidenceMigration
+import com.ryaneid.atlascraft.nativev2.data.atlasMigrations
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
-import com.ryaneid.atlascraft.nativev2.data.DailyMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
-import com.ryaneid.atlascraft.nativev2.data.PracticeMigration
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
-import com.ryaneid.atlascraft.nativev2.data.ReviewMigration
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
@@ -71,7 +65,7 @@ class PracticePersistenceTest {
 
     @Test
     fun migratesEveryPriorSchemaAndPreservesRoundHistoryWithoutCountingDuplicateAnswers() = runBlocking {
-        for (version in 1..7) verifyMigration(version)
+        for (version in 1..8) verifyMigration(version)
     }
 
     @Test
@@ -95,6 +89,64 @@ class PracticePersistenceTest {
         }
     }
 
+
+    @Test
+    fun explicitFirstActionGiveUpEndsFeaturedPuzzleWithoutRewardButOrdinarySkipDoesNot() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val dao = db.practice()
+            val time = ActivityTime(10L, "UTC", 20L)
+            val featured = DailyAssignment(time.day, DailyKind.PUZZLE, time.zone, 1, "[]",
+                """[{"mode":"FIND_COUNTRY","guessLimit":5}]""")
+            val round = PracticeSessionRow("featured-try", null, PracticeMode.DAILY_PUZZLE.name, null,
+                "[]", featured.questions, 1, 0, 0, 0, 0, 0, 0L, 1L)
+            dao.createAssignment(featured)
+            assertTrue(dao.startAssignment(featured, round))
+            val omitted = PracticeAttemptRow(round.id, 0, "LB", "Find Lebanon", "Lebanon", null,
+                false, 0, 1L, 10L)
+            assertTrue(dao.recordAnswer(round, omitted))
+            dao.completeRound(round.copy(position = 1, endedAt = time.instant), time)
+            val result = requireNotNull(dao.assignment(time.day, DailyKind.PUZZLE))
+            assertEquals(time.instant, result.endedAt)
+            assertEquals(0, result.correct)
+            assertEquals(1, result.total)
+            assertTrue(dao.rewards().first().isEmpty())
+            assertFalse(requireNotNull(dao.session(round.id)).abandoned)
+
+            val ordinary = round.copy(id = "ordinary-try", mode = PracticeMode.FIND_COUNTRY.name)
+            dao.create(ordinary)
+            assertTrue(dao.recordAnswer(ordinary, omitted.copy(sessionId = ordinary.id)))
+            dao.completeRound(ordinary.copy(position = 1, endedAt = time.instant), time)
+            assertTrue(requireNotNull(dao.session(ordinary.id)).abandoned)
+            assertTrue(dao.rewards().first().isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unstartedAssignmentCanBeReplacedButCannotAdvanceTheSettledDayOrReplaceAnActiveRound() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AtlasDatabase::class.java).build()
+        try {
+            val dao = db.practice()
+            val legacy = DailyAssignment(100L, DailyKind.PUZZLE, "UTC", 1, "[]", "[]")
+            val revised = legacy.copy(questions = """[{"mode":"FIND_COUNTRY","guessLimit":5}]""")
+            dao.createAssignment(legacy)
+            assertEquals(null, dao.latestActivityDay())
+            assertTrue(dao.replaceUnstartedAssignment(legacy, revised))
+            assertFalse(dao.replaceUnstartedAssignment(legacy, revised))
+            val round = PracticeSessionRow("active-featured", null, PracticeMode.DAILY_PUZZLE.name, null,
+                "[]", revised.questions, 1, 0, 0, 0, 0, 0, 0L, 1L)
+            assertFalse(dao.startAssignment(legacy, round))
+            assertTrue(dao.startAssignment(revised, round))
+            assertFalse(dao.replaceUnstartedAssignment(revised, legacy))
+            assertEquals(null, dao.latestActivityDay())
+            dao.updateAssignment(revised.copy(sessionId = round.id, endedAt = 20L, correct = 1, total = 1))
+            assertEquals(100L, dao.latestActivityDay())
+        } finally {
+            db.close()
+        }
+    }
 
     private suspend fun verifyMigration(version: Int) {
         val name = "practice-test-${UUID.randomUUID()}.db"
@@ -159,7 +211,7 @@ class PracticePersistenceTest {
 
     private suspend fun withDatabase(name: String, verify: suspend (AtlasDatabase) -> Unit) {
         val db = Room.databaseBuilder(context, AtlasDatabase::class.java, name)
-            .addMigrations(PracticeMigration, ReviewMigration, DailyMigration, BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration).build()
+            .addMigrations(*atlasMigrations).build()
         try {
             verify(db)
         } finally {

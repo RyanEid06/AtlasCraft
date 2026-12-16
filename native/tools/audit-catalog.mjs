@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 const assets = new URL('../app/src/main/assets/', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(name, assets), 'utf8'));
 const countries = read('countries.json');
@@ -7,6 +8,8 @@ const map = read('reference-map.json');
 const geo = read('geography.json');
 const alternate = read('alternate-capitals.json');
 const roles = read('capital-roles.json');
+const visits = read('places-to-visit.json');
+const heritage = read('world-heritage.json');
 const ids = new Set(countries.map(({ code }) => code));
 const normalize = (s) => s.normalize('NFKD').toLowerCase().replace(/\p{M}+/gu, '').replaceAll('&', 'and').replace(/[^\p{L}\p{N}]+/gu, '');
 assert.equal(countries.length, 197);
@@ -59,9 +62,74 @@ for (const f of rivers) {
     assert(/^M[-+0-9., ML]+$/.test(shape[4]) && shape[4].includes('L'), f.id);
   }
 }
+const visitKeys = new Set();
+for (const place of visits) {
+  assert(ids.has(place.code) && place.label && place.fact && place.country, JSON.stringify(place));
+  assert(Number.isFinite(place.longitude) && Math.abs(place.longitude) <= 180);
+  assert(Number.isFinite(place.latitude) && Math.abs(place.latitude) <= 90);
+  assert.equal(new URL(place.sourceUrl).protocol, 'https:');
+  if (place.coordinateSource) assert.equal(new URL(place.coordinateSource).protocol, 'https:');
+  assert.equal(place.maps.length, 2);
+  assert(place.maps.every(([x, y, w, h, path]) => [x, y, w, h].every(Number.isFinite)
+    && w > 0 && h > 0 && path === ''));
+  if (place.focus) {
+    assert(!visitKeys.has(place.focus), place.focus);
+    visitKeys.add(place.focus);
+  }
+}
+const heritageIds = new Set();
+const heritageCountries = new Set();
+assert(heritage.license.startsWith('https://creativecommons.org/licenses/by-sa/4.0/'));
+for (const site of heritage.features) {
+  assert(/^heritage-\d+$/.test(site.id) && !heritageIds.has(site.id) && site.name, site.id);
+  heritageIds.add(site.id);
+  assert(site.codes.length > 0 && site.codes.every(code => ids.has(code)), site.id);
+  site.codes.forEach(code => heritageCountries.add(code));
+  assert(Number.isFinite(site.longitude) && Math.abs(site.longitude) <= 180);
+  assert(Number.isFinite(site.latitude) && Math.abs(site.latitude) <= 90);
+  assert.equal(site.maps.length, 2);
+  assert(site.maps.every(([x, y, w, h, path]) => [x, y, w, h].every(Number.isFinite)
+    && w > 0 && h > 0 && path === ''));
+}
+assert(heritageIds.size >= 1100 && heritageCountries.size >= 150);
+assert.deepEqual(new Set([...heritageCountries, ...visits.map(place => place.code)]), ids,
+  'Every atlas country needs at least one sourced place or heritage property.');
+const relief = read('regional-terrain-sites.json');
+const volcanoes = read('volcano-reference.json');
+for (const [id, [label, lon, lat]] of Object.entries(relief)) {
+  assert(/^[-a-z0-9]{1,90}$/.test(id) && label, id);
+  assert(Number.isFinite(lon) && Math.abs(lon) <= 180, id);
+  assert(Number.isFinite(lat) && Math.abs(lat) <= 90, id);
+}
+const anchor = (id, name, lon, lat) => assert.deepEqual(relief[id],
+  [name, +lon.toFixed(5), +lat.toFixed(5)], id);
+for (const site of heritage.features) anchor(site.id, site.name, site.longitude, site.latitude);
+for (const place of visits) anchor(`place-${place.focus ?? place.code.toLowerCase()}`,
+  place.label, place.longitude, place.latitude);
+const uniqueVolcanoes = new Set(read('curated-landforms.json')
+  .filter(site => site.category === 'Volcanoes').map(site => site.id));
+for (const site of volcanoes.features) {
+  assert(/^volcano-[1-9][0-9]{5}$/.test(site.id) && !uniqueVolcanoes.has(site.id), site.id);
+  assert(site.catalogOnly && site.category === 'Volcanoes' && site.maps.length === 2, site.id);
+  assert(site.fact.endsWith('Not current eruption status.'), site.id);
+  anchor(site.id, site.name, site.longitude, site.latitude);
+  uniqueVolcanoes.add(site.id);
+}
+assert.equal(uniqueVolcanoes.size, 1209);
+assert.equal(volcanoes.license, 'https://creativecommons.org/publicdomain/zero/1.0/');
+const grid = readFileSync(new URL('../expedition/game/regional-etopo.bin', import.meta.url));
+assert.equal(grid.subarray(0, 8).toString('ascii'), 'ATLASDEM');
+assert.equal(grid.readUInt16LE(8), 1440);
+assert.equal(grid.readUInt16LE(10), 720);
+assert.equal(grid.readFloatLE(20), 0.25);
+assert.equal(grid.length, 24 + 2 * 1440 * 720);
+assert.equal(createHash('sha256').update(grid).digest('hex'),
+  'f5105185e394781c0760e8cc44f6da313e1d572d88112f68a19af6501039df5d');
 const shared = [...capitals].filter(([, codes]) => codes.size > 1).map(([name, codes]) => [name, [...codes]]);
 console.log(JSON.stringify({ countries: ids.size, countryNamesAndAliases: names.size,
-  pacific: pacific.size, bundledRiverSegments: rivers.length,
+  pacific: pacific.size, bundledRiverSegments: rivers.length, reviewedCountryVisits: visits.length,
+  heritageSites: heritageIds.size, heritageCountries: heritageCountries.size,
+  regionalReliefReferencePoints: Object.keys(relief).length, volcanoes: uniqueVolcanoes.size,
   population: Object.values(geo.facts).filter((f) => f.population != null).length,
   landArea: Object.values(geo.facts).filter((f) => f.landKm2 != null).length,
   sharedCapitalLabels: shared }, null, 2));

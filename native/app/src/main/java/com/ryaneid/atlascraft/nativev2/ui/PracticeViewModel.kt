@@ -3,10 +3,12 @@ package com.ryaneid.atlascraft.nativev2.ui
 import android.os.SystemClock
 import android.media.AudioManager
 import android.media.ToneGenerator
-import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
+import com.ryaneid.atlascraft.nativev2.data.encodeQuestionSnapshot
+import com.ryaneid.atlascraft.nativev2.data.isFeaturedPuzzleSnapshot
+import com.ryaneid.atlascraft.nativev2.data.questionSnapshot
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
@@ -56,9 +58,6 @@ import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPoint
 import java.util.UUID
-import java.io.ByteArrayOutputStream
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,6 +72,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import com.ryaneid.atlascraft.nativev2.domain.MapPuzzlePick
+import com.ryaneid.atlascraft.nativev2.domain.classifyMapPuzzlePick
 
 data class PracticeRun(
     val row: PracticeSessionRow,
@@ -86,6 +87,7 @@ data class PracticeRun(
     val survival get() = row.mode == PracticeMode.SURVIVAL.name
     val daily get() = DailyKind.entries.any { it.mode.name == row.mode }
     val question get() = questions.getOrNull(row.position)
+    val wrongPuzzleGuesses get() = row.puzzleWrongGuesses.split(',').filter(String::isNotBlank)
     val feedback get() = attempts.firstOrNull { it.position == row.position }
     val done get() = row.endedAt != null
     val elapsedBeforeCurrentSegment get() = (row.elapsedMs - attempts.sumOf { it.responseMs }).coerceAtLeast(0L)
@@ -176,30 +178,37 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     private var pauseAfterWrite = false
     private var tones: ToneGenerator? = null
 
-    fun restore(countries: List<Country>) {
-        if (hasRestored || countries.isEmpty()) return
-        hasRestored = true
-        write {
-            dao.resumable()?.let { row ->
-                val assignment = if (DailyKind.entries.any { it.mode.name == row.mode }) dao.assignmentForSession(row.id) else null
-                if (assignment != null && assignment.day < ActivityTime.now().day) dao.update(row.copy(shelved = true))
-                else restoreRun(row, countries)
-            }
+    suspend fun restore(countries: List<Country>) {
+        if (countries.isEmpty()) return
+        while (!hasRestored) {
+            busy.first { !it }
+            if (hasRestored) return
+            if (tryWrite {
+                dao.resumable()?.let { row ->
+                    val assignment = if (DailyKind.entries.any { it.mode.name == row.mode }) dao.assignmentForSession(row.id) else null
+                    if (assignment != null && assignment.day < ActivityTime.now().day) dao.update(row.copy(shelved = true))
+                    else restoreRun(row, countries)
+                }
+                hasRestored = true
+            }) return
         }
     }
 
-    private suspend fun restoreRun(row: PracticeSessionRow, countries: List<Country>) {
+    private suspend fun restoreRun(row: PracticeSessionRow, countries: List<Country>, playing: Boolean = false) {
         val frozen = withContext(Dispatchers.Default) { restoreQuestions(row.questions, countries) }
-        val restored = PracticeRun(row, frozen, dao.answers(row.id), paused = true)
+        val restored = PracticeRun(row, frozen, dao.answers(row.id), paused = !playing)
         typingStarted = restored.attempts.isNotEmpty() || row.elapsedMs > 0
+        if (playing) stageStarted = SystemClock.elapsedRealtime()
         _run.value = restored
     }
 
-    fun resumeStored(countries: List<Country>, id: String, onStarted: () -> Unit = {}) {
+    fun resumeStored(
+        countries: List<Country>, id: String, playImmediately: Boolean = false, onStarted: () -> Unit = {},
+    ) {
         if (_run.value?.done == false) return
         write {
             val row = dao.resume(id) ?: return@write
-            restoreRun(row, countries)
+            restoreRun(row, countries, playing = playImmediately)
             onStarted()
         }
     }
@@ -225,7 +234,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         _run.value = null
         _message.value = null
         hasRestored = false
-        restore(countries)
+        viewModelScope.launch { restore(countries) }
     }
 
     fun start(countries: List<Country>, config: PracticeConfig, set: SavedPracticeSet? = null) {
@@ -269,6 +278,11 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                 if (mode in physicalModes) physicalQuestions(reference.features, selected, random,
                     countries = countries, eligibleSkills = eligible)
                 else practiceQuestions(countries, selected, random, reference, eligibleSkills = eligible)
+                    .map { question ->
+                        if (modes.size > 1 && mode == PracticeMode.TYPE_ALL_CAPITALS) {
+                            question.target?.let { question.copy(prompt = "Name a capital of ${it.name}.") } ?: question
+                        } else question
+                    }
             }
             if (modes.size == 1) {
                 val questions = banks.single()
@@ -402,24 +416,27 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
             _message.value = null
             val time = ActivityTime.now()
             val day = maxOf(time.day, dao.latestActivityDay() ?: time.day)
-            if (dao.assignment(day, kind) != null) return@write
+            val existing = dao.assignment(day, kind)
+            if (existing != null && (kind != DailyKind.PUZZLE || existing.sessionId != null ||
+                    existing.endedAt != null || isFeaturedPuzzleSnapshot(existing.questions))) return@write
             val progress = canonicalProgress.first().associate { it.skillId to it.recall }
             val exposed = exposedSkills(learning.introductions().first(), progress.keys)
             val reference = reviewReference(exposed, kind == DailyKind.LESSON && focus !in
                 setOf(DailyFocus.COUNTRIES, DailyFocus.FLAGS, DailyFocus.CAPITALS))
-            val previous = if (kind == DailyKind.PUZZLE) dao.previousAssignment(day, kind) else null
+            val previous = if (kind == DailyKind.LESSON) null else dao.previousAssignment(day, kind)
             val content = withContext(Dispatchers.Default) {
                 val previousSkills = previous?.let { last ->
                     restoreQuestions(last.questions, countries).mapTo(mutableSetOf()) { it.skillId }
                 }.orEmpty()
                 dailyContent(kind, day, goal, countries, exposed, progress, reference, previousSkills, focus)
             }
-            if (content.questions.isEmpty()) {
-                _message.value = if (kind == DailyKind.PUZZLE) "Study a topic or answer a practice question to unlock the daily puzzle."
+            if (content.questions.isEmpty() || kind == DailyKind.EXTRAS && content.questions.size < 3) {
+                _message.value = if (kind == DailyKind.EXTRAS) "Study three geography skills to unlock today's three optional challenges."
                 else "There are no eligible skills in this focus. Choose a different focus in Preferences."
                 return@write
             }
-            dao.createAssignment(DailyAssignment(day, kind, time.zone, goal,
+            val targetCount = if (kind == DailyKind.LESSON) goal else content.questions.size
+            val assignment = DailyAssignment(day, kind, time.zone, targetCount,
                 JSONArray().apply {
                     content.introductions.forEach { country ->
                         put(JSONObject().put("code", country.code).put("name", country.name).put("capital", country.capital)
@@ -434,7 +451,9 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                             .put("detail", content.questions.firstOrNull { it.skillId in skills }?.answerLabel)
                             .put("skills", JSONArray(skills)))
                     }
-                }.toString(), freezeQuestions(content.questions)))
+                }.toString(), freezeQuestions(content.questions))
+            if (existing == null) dao.createAssignment(assignment)
+            else dao.replaceUnstartedAssignment(existing, assignment)
         }
     }
 
@@ -528,6 +547,25 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
             val correct = active.typeAll || (value != null && attempt.accepts(value))
             val segmentMs = currentSegment(active)
             val responseMs = active.elapsedBeforeCurrentSegment + segmentMs
+            var wrongPuzzleGuesses = active.row.puzzleWrongGuesses
+            if (attempt.guessLimit > 1 && value != null) {
+                val wrong = active.wrongPuzzleGuesses
+                when (classifyMapPuzzlePick(wrong, value, correct, attempt.guessLimit)) {
+                    MapPuzzlePick.IGNORED -> return@write
+                    MapPuzzlePick.SOLVED -> Unit
+                    MapPuzzlePick.TRY_AGAIN, MapPuzzlePick.FAILED -> {
+                        wrongPuzzleGuesses = (wrong + value).joinToString(",")
+                        if (wrong.size + 1 < attempt.guessLimit) {
+                            val updated = active.row.copy(puzzleWrongGuesses = wrongPuzzleGuesses,
+                                elapsedMs = active.row.elapsedMs + segmentMs)
+                            dao.update(updated)
+                            stageStarted = SystemClock.elapsedRealtime()
+                            _run.value = active.copy(row = updated)
+                            return@write
+                        }
+                    }
+                }
+            }
             val replay = active.row.mode == PracticeMode.DAILY_REPLAY.name
             val points = if (replay) 0 else practicePoints(correct, active.row.streak, responseMs)
             val streak = if (correct) active.row.streak + 1 else 0
@@ -558,6 +596,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                 streak = streak,
                 bestStreak = maxOf(streak, active.row.bestStreak),
                 elapsedMs = active.row.elapsedMs + segmentMs,
+                puzzleWrongGuesses = wrongPuzzleGuesses,
                 endedAt = if (position >= active.row.total || (active.survival && !correct)) time.instant else null,
             )
             val pairs = if (replay || active.row.guided) emptyList() else
@@ -652,10 +691,18 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     fun togglePause() {
         val active = _run.value ?: return
         if (active.done || _busy.value) return
+        if (active.paused) resumePlaying() else pause()
+    }
+
+    /** Intent-based resume must never toggle an already-playing round back to pause. */
+    fun resumePlaying(): Boolean {
+        val active = _run.value ?: return false
+        if (active.done || _busy.value) return false
         if (active.paused) {
             stageStarted = SystemClock.elapsedRealtime()
             _run.value = active.copy(paused = false)
-        } else pause()
+        }
+        return true
     }
 
     fun pause() {
@@ -737,7 +784,11 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     }
 
     private fun write(operation: suspend () -> Unit) {
-        if (_busy.value) return
+        tryWrite(operation)
+    }
+
+    private fun tryWrite(operation: suspend () -> Unit): Boolean {
+        if (_busy.value) return false
         _busy.value = true
         viewModelScope.launch {
             try {
@@ -756,6 +807,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                 }
             }
         }
+        return true
     }
 }
 
@@ -802,6 +854,7 @@ private fun freezeQuestions(questions: List<PracticeQuestion>): String {
                 put("flag", question.flagCode)
                 put("skill", question.skillId)
                 put("tolerance", question.tolerance)
+                if (question.guessLimit > 1) put("guessLimit", question.guessLimit)
                 put("clues", JSONArray(question.clues))
                 put("locations", JSONArray().apply {
                     question.locations.forEach { location ->
@@ -818,26 +871,7 @@ private fun freezeQuestions(questions: List<PracticeQuestion>): String {
             })
         }
     }.toString()
-    if (json.length < 96_000) return json
-    val bytes = ByteArrayOutputStream()
-    GZIPOutputStream(bytes).use { it.write(json.toByteArray(Charsets.UTF_8)) }
-    return "gz:" + Base64.encodeToString(bytes.toByteArray(), Base64.NO_WRAP)
-}
-
-internal fun questionSnapshot(encoded: String): JSONArray {
-    if (!encoded.startsWith("gz:")) return JSONArray(encoded)
-    val compressed = Base64.decode(encoded.substringAfter(':'), Base64.NO_WRAP)
-    val output = ByteArrayOutputStream()
-    val buffer = ByteArray(8192)
-    GZIPInputStream(compressed.inputStream()).use { input ->
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (output.size() + count > 12 * 1024 * 1024) throw org.json.JSONException("Practice session exceeds the supported size")
-            output.write(buffer, 0, count)
-        }
-    }
-    return JSONArray(output.toString(Charsets.UTF_8.name()))
+    return encodeQuestionSnapshot(json)
 }
 
 private fun restoreQuestions(encoded: String, countries: List<Country>): List<PracticeQuestion> {
@@ -863,6 +897,7 @@ private fun restoreQuestions(encoded: String, countries: List<Country>): List<Pr
             skillId = entry.getString("skill"),
             clues = entry.optJSONArray("clues")?.let { clues -> List(clues.length()) { clues.getString(it) } }.orEmpty(),
             tolerance = entry.optDouble("tolerance").takeIf(Double::isFinite),
+            guessLimit = entry.optInt("guessLimit", 1).coerceIn(1, 5),
             locations = entry.optJSONArray("locations")?.let { locations ->
                 List(locations.length()) { index ->
                     val row = locations.getJSONArray(index)

@@ -62,14 +62,18 @@ class CurriculumTest {
         assertEquals(3, features.count { it.name == "Mount Olympus" })
         assertEquals(14, features.count { it.collection == "The 14 eight-thousanders" })
         assertEquals(listOf(7, 7, 7), features.filter { it.category == "Wonders" }.groupingBy { it.collection }.eachCount().values.toList())
+        val volcanoMap = features.filter { it.category == "Volcanoes" }
+        assertEquals(1_209, volcanoMap.size)
+        assertEquals(1_205, volcanoMap.count { it.catalogOnly })
+        assertTrue(volcanoMap.all { it.source?.startsWith("https://") == true })
         for ((category, mode) in listOf("Volcanoes" to PracticeMode.FIND_VOLCANO, "Waterfalls" to PracticeMode.FIND_WATERFALL)) {
-            val selection = features.filter { it.category == category }
-            assertEquals(3, selection.size)
+            val selection = features.filter { it.category == category && !it.catalogOnly }
+            assertEquals(if (category == "Volcanoes") 4 else 3, selection.size)
             assertTrue(selection.all { it.source?.startsWith("https://") == true })
             val keys = selection.map { it.id }.toSet()
             val rounds = physicalQuestions(features, PracticeConfig(mode), Random(19))
             assertEquals(keys, rounds.map { it.subjectId }.toSet())
-            assertTrue(rounds.all { it.locations.size == 3 && it.locations.all { location -> location.value in keys } })
+            assertTrue(rounds.all { it.locations.size in 2..4 && it.locations.all { location -> location.value in keys } })
         }
         assertEquals(6, features.count { it.lengthKm != null })
         assertEquals(195, data.countries.values.count { it.population != null })

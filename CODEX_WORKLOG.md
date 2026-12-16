@@ -90,3 +90,10 @@
 - Signed-release playthrough opened and completed the guided challenge and puzzle offline. The quiz clock previously invalidated the full round every 250 ms; the timer now updates only its own score line and retains the same exact elapsed limit.
 - Exposed all 222 existing Natural Earth mountain-range outlines as a dedicated Atlas category and added a distinct range quiz. Geography details open in a focused map; quiz maps can expand without adding hints. Native CI now runs the built instrumentation APK without a second dependency download, after a repeated runner-side Maven HTTP 429.
 - Signed-device QA found a map-dominated search viewport: a matching country could sit below the gesture canvas. Search now shows results immediately and restores the overview on clear. Added device scenarios for Atlas country search and the focused Himalayas view.
+
+## AtlasCraft 2.2 game candidate
+
+- Kept Kotlin/Compose, the existing app package and local learning store. Added offline Godot expeditions, sourced country visits and regional terrain, and clearer map layers by zoom.
+- Added historical Smithsonian Holocene volcano references without changing the four featured volcanoes or implying live activity. Dedicated study controls and real-world model limits are documented in the expedition notes.
+- Kept one five-guess daily puzzle and separate optional practice, four learning levels, and one launcher-widget action. Stored snapshots keep in-progress or completed legacy assignments.
+- The [native acceptance notes](native/VERIFICATION.md) distinguish renderer, compile, Android emulator and release checks. No test APK is an authorized permanent upgrade.

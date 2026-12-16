@@ -1,0 +1,11 @@
+World Heritage List (whc001), UNESCO DataHub
+https://data.unesco.org/explore/dataset/whc001/information/
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+
+AtlasCraft's world-heritage.json is an adaptation subject to that license.
+The adaptation selected English names, inscription years, listed states,
+site categories and one actual published component point. It filtered
+out records without an eligible point or atlas country, and added
+projected map coordinates. No UNESCO images, videos, or logos are included.
+The game is not affiliated with or endorsed by UNESCO.

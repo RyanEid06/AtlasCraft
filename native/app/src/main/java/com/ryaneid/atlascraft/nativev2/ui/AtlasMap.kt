@@ -2,6 +2,9 @@ package com.ryaneid.atlascraft.nativev2.ui
 
 import android.graphics.Paint
 import android.graphics.Path
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -30,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +61,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
+import com.ryaneid.atlascraft.nativev2.domain.AtlasFeatureMarker
+import com.ryaneid.atlascraft.nativev2.domain.visibleAtlasMarkers
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
@@ -70,6 +76,10 @@ import com.ryaneid.atlascraft.nativev2.domain.RiverTrace
 import com.ryaneid.atlascraft.nativev2.domain.hitRiver
 import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
 import com.ryaneid.atlascraft.nativev2.domain.markerFrame
+import com.ryaneid.atlascraft.nativev2.domain.geographyCameraFrame
+import com.ryaneid.atlascraft.nativev2.domain.mapRenderTolerance
+import com.ryaneid.atlascraft.nativev2.domain.mapRenderTolerances
+import com.ryaneid.atlascraft.nativev2.domain.simplifiedRenderRing
 
 class AtlasMapState {
     var scope by mutableStateOf("")
@@ -183,6 +193,7 @@ fun GeographyMap(
     geometry: AtlasGeometry, countries: List<Country>, overlay: GeographyShape, pacific: Boolean,
     river: Boolean = false, terrain: Boolean = false,
     modifier: Modifier = Modifier.fillMaxWidth().aspectRatio(4f / 3f), showOverviewControl: Boolean = false,
+    animateFocus: Boolean = false,
 ) {
     val scopes = if (pacific) setOf("c:Oceania") else emptySet()
     val tint = remember(countries) {
@@ -194,7 +205,8 @@ fun GeographyMap(
     }
     var frame by remember(overlay, pacific) { mutableStateOf<MapFrame?>(null) }
     ReferenceMap(geometry, scopes, tint, allowed, MapHighlights(), { frame }, { frame = it }, {},
-        modifier, overlay = overlay, waterOverlay = river, terrainOverlay = terrain, regionPicker = {
+        modifier, overlay = overlay, waterOverlay = river, terrainOverlay = terrain,
+        animateFocus = animateFocus, regionPicker = {
             if (showOverviewControl) TextButton(
                 colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surface),
                 onClick = { frame = geometry.frame(scopes) },
@@ -273,6 +285,8 @@ fun AtlasMapPanel(
     fullScreen: Boolean = false,
     startPractice: ((Country) -> Unit)? = null,
     addToSet: ((Country) -> Unit)? = null,
+    geographicFeatures: List<GeographyFeature> = emptyList(),
+    openFeature: (String) -> Unit = {},
 ) {
     val geometry = map.geometry
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -309,6 +323,15 @@ fun AtlasMapPanel(
             }
         }
         val eligible = remember(visible) { visible.mapTo(mutableSetOf()) { it.code } }
+        val pacific = geometry.usesPacific(scopes)
+        val markers = remember(geographicFeatures, pacific) {
+            geographicFeatures.mapNotNull { feature ->
+                if (feature.category !in atlasMarkerCategories) return@mapNotNull null
+                val point = feature.maps.getOrNull(if (pacific) 1 else 0)?.anchor ?: return@mapNotNull null
+                AtlasFeatureMarker(feature.id, feature.name, feature.category, point,
+                    featured = geographicExpedition(feature.id) != null, catalogOnly = feature.catalogOnly)
+            }.sortedWith(compareByDescending<AtlasFeatureMarker> { it.featured }.thenBy { it.catalogOnly }.thenBy { it.id })
+        }
         val mapSize = if (fullScreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(4f / 3f)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
@@ -320,6 +343,7 @@ fun AtlasMapPanel(
             readFrame = { state.frame }, writeFrame = { state.frame = it },
             onSelect = { state.selected = it },
             modifier = mapSize,
+            featureMarkers = markers, onFeature = openFeature,
         ) {
             var showRegions by remember { mutableStateOf(false) }
             Button(
@@ -341,7 +365,7 @@ fun AtlasMapPanel(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            if (selected == null) Text("Tap a country to see its name", Modifier.padding(vertical = 12.dp))
+            if (selected == null) Text("Tap a country, or zoom in to find places.", Modifier.padding(vertical = 12.dp))
             else {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -360,6 +384,10 @@ fun AtlasMapPanel(
         }
     }
 }
+
+private val atlasMarkerCategories = setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas",
+    "Mountain ranges", "Mountain peaks", "Volcanoes", "Waterfalls", "Deserts", "Wonders", "Cities",
+    "Landmarks", "World Heritage", "Polar regions")
 
 @Composable
 private fun mapControlColors() = ButtonDefaults.buttonColors(
@@ -386,6 +414,9 @@ private fun ReferenceMap(
     focusFrame: MapFrame? = null,
     countryTint: Map<String, Color> = emptyMap(),
     locations: List<PracticeLocation> = emptyList(),
+    animateFocus: Boolean = false,
+    featureMarkers: List<AtlasFeatureMarker> = emptyList(),
+    onFeature: (String) -> Unit = {},
     regionPicker: @Composable () -> Unit,
 ) {
     val scene = remember(geometry, scopes) { geometry.scene(scopes) }
@@ -426,11 +457,31 @@ private fun ReferenceMap(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.24f
     val colors = remember(dark) { MapColors(dark) }
     val control = rememberUpdatedState(onSelect)
+    val featureControl = rememberUpdatedState(onFeature)
+    val worldWidth = remember(geometry) { geometry.frame(emptySet()).width }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
-    fun frame(width: Int, height: Int) = (readFrame() ?: initial).fit(width.toFloat() / height)
+    val startFrame = remember(geometry, scopes, animateFocus) { if (animateFocus) geometry.frame(scopes) else null }
+    val arrival = remember(startFrame, initial) { Animatable(if (startFrame == null) 1f else 0f) }
+    var interrupted by remember(arrival) { mutableStateOf(false) }
+    LaunchedEffect(arrival, interrupted, measuredSize.width > 0) {
+        if (!interrupted && measuredSize.width > 0 && arrival.value < 1f)
+            arrival.animateTo(1f, tween(720, easing = FastOutSlowInEasing))
+    }
+    fun visibleFrame(aspect: Float): MapFrame {
+        readFrame()?.let { return it.fit(aspect) }
+        val target = initial.fit(aspect)
+        return if (startFrame != null && !interrupted && arrival.value < 1f) {
+            geographyCameraFrame(startFrame.fit(aspect), target, arrival.value)
+        } else target
+    }
+    fun frame(width: Int, height: Int) = visibleFrame(width.toFloat() / height)
+    fun chooseFrame(value: MapFrame?) {
+        if (startFrame != null && !interrupted) interrupted = true
+        writeFrame(value)
+    }
     fun zoom(factor: Float) {
         if (measuredSize.width > 0 && measuredSize.height > 0) {
-            writeFrame(frame(measuredSize.width, measuredSize.height).zoom(factor, 0.5f, 0.5f))
+            chooseFrame(frame(measuredSize.width, measuredSize.height).zoom(factor, 0.5f, 0.5f))
         }
     }
     Box(modifier.clip(RoundedCornerShape(24.dp)).background(colors.sea).onSizeChanged { measuredSize = it }) {
@@ -448,7 +499,7 @@ private fun ReferenceMap(
                         else -> "World country map"
                     }
                 }
-                .pointerInput(scene, eligible, initial, locations, rivers) {
+                .pointerInput(scene, eligible, initial, locations, rivers, featureMarkers) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         var moving = false
@@ -465,6 +516,15 @@ private fun ReferenceMap(
                             if (count == 0) {
                                 if (!moving && !pinch) {
                                     val point = current.at(down.position.x / width, down.position.y / height)
+                                    if (featureMarkers.isNotEmpty()) {
+                                        val radius = 15.dp.toPx() * current.width / width
+                                        val marker = visibleAtlasMarkers(featureMarkers, current, worldWidth, width, 54.dp.toPx())
+                                            .minByOrNull { it.point.distanceSquared(point) }
+                                        if (marker != null && marker.point.distanceSquared(point) <= radius * radius) {
+                                            featureControl.value(marker.id)
+                                            break
+                                        }
+                                    }
                                     val hit = if (rivers.isNotEmpty()) {
                                         hitRiver(rivers, point, 12.dp.toPx() * current.width / width)
                                     } else if (locations.isEmpty()) {
@@ -485,13 +545,13 @@ private fun ReferenceMap(
                                 val focus = event.calculateCentroid(useCurrent = false)
                                 val scale = event.calculateZoom()
                                 if (focus != Offset.Unspecified && scale.isFinite() && scale > 0) {
-                                    writeFrame(current.zoom(1 / scale, focus.x / width, focus.y / height)
+                                    chooseFrame(current.zoom(1 / scale, focus.x / width, focus.y / height)
                                         .pan(pan.x / width, pan.y / height))
                                 }
                             } else if (moving || pinch || moved.getDistance() > viewConfiguration.touchSlop) {
                                 val delta = if (!moving && !pinch) moved else pan
                                 moving = true
-                                writeFrame(current.pan(delta.x / width, delta.y / height))
+                                chooseFrame(current.pan(delta.x / width, delta.y / height))
                             }
                             if (moving || pinch) event.changes.forEach { it.consume() }
                         }
@@ -510,15 +570,16 @@ private fun ReferenceMap(
                                 if (scroll > 0f) 1.25f else 0.8f,
                                 change.position.x / size.width, change.position.y / size.height,
                             )
-                            writeFrame(next)
+                            chooseFrame(next)
                             change.consume()
                         }
                     }
                 },
         ) {
             if (size.width <= 0 || size.height <= 0) return@Canvas
-            val viewport = (readFrame() ?: initial).fit(size.width / size.height)
+            val viewport = visibleFrame(size.width / size.height)
             val scale = size.width / viewport.width
+            val detail = mapRenderTolerances.indexOf(mapRenderTolerance(scale))
             val border = 0.6.dp.toPx() / scale
             val dot = 3.5.dp.toPx() / scale
             val ring = 16.dp.toPx() / scale
@@ -546,12 +607,12 @@ private fun ReferenceMap(
                     // Keep source paths and hit rules exact. Avoid submitting off-screen shapes for
                     // tessellation on every drag/pinch frame. Padding retains boundary strokes.
                     for (shape in prepared.backdrop) {
-                        if (viewport.overlaps(shape.bounds, border)) paintPath(shape.path, colors.context)
+                        if (viewport.overlaps(shape.bounds, border)) paintPath(shape.atDetail(detail), colors.context)
                     }
                     for ((index, country) in scene.countries.withIndex()) {
                         val shape = prepared.countries[index] ?: continue
                         if (!viewport.overlaps(shape.bounds, border)) continue
-                        paintPath(shape.path, when {
+                        paintPath(shape.atDetail(detail), when {
                             country.code == highlights.correct || country.code in highlights.found -> colors.correct
                             country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
                             country.code == highlights.selection -> colors.selected
@@ -640,6 +701,30 @@ private fun ReferenceMap(
                         paint.textSize = 12.dp.toPx() / scale
                         target.drawText(label, point.x, point.y - (paint.ascent() + paint.descent()) / 2, paint)
                     }
+                    if (featureMarkers.isNotEmpty()) {
+                        val shown = visibleAtlasMarkers(featureMarkers, viewport, worldWidth, size.width.toInt(), 54.dp.toPx())
+                        for (marker in shown) {
+                            val (glyph, badge) = when (marker.category) {
+                                "Volcanoes" -> "V" to Color(0xFF9B4032)
+                                "Mountain ranges", "Mountain peaks" -> "▲" to Color(0xFF695279)
+                                "Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls" -> "≈" to Color(0xFF176E8E)
+                                "Deserts" -> "D" to Color(0xFF79561E)
+                                "Polar regions" -> "❄" to Color(0xFF176E8E)
+                                else -> "◆" to Color(0xFF2A6D55)
+                            }
+                            val x = marker.point.x
+                            val y = marker.point.y
+                            val radius = 9.dp.toPx() / scale
+                            fill(Color.White)
+                            target.drawCircle(x, y, radius + 1.3.dp.toPx() / scale, paint)
+                            fill(badge)
+                            target.drawCircle(x, y, radius, paint)
+                            fill(Color.White)
+                            paint.textSize = 11.dp.toPx() / scale
+                            paint.textAlign = Paint.Align.CENTER
+                            target.drawText(glyph, x, y - (paint.ascent() + paint.descent()) / 2, paint)
+                        }
+                    }
                 } finally {
                     target.restore()
                 }
@@ -652,7 +737,7 @@ private fun ReferenceMap(
         ) {
             MapButton("+", "Zoom in") { zoom(0.6f) }
             MapButton("−", "Zoom out") { zoom(1.6f) }
-            MapButton("⌂", "Fit map to region") { writeFrame(null) }
+            MapButton("⌂", "Fit map to region") { chooseFrame(null) }
         }
     }
 }
@@ -668,20 +753,25 @@ private fun MapButton(symbol: String, action: String, onClick: () -> Unit) {
     ) { Text(symbol) }
 }
 
-private data class BoundedPath(val path: Path, val bounds: MapFrame)
+private data class BoundedPath(val path: Path, val bounds: MapFrame, val simplified: List<Path>) {
+    fun atDetail(index: Int): Path = if (index < 0) path else simplified[index]
+}
 private data class PreparedMapPaths(val backdrop: List<BoundedPath>, val countries: List<BoundedPath?>)
 private data class OverlayPaths(val detail: Path?, val rivers: List<Path?>, val practice: List<Path?>)
 private val pathCache = WeakHashMap<MapScene, PreparedMapPaths>()
 
 private fun preparedPaths(scene: MapScene): PreparedMapPaths = synchronized(pathCache) {
     pathCache.getOrPut(scene) {
-        fun shape(polygon: MapPolygon) = BoundedPath(polygon.androidPath(), polygon.bounds)
+        fun shape(polygon: MapPolygon) = BoundedPath(
+            polygon.androidPath(), polygon.bounds, mapRenderTolerances.map(polygon::androidPath),
+        )
         PreparedMapPaths(scene.context.map(::shape), scene.countries.map { it.polygon?.let(::shape) })
     }
 }
 
-private fun MapPolygon.androidPath(): Path = Path().apply {
-    for (ring in rings) {
+private fun MapPolygon.androidPath(tolerance: Float = 0f): Path = Path().apply {
+    for (source in rings) {
+        val ring = simplifiedRenderRing(source, tolerance)
         val first = ring.first()
         moveTo(first.x, first.y)
         for (index in 1 until ring.size) lineTo(ring[index].x, ring[index].y)

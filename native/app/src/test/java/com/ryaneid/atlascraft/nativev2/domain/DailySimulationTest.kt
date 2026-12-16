@@ -67,8 +67,8 @@ class DailySimulationTest {
             lesson.questions.forEach { recall(it, day) }
 
             val due = learned.filterTo(mutableSetOf()) { state[it]?.dueDay?.let { date -> date <= day } == true }
-            val puzzle = dailyContent(DailyKind.PUZZLE, day, goal, bank, learned, state, reference, previous)
-            val ids = puzzle.questions.map { it.skillId }
+            val puzzle = dailyPracticeChallenges(day, bank, learned, state, reference, previous)
+            val ids = puzzle.map { it.skillId }
             assertTrue(ids.all { it in learned })
             assertEquals(ids.toSet().size, ids.size)
             duePresented += ids.count { it in due }
@@ -81,8 +81,8 @@ class DailySimulationTest {
                 avoidableAdjacent += ids.count { it in previous && it !in due }
             }
             if (ids.isEmpty()) empty++
-            else if (ids.size < 5) short++
-            puzzle.questions.forEach {
+            else if (ids.size < 3) short++
+            puzzle.forEach {
                 modes[it.mode] = (modes[it.mode] ?: 0) + 1
                 recall(it, day)
             }

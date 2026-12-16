@@ -55,6 +55,7 @@ enum class PracticeMode(val title: String, val answerKind: PracticeAnswerKind) {
     DAILY_LESSON("Daily challenge", PracticeAnswerKind.CHOICE),
     DAILY_PUZZLE("Daily puzzle", PracticeAnswerKind.CHOICE),
     DAILY_REPLAY("Daily review", PracticeAnswerKind.CHOICE),
+    DAILY_EXTRAS("Practice challenges", PracticeAnswerKind.CHOICE),
 }
 
 data class PracticeConfig(
@@ -91,6 +92,7 @@ data class PracticeQuestion(
     val clues: List<String> = emptyList(),
     val tolerance: Double? = null,
     val locations: List<PracticeLocation> = emptyList(),
+    val guessLimit: Int = 1,
 ) {
     val subjectId: String get() = target?.code ?: skillId.removePrefix("feature.").substringBeforeLast('.')
 

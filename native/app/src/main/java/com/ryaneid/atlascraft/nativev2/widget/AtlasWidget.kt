@@ -6,12 +6,10 @@ import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.Button
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -38,108 +36,80 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.MainActivity
+import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
 import com.ryaneid.atlascraft.nativev2.domain.DailyKind
-import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
-import com.ryaneid.atlascraft.nativev2.domain.canonicalSkillId
-import com.ryaneid.atlascraft.nativev2.domain.activityStreak
-import java.util.Calendar
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
-private val small = DpSize(110.dp, 110.dp)
+private val compact = DpSize(110.dp, 110.dp)
 private val wide = DpSize(225.dp, 110.dp)
 private val tall = DpSize(225.dp, 165.dp)
-private val widgetInk = ColorProvider(day = Color(0xFF14364F), night = Color(0xFF14364F))
-private val widgetSurface = ColorProvider(day = Color(0xFFE3F4FD), night = Color(0xFFE3F4FD))
-
-private data class WidgetData(
-    val status: WidgetStatus, val streak: Int, val lessonDone: Boolean, val puzzleDone: Boolean, val goal: String,
-)
+private val ink = ColorProvider(day = Color(0xFFF5FAFF), night = Color(0xFFF5FAFF))
+private val accent = ColorProvider(day = Color(0xFFADDCD6), night = Color(0xFFADDCD6))
+private val surface = ColorProvider(day = Color(0xFF14364F), night = Color(0xFF14364F))
 
 class AtlasWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = AtlasWidget()
 }
 
 class AtlasWidget : GlanceAppWidget() {
-    override val sizeMode = SizeMode.Responsive(setOf(small, wide, tall))
+    override val sizeMode = SizeMode.Responsive(setOf(compact, wide, tall))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as AtlasApplication
-        val data = combine(app.preferences.profile, app.practice.assignments(), app.practice.rewards(), app.practice.skillProgress()) {
-                profile, assignments, rewards, skills ->
-            val time = ActivityTime.now()
-            val today = maxOf(time.day, assignments.firstOrNull()?.day ?: time.day, rewards.firstOrNull()?.day ?: time.day)
-            val lessonDone = assignments.any { it.day == today && it.kind == DailyKind.LESSON && it.endedAt != null }
-            val puzzleDone = assignments.any { it.day == today && it.kind == DailyKind.PUZZLE && it.endedAt != null }
-            val active = rewards.any { it.day == time.day }
-            val streak = activityStreak(rewards.map { it.day }, time.day).current
-            val due = skills.groupBy { canonicalSkillId(it.skillId) }.count { (id, entries) ->
-                val current = entries.firstOrNull { it.skillId == id } ?: entries.minBy { it.recall.intervalStep }
-                (current.recall.dueDay ?: Long.MAX_VALUE) <= time.day
-            }
-            val status = widgetStatus(profile.name, Calendar.getInstance().get(Calendar.HOUR_OF_DAY), streak, active,
-                missedDay = streak == 0 && rewards.any { it.day < time.day }, lessonDone, puzzleDone, due)
-            val unit = if (profile.dailyFocus == DailyFocus.COUNTRIES) "country" else "skill"
-            WidgetData(status, streak, lessonDone, puzzleDone, "${profile.dailyGoal} $unit goal")
+        val prompts = combine(app.practice.assignments(), app.practice.rewards()) { assignments, rewards ->
+            val now = ActivityTime.now()
+            val today = maxOf(now.day, assignments.firstOrNull { it.endedAt != null }?.day ?: now.day,
+                rewards.firstOrNull()?.day ?: now.day)
+            val lesson = assignments.firstOrNull { it.day == today && it.kind == DailyKind.LESSON }
+            val puzzle = assignments.firstOrNull { it.day == today && it.kind == DailyKind.PUZZLE }
+            widgetPrompt(
+                lessonDone = lesson?.endedAt != null,
+                lessonStarted = lesson?.sessionId != null || (lesson?.guidedCount ?: 0) > 0,
+                puzzleDone = puzzle?.endedAt != null,
+                puzzleStarted = puzzle?.sessionId != null,
+            )
         }
-        val initial = data.first()
+        val initial = prompts.first()
         provideContent {
-            val state by data.collectAsState(initial)
-            AtlasWidgetContent(state)
+            val prompt by prompts.collectAsState(initial)
+            AtlasWidgetContent(prompt)
         }
     }
 }
 
 @Composable
-private fun AtlasWidgetContent(data: WidgetData) {
+private fun AtlasWidgetContent(prompt: WidgetPrompt) {
     val context = LocalContext.current
     val bounds = LocalSize.current
-    val large = bounds.width >= wide.width
-    val detailed = bounds.height >= tall.height
-    val art = remember(data.status.mood) { earthMascot(data.status.mood) }
-    val launch = actionStartActivity(widgetIntent(context, data.status.primary))
-    if (!large) {
-        Column(
-            GlanceModifier.fillMaxSize().background(widgetSurface).cornerRadius(22.dp).padding(7.dp).clickable(launch),
-            verticalAlignment = Alignment.Vertical.CenterVertically,
-            horizontalAlignment = Alignment.Horizontal.CenterHorizontally,
-        ) {
-            Image(ImageProvider(art), null, GlanceModifier.size(33.dp))
-            Text("${data.streak}-day streak", style = TextStyle(color = widgetInk, fontSize = 11.sp, fontWeight = FontWeight.Bold))
-            Text(data.status.message, maxLines = 3, style = TextStyle(color = widgetInk, fontSize = 11.sp))
+    val card = GlanceModifier.fillMaxSize().background(surface).cornerRadius(22.dp)
+        .clickable(actionStartActivity(widgetIntent(context, prompt.route)))
+        .padding(8.dp)
+    if (bounds.width < wide.width) {
+        Column(card, verticalAlignment = Alignment.Vertical.CenterVertically) {
+            WidgetCompass(32)
+            WidgetLabel(prompt, small = true)
         }
-        return
-    }
-    Column(
-        GlanceModifier.fillMaxSize().background(widgetSurface).cornerRadius(22.dp).padding(if (large) 10.dp else 5.dp),
-        verticalAlignment = Alignment.Vertical.CenterVertically,
-        horizontalAlignment = if (large) Alignment.Horizontal.Start else Alignment.Horizontal.CenterHorizontally,
-    ) {
-        Row(verticalAlignment = Alignment.Vertical.CenterVertically) {
-            Image(ImageProvider(art), contentDescription = null, modifier = GlanceModifier.size(if (large) 51.dp else 36.dp))
-            Column(GlanceModifier.padding(start = if (large) 6.dp else 0.dp)) {
-                Text(data.status.message, maxLines = 2,
-                    style = TextStyle(color = widgetInk, fontSize = 14.sp, fontWeight = FontWeight.Bold))
-                Text(
-                    "${data.streak}-day streak · ${if (data.lessonDone) "Goal complete" else data.goal}",
-                    maxLines = 1,
-                    style = TextStyle(color = widgetInk, fontSize = 12.sp))
+    } else {
+        Row(card.padding(start = 8.dp), verticalAlignment = Alignment.Vertical.CenterVertically) {
+            WidgetCompass(if (bounds.height >= tall.height) 80 else 60)
+            Column(GlanceModifier.padding(start = 10.dp)) {
+                WidgetLabel(prompt, small = false)
             }
         }
-        if (detailed) {
-            Text("Challenge ${if (data.lessonDone) "complete" else "available"}", style = TextStyle(color = widgetInk, fontSize = 12.sp))
-            Text("Puzzle ${if (data.puzzleDone) "complete" else "available"}", style = TextStyle(color = widgetInk, fontSize = 12.sp))
-            Row {
-                for (route in listOf(WidgetRoute.LESSON, WidgetRoute.PUZZLE, WidgetRoute.REVIEW)) {
-                    Button(route.compactLabel, actionStartActivity(widgetIntent(context, route)))
-                }
-            }
-        } else {
-            val route = data.status.primary
-            Button(route.compactLabel, launch)
-        }
     }
+}
+
+@Composable
+private fun WidgetCompass(dimension: Int) {
+    Image(ImageProvider(R.drawable.atlas_widget_compass), contentDescription = null, modifier = GlanceModifier.size(dimension.dp))
+}
+
+@Composable
+private fun WidgetLabel(prompt: WidgetPrompt, small: Boolean) {
+    Text(prompt.context, maxLines = 1, style = TextStyle(color = accent, fontSize = if (small) 10.sp else 13.sp))
+    Text(prompt.action, maxLines = 2, style = TextStyle(color = ink, fontSize = if (small) 14.sp else 23.sp, fontWeight = FontWeight.Bold))
 }
 
 internal fun widgetIntent(context: Context, route: WidgetRoute) = Intent(context, MainActivity::class.java)

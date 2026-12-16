@@ -10,7 +10,6 @@ import com.ryaneid.atlascraft.nativev2.domain.DailyFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.RecallOutcome
 import com.ryaneid.atlascraft.nativev2.domain.dailyGoals
-import com.ryaneid.atlascraft.nativev2.ui.questionSnapshot
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -125,7 +124,7 @@ class BackupStore(
             val fields = encoded.getJSONArray("fields")
             val previousColumns = if (table in setOf("practice_session", "skill_review")) columns.take(fields.length()) else columns
             val missing = columns.drop(previousColumns.size)
-            require(missing.all { it.name in setOf("abandoned", "shelved", "questionMode") }) { "Incomplete backup fields." }
+            require(missing.all { it.name in setOf("abandoned", "shelved", "questionMode", "puzzleWrongGuesses") }) { "Incomplete backup fields." }
             val storedColumns = previousColumns
             require(fields.length() == storedColumns.size && storedColumns.indices.all { fields.getString(it) == storedColumns[it].name }) {
                 "The backup database layout is incompatible."
@@ -136,7 +135,13 @@ class BackupStore(
                 require(row.length() == storedColumns.size) { "Incomplete backup row." }
                 ContentValues(columns.size).apply {
                     storedColumns.forEachIndexed { index, column -> putChecked(column, row.get(index)) }
-                    missing.forEach { if (it.name == "questionMode") putNull(it.name) else put(it.name, 0) }
+                    missing.forEach {
+                        when (it.name) {
+                            "questionMode" -> putNull(it.name)
+                            "puzzleWrongGuesses" -> put(it.name, "")
+                            else -> put(it.name, 0)
+                        }
+                    }
                     validate(table, this)
                 }
             }
@@ -236,11 +241,15 @@ private fun validate(table: String, row: ContentValues) {
                 require(row.getAsInteger("shelved") == 0 || row.getAsInteger("shelved") == 1 && row.getAsLong("endedAt") == null)
                 require(count in 1..4000 && row.getAsInteger("position") in 0..count && row.getAsInteger("correct") in 0..count)
                 validateQuestions(row.getAsString("questions"), count)
+                val guesses = row.getAsString("puzzleWrongGuesses").orEmpty().split(',').filter { it.isNotEmpty() }
+                require(guesses.size <= 5 && guesses.distinct().size == guesses.size &&
+                    guesses.all { it.length == 2 && it.all { char -> char in 'A'..'Z' } }) { "Invalid puzzle guesses." }
             }
         }
         "daily_assignment" -> {
             require(DailyKind.entries.any { it.name == row.getAsString("kind") })
-            require(row.getAsInteger("target") in dailyGoals)
+            val targets = if (row.getAsString("kind") == DailyKind.EXTRAS.name) 1..3 else dailyGoals
+            require(row.getAsInteger("target") in targets)
             val entries = JSONArray(row.getAsString("introductionCodes"))
             require(row.getAsInteger("guidedCount") in 0..entries.length())
             validateQuestions(row.getAsString("questions"))

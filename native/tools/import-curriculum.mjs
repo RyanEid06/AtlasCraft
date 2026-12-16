@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { geoNaturalEarth1 } from 'd3-geo'
 
 const world = geoNaturalEarth1().scale(1000 / (2 * Math.PI * 0.8707)).translate([500, 260])
@@ -12,6 +12,14 @@ function markers(longitude, latitude) {
     return [x, y, 30, 23, '']
   })
 }
+
+// Share accurate projected pins with the Android atlas and the Godot visits.
+const visits = new URL('places-to-visit.json', assets)
+const projectedVisits = JSON.parse(readFileSync(visits, 'utf8')).map(place => ({
+  ...place,
+  maps: markers(place.longitude, place.latitude),
+}))
+writeFileSync(visits, JSON.stringify(projectedVisits, null, 2) + '\n')
 
 // Points for extensive sites are representative reference locations.
 // The Babylon point marks the traditional association, not an established garden site.
@@ -60,7 +68,8 @@ writeFileSync(new URL('wonders.json', assets), JSON.stringify(result, null, 2) +
 // UIAA defines the classic membership. Summit positions and reference elevations
 // follow the geographical table at 8000ers.com. Five matching records keep their atlas IDs.
 const peaks = [
-  ['1159105715', 'Mount Everest', 'Nepal and China', 8848, [86, 55, 33], [27, 59, 18]],
+  // Nepal/China's 2020 joint result is 8,848.86 m; the quiz uses whole metres.
+  ['1159105715', 'Mount Everest', 'Nepal and China', 8849, [86, 55, 33], [27, 59, 18]],
   ['1159105729', 'K2', 'Pakistan and China', 8611, [76, 30, 48], [35, 52, 51]],
   ['1159105823', 'Kangchenjunga', 'Nepal and India', 8586, [88, 8, 54], [27, 42, 9]],
   ['lhotse', 'Lhotse', 'Nepal and China', 8516, [86, 56, 0], [27, 57, 42]],
@@ -91,7 +100,10 @@ const landforms = [
   ['volcano-211020', 'Vesuvius', 'Volcanoes', 'Italy', 'Europe', 14.426, 40.821,
     'https://volcano.si.edu/volcano.cfm?vn=211020', 'A stratovolcano beside the Bay of Naples.'],
   ['volcano-332010', 'Kīlauea', 'Volcanoes', 'United States', 'Oceania', -155.287, 19.421,
-    'https://volcano.si.edu/volcano.cfm?vn=332010', 'A shield volcano on the Island of Hawaiʻi.'],
+    'https://volcano.si.edu/volcano.cfm?vn=332010', 'An active shield volcano on Hawaiʻi. Active does not mean continuously erupting.', 'Active volcano examples'],
+  ['volcano-321030', 'Mount Rainier', 'Volcanoes', 'United States', 'North America', -121.760, 46.853,
+    'https://www.usgs.gov/publications/volcano-hazards-mount-rainier-washington',
+    'A glacier-covered volcano that USGS describes as dormant. Dormant does not mean extinct.', 'Dormant volcano examples'],
   ['volcano-321050', 'Mount St. Helens', 'Volcanoes', 'United States', 'North America', -122.18, 46.2,
     'https://volcano.si.edu/volcano.cfm?vn=321050', 'A Cascade volcano in Washington state.'],
   ['waterfall-niagara', 'Niagara Falls', 'Waterfalls', 'Canada and United States', 'North America', -79.07472, 43.07945,
@@ -100,10 +112,10 @@ const landforms = [
     'https://edits.nationalmap.gov/apps/gaz-domestic/public/summary/252230', 'Yosemite Creek drops from the north wall of Yosemite Valley.'],
   ['waterfall-victoria', 'Mosi-oa-Tunya / Victoria Falls', 'Waterfalls', 'Zambia and Zimbabwe', 'Africa', 25.85539, -17.92453,
     'https://whc.unesco.org/en/list/509/maps', 'The falls are on the Zambezi. The marker is UNESCO’s reference point for the shared World Heritage site.'],
-].map(([id, name, category, region, continent, longitude, latitude, source, fact]) => ({
+].map(([id, name, category, region, continent, longitude, latitude, source, fact, collection]) => ({
   id, name, category, region, continent, source, fact,
-  collection: category === 'Volcanoes' ? 'Notable volcanoes' : 'Notable waterfalls',
+  collection: collection ?? (category === 'Volcanoes' ? 'Notable volcanoes' : 'Notable waterfalls'),
   maps: markers(longitude, latitude),
 }))
-assert.equal(new Set(landforms.map(feature => feature.id)).size, 6)
+assert.equal(new Set(landforms.map(feature => feature.id)).size, landforms.length)
 writeFileSync(new URL('curated-landforms.json', assets), JSON.stringify(landforms, null, 2) + '\n')

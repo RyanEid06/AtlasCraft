@@ -1,6 +1,6 @@
 # AtlasCraft for Android
 
-AtlasCraft 2.1 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
+AtlasCraft 2.2 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
 
 ```powershell
 .\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
@@ -34,7 +34,7 @@ Native CI runs catalog integrity checks, native JVM tests, Android lint, debug a
 
 ## Curated volcanoes and waterfalls
 
-The offline Atlas now has two small starter collections and dedicated map-identification modes. These are curated examples, not a complete global inventory. They use the same World and Pacific projections and original map renderer; no background geography or flag assets are replaced. The project stores source URLs and factual reference points, not third-party pictures, descriptions or map tiles.
+The dedicated map-identification modes use curated examples. The Atlas also includes the 1,209 entries in the Smithsonian Holocene volcano snapshot: four featured examples and 1,205 catalog-only points revealed at closer zoom. Historical evidence and the last listed eruption are not live activity alerts; a missing year is not a dormant or extinct classification. They use the same World and Pacific projections and original map renderer; no background geography or flag assets are replaced. The project stores source URLs and factual reference points, not third-party pictures, descriptions or map tiles.
 
 | Feature | Reference |
 |---|---|

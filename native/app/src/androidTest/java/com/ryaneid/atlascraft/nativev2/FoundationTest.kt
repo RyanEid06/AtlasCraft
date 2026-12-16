@@ -48,7 +48,7 @@ class FoundationTest {
         assertTrue(data.features.all { item ->
             item.maps.size == 2 && item.maps.all { shape -> shape.anchor.x.isFinite() && shape.anchor.y.isFinite() }
         })
-        assertTrue(data.features.any { it.name == "Mount Everest" && it.elevationM == 8848 })
+        assertTrue(data.features.any { it.name == "Mount Everest" && it.elevationM == 8849 })
         assertTrue(data.features.any { it.name == "Pacific Ocean" && it.maps.all { map -> map.path.isNotBlank() } })
         assertTrue(data.features.any { it.name == "Nile" && it.category == "Rivers" && it.maps.all { map -> map.path.isNotBlank() } })
         val antarctica = data.features.single { it.name == "Antarctica" }

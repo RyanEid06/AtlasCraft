@@ -1,5 +1,13 @@
 # AtlasCraft changelog
 
+## 2.2 candidate (version code 5)
+
+- Added offline Godot expeditions, staged world-to-region transitions and corrected horizontal drag. Eleven authored scenes use sourced terrain or clearly labeled illustrative structures.
+- Added zoom-gated map layers, country visits, Smithsonian volcano reference points and NOAA regional terrain around thousands of map anchors.
+- Separated the five-guess Daily Puzzle and its streak from three optional practice challenges. Kept started legacy assignments and existing scores.
+- Added a four-level learning track and one-action compass widget, while retaining offline play and the existing package identity.
+- Exact GitHub CI, device acceptance, authorized APK signing and public map redistribution rights remain separate checks.
+
 ## 2.1 candidate (version code 4)
 
 - Added browsable river courses, blue candidate overlays for river practice and better initial framing for scoped maps.

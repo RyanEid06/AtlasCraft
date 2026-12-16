@@ -6,6 +6,7 @@ import kotlin.random.Random
 enum class DailyKind(val title: String, val mode: PracticeMode) {
     LESSON("Daily challenge", PracticeMode.DAILY_LESSON),
     PUZZLE("Daily puzzle", PracticeMode.DAILY_PUZZLE),
+    EXTRAS("Practice challenges", PracticeMode.DAILY_EXTRAS),
 }
 
 val dailyGoals = listOf(1, 3, 5, 10)
@@ -45,24 +46,18 @@ fun dailyContent(
     val random = Random(day xor (kind.ordinal.toLong() shl 32))
     val priorities = prioritizeReview(learned, progress, day)
     if (kind == DailyKind.PUZZLE) {
-        val eligible = priorities.filter { it.substringAfterLast('.') in setOf(
-            "capital", "flag", "location", "continent", "subregion", "silhouette", "identity",
-            "place", "population", "elevation", "length", "mappedArea",
-        ) }
-        val (due, other) = eligible.partition { progress[it]?.dueDay?.let { date -> date <= day } == true }
-        val recallChallenges = eligible.filterTo(mutableSetOf()) { (progress[it]?.intervalStep ?: -1) >= 2 }
-        val urgent = skillReviewQuestions(countries, due, 5, random, reference, distinctSubjects = true,
-            recallChallenges = recallChallenges)
-        val usedSubjects = urgent.mapTo(mutableSetOf()) { it.subjectId }
-        val preferred = other.shuffled(random).sortedWith(
-            compareBy<String> { it.substringBeforeLast('.').substringAfter('.') in usedSubjects }
-                .thenBy { it in previousSkills }
-                .thenBy { progress[it]?.lastReviewDay ?: Long.MIN_VALUE }
-                .thenByDescending { progress[it]?.difficulty ?: 0.5 },
-        )
-        val flexible = skillReviewQuestions(countries, preferred, 5 - urgent.size, random, reference, distinctSubjects = true,
-            recallChallenges = recallChallenges)
-        return DailyContent(emptyList(), urgent + flexible)
+        val all = countries.distinctBy { it.code }.sortedBy { it.code }
+        val preferred = all.filter { "country.${it.code}.location" in learned }
+        val pool = preferred.ifEmpty { all }
+        val nonRepeating = pool.filterNot { "country.${it.code}.location" in previousSkills }.ifEmpty { pool }
+        val target = nonRepeating.randomOrNull(random)
+        val question = target?.let {
+            practiceQuestion(all, PracticeConfig(PracticeMode.FIND_COUNTRY), it, random).copy(guessLimit = 5)
+        }
+        return DailyContent(emptyList(), listOfNotNull(question))
+    }
+    if (kind == DailyKind.EXTRAS) {
+        return DailyContent(emptyList(), dailyPracticeChallenges(day, countries, learned, progress, reference, previousSkills))
     }
     if (focus != DailyFocus.COUNTRIES) {
         val countryTopic = when (focus) {
@@ -118,6 +113,42 @@ fun dailyContent(
     val review = skillReviewQuestions(countries, priorities, goal - introductions.size, random, reference, distinctSubjects = true)
     val recall = skillReviewQuestions(countries, introducedSkills, introducedSkills.size, random)
     return DailyContent(introductions, recall + review, introducedSkills.toSet())
+}
+
+fun dailyPracticeChallenges(
+    day: Long, countries: List<Country>, learned: Set<String>, progress: Map<String, RecallState>,
+    reference: PracticeReference = PracticeReference(), previousSkills: Set<String> = emptySet(),
+): List<PracticeQuestion> {
+    val random = Random(day xor 0x41544C4153L)
+    val eligible = prioritizeReview(learned, progress, day).filter { it.substringAfterLast('.') in setOf(
+        "capital", "flag", "location", "continent", "subregion", "silhouette", "identity",
+        "place", "population", "elevation", "length", "mappedArea",
+    ) }
+    val (due, other) = eligible.partition { progress[it]?.dueDay?.let { date -> date <= day } == true }
+    val recall = eligible.filterTo(mutableSetOf()) { (progress[it]?.intervalStep ?: -1) >= 2 }
+    val urgent = skillReviewQuestions(countries, due, 3, random, reference, distinctSubjects = true, recallChallenges = recall)
+    fun subject(id: String) = id.substringBeforeLast('.').substringAfter('.')
+    val usedSubjects = urgent.mapTo(mutableSetOf()) { it.subjectId }
+    val preferred = other.shuffled(random).sortedWith(
+        compareBy<String> { it in previousSkills }
+            .thenBy { progress[it]?.lastReviewDay ?: Long.MIN_VALUE }
+            .thenByDescending { progress[it]?.difficulty ?: 0.5 },
+    )
+    val varied = skillReviewQuestions(countries, preferred.filterNot { subject(it) in usedSubjects },
+        3 - urgent.size, random, reference, distinctSubjects = true, recallChallenges = recall)
+    val selected = urgent + varied
+    val usedSkills = selected.mapTo(mutableSetOf()) { it.skillId }
+    return selected + skillReviewQuestions(countries, (due + preferred).filterNot { it in usedSkills },
+        3 - selected.size, random, reference, distinctSubjects = false, recallChallenges = recall)
+}
+
+enum class MapPuzzlePick { IGNORED, TRY_AGAIN, SOLVED, FAILED }
+
+fun classifyMapPuzzlePick(wrong: List<String>, countryCode: String, correct: Boolean, limit: Int): MapPuzzlePick = when {
+    countryCode.isBlank() || countryCode in wrong || wrong.size >= limit -> MapPuzzlePick.IGNORED
+    correct -> MapPuzzlePick.SOLVED
+    wrong.size + 1 >= limit -> MapPuzzlePick.FAILED
+    else -> MapPuzzlePick.TRY_AGAIN
 }
 
 data class Streak(val current: Int, val longest: Int)

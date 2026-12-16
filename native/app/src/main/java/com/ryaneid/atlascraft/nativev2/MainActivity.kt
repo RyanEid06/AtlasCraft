@@ -23,11 +23,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) openWidgetDestination(intent)
+        else launchTarget = WidgetRoute.entries.firstOrNull { it.name == savedInstanceState.getString(pendingWidgetRoute) }
         val factory = viewModelFactory {
             initializer { AtlasViewModel(application as AtlasApplication) }
             initializer { PracticeViewModel(application as AtlasApplication) }
         }
         setContent { AtlasScreen(viewModel(factory = factory), viewModel(factory = factory), launchTarget) { launchTarget = null } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        launchTarget?.let { outState.putString(pendingWidgetRoute, it.name) }
+        super.onSaveInstanceState(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -40,5 +46,9 @@ class MainActivity : ComponentActivity() {
         val uri = intent?.data ?: return
         if (intent.action != Intent.ACTION_VIEW || uri.scheme != "atlascraft" || uri.host != "widget") return
         launchTarget = WidgetRoute.entries.firstOrNull { it.path == uri.pathSegments.singleOrNull() }
+    }
+
+    private companion object {
+        const val pendingWidgetRoute = "atlas.pendingWidgetRoute"
     }
 }
