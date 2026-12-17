@@ -32,6 +32,8 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Audit bundled catalog
         run: node native/tools/audit-catalog.mjs
+      - name: Check Hybrid theme contrast tokens
+        run: node native/tools/audit-hybrid-contrast.mjs
       - name: Prepare pinned native game renderer
         run: bash native/tools/ci-expedition-runtime.sh
       - name: Build the x86-64 game and offline QA APK

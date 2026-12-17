@@ -3,7 +3,8 @@ package com.ryaneid.atlascraft.nativev2.ui
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,7 @@ private enum class DeckKind(val label: String, val skill: String) {
     Capitals("Capitals", "capital"), Flags("Flags", "flag"), Regions("Regions", "region"),
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Flashcards(
     countries: List<Country>,
@@ -64,7 +66,7 @@ fun Flashcards(
     ) {
         TextButton(onClick = close) { Text("Back to Atlas") }
         Text("Flashcards", style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DeckKind.entries.forEach { choice ->
                 FilterChip(
                     selected = deck == choice, onClick = { deck = choice; faceUp = false },
@@ -76,7 +78,7 @@ fun Flashcards(
             Text("No cards in this region.")
             return@Column
         }
-        Text("${current + 1} of ${order.size}")
+        Text("Card ${current + 1} of ${order.size} · Swipe or use Previous and Next")
         Card(
             modifier = Modifier.fillMaxWidth().pointerInput(current, order) {
                 detectHorizontalDragGestures(
@@ -87,7 +89,7 @@ fun Flashcards(
                     drag += distance
                 }
             },
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
@@ -107,7 +109,7 @@ fun Flashcards(
                 Button(onClick = { faceUp = !faceUp }) { Text(if (faceUp) "Hide answer" else "Reveal answer") }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = { move(-1) }) { Text("Previous") }
             TextButton(onClick = { order = eligible.shuffled(); current = 0; faceUp = false }) { Text("Shuffle") }
             TextButton(onClick = { move(1) }) { Text("Next card") }

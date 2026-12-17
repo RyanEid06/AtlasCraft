@@ -1,6 +1,46 @@
-# AtlasCraft 2.0 verification
+# AtlasCraft verification
 
-## Current review candidate
+## 2.3 Hybrid
+
+The Hybrid redesign changes native Android presentation and navigation. It does
+not replace the bundled catalog, storage format, Godot code, 3D assets or their
+stable entry IDs. The comparison baseline is AtlasCraft 2.2 at
+`f9f70c45e822744b1805537364ea09d09e925a77`.
+
+- The offline catalog and [Hybrid theme audit](HYBRID-UX-NOTES.md) are distinct
+  from testing the app through the Android UI.
+- Desktop Godot replay interacted with all 11 authored scenes and 3 regional
+  examples. All 42 comparison captures matched pixel for pixel. This does not
+  establish Android launch, input, accessibility, or performance.
+
+| Check | Verified on the Hybrid candidate |
+| --- | --- |
+| Build | x86-64 debug and test APKs, ARM64 release, debug/release lint and 64 JVM tests passed. |
+| Offline Android | 25 tests passed on the disposable Android emulator in airplane mode, including navigation, map gestures, curriculum, backup, practice persistence and staging widget binding. |
+| 3D runtime | All 11 authored scenes rendered, responded to an orbit gesture and returned to the launching screen. Galápagos and Yellowstone also rendered in color, orbited and returned via the World Heritage detail route on Android host OpenGL. |
+| Graphics backend | The Windows Android emulator’s SwiftShader backend rendered those two regional surfaces black. The same app and frozen renderer pack rendered both correctly after restarting the same emulator with host OpenGL. This is an observed emulator limitation, not a physical-phone result. |
+| First session | A clean, non-debuggable emulator build opened offline. Home suggested Learning paths; Level 1 was visible before scrolling. Five correct taps on the actual map led to a 5/5 result and the next visit recommended Level 2. Practice and an Atlas search for the Nile were reachable through the public navigation. |
+| Performance | In an x86-64 release-config emulator with host OpenGL, repeat cold draws took 344, 279 and 250 ms. Everest averaged 61.9 FPS during eight orbit swipes. Eight broad Atlas pans had 24 missed deadlines in 210 frames (p95 27 ms); a separate deeper-zoom sample had 7 in 247 (p95 18 ms). The broad-map pan still drops frames, and these are not hardware-phone measurements. |
+| Compact navigation | At 320 dp and 200% system text in both themes, the two-row navigation kept the complete labels on one line and all four destinations responded. Normal text sizes keep the prototype's four-item bar. |
+| Search identities | The Rainier regression reproduces the unmarked duplicate, then verifies distinct mountain and volcano subtitles without replacing either feature. |
+| Launch state | Inline and full-screen Atlas pins returned to the same map selection and viewport. Everest resumed through Android Recents in the same renderer process. When the optional renderer Activity was unavailable, Baalbek's offline details still opened without a dead 3D button. |
+| Daily and widget | The launcher widget's one action opened Daily Learning and resumed the same puzzle when already playing. Duplicate guesses did not consume a try; restart retained the remaining guesses, and the fifth distinct miss revealed the answer. |
+| Upgrade | Same-package staging install used an in-place update; first-install timestamp and data directory stayed unchanged. No existing installation was uninstalled. |
+| Frozen content | Compared 25 content and renderer asset/native-library ZIP entries with 2.2; all were byte-identical. The generated ART profiles are not content and changed with the UI rebuild. The ARM64 build includes the same Godot pack, targets SDK 36, requires at least API 24, is not debuggable, and has no network or exact-alarm permission. |
+| Legacy web | TypeScript, all 14 tests, and production web build passed, with no changes to the legacy app source. |
+
+- The signed personal-review APK is delivered locally only. No store or GitHub
+  release is implied. An emulator can validate navigation and show missed
+  frame deadlines, but it cannot establish smoothness on a real phone. Full
+  TalkBack speech, reminder delivery on a real phone, and distribution rights
+  for the original reference geometry have not been verified.
+
+## Historical verification (2.0 and later checkpoints)
+
+The following notes are preserved for reproducibility. References to a
+“candidate” in them describe the indicated version, not Hybrid.
+
+### 2.0 candidate
 
 Unpushed local review changes on top of `91f2145`. The results here supersede older claims where they conflict. The staging APK is not the final ARM64 build.
 

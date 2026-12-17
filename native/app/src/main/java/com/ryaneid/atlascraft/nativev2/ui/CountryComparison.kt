@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.data.GeographyData
 import com.ryaneid.atlascraft.nativev2.domain.Country
@@ -66,7 +64,7 @@ internal fun CountryComparison(
             }
             if (filtered.isEmpty()) item { Text("No matching countries.") }
             items(filtered, key = { it.code }) { country ->
-                TextButton(onClick = { if (slot == 1) one = country.code else two = country.code; slot = 0 }) {
+                TextButton(modifier = Modifier.fillMaxWidth(), onClick = { if (slot == 1) one = country.code else two = country.code; slot = 0 }) {
                     CountryFlag(country.code, Modifier.size(35.dp, 24.dp), null)
                     Text(country.name, Modifier.padding(start = 8.dp))
                 }
@@ -77,7 +75,13 @@ internal fun CountryComparison(
                 val people = stat?.population
                 val land = stat?.landKm2?.takeIf { it > 0 }
                 Card(Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = if (country.code == one) Color(0xFFE8F5EC) else Color(0xFFF3ECFA))) {
+                    colors = if (country.code == one) CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) else CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         CountryFlag(country.code, Modifier.size(64.dp, 42.dp), "Flag of ${country.name}")
                         Text(country.name, style = MaterialTheme.typography.titleLarge)

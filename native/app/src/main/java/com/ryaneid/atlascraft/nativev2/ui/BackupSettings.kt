@@ -4,7 +4,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -12,6 +13,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import android.content.SharedPreferences
@@ -38,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
     val context = LocalContext.current
@@ -101,7 +106,7 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Local backup", style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(enabled = !working, onClick = { exporter.launch("AtlasCraft-backup.json") }) {
                     Text("Export backup")
                 }
@@ -110,6 +115,7 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
                 }
             }
             Text("Backups contain personal learning data. A checksum detects damage but does not encrypt the file.")
+            Text("Automatic backups", style = MaterialTheme.typography.titleSmall)
             Text("Optional daily backups keep five recent copies. A cloud-backed folder may sync through its provider.")
             TextButton(enabled = !working, onClick = { chooseDirectory.launch(null) }) {
                 Text(if (automatic) "Change automatic backup folder" else "Choose automatic backup folder")

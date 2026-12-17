@@ -19,16 +19,21 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -61,8 +67,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
+import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.domain.AtlasFeatureMarker
-import com.ryaneid.atlascraft.nativev2.domain.visibleAtlasMarkers
+import com.ryaneid.atlascraft.nativev2.domain.AtlasMarkerIndex
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.MapFrame
 import com.ryaneid.atlascraft.nativev2.domain.MapPolygon
@@ -287,6 +294,7 @@ fun AtlasMapPanel(
     addToSet: ((Country) -> Unit)? = null,
     geographicFeatures: List<GeographyFeature> = emptyList(),
     openFeature: (String) -> Unit = {},
+    selectedLayer: String? = null,
 ) {
     val geometry = map.geometry
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,9 +332,22 @@ fun AtlasMapPanel(
         }
         val eligible = remember(visible) { visible.mapTo(mutableSetOf()) { it.code } }
         val pacific = geometry.usesPacific(scopes)
-        val markers = remember(geographicFeatures, pacific) {
-            geographicFeatures.mapNotNull { feature ->
-                if (feature.category !in atlasMarkerCategories) return@mapNotNull null
+        val layerFeatures = remember(geographicFeatures, selectedLayer, geometry, scope) {
+            if (selectedLayer == null) geographicFeatures else geographicFeatures.filter {
+                atlasLayerMatches(it, selectedLayer) && atlasFeatureInScope(it, geometry, scope)
+            }
+        }
+        val showTraces = selectedLayer == "Mountain ranges" || selectedLayer == "Rivers" ||
+            selectedLayer == "Major rivers with reference lengths"
+        val traces = remember(layerFeatures, pacific, showTraces) {
+            if (!showTraces) emptyList() else layerFeatures.mapNotNull { feature ->
+                val shape = feature.maps.getOrNull(if (pacific) 1 else 0) ?: return@mapNotNull null
+                if (shape.path.isBlank()) null else RiverTrace(feature.id, shape.path, shape.anchor, shape.frame)
+            }
+        }
+        val markers = remember(layerFeatures, pacific, selectedLayer) {
+            layerFeatures.mapNotNull { feature ->
+                if (selectedLayer == null && feature.category !in atlasMarkerCategories) return@mapNotNull null
                 val point = feature.maps.getOrNull(if (pacific) 1 else 0)?.anchor ?: return@mapNotNull null
                 AtlasFeatureMarker(feature.id, feature.name, feature.category, point,
                     featured = geographicExpedition(feature.id) != null, catalogOnly = feature.catalogOnly)
@@ -341,31 +362,30 @@ fun AtlasMapPanel(
         ReferenceMap(
             geometry, scopes, tint, eligible, MapHighlights(selection = state.selected),
             readFrame = { state.frame }, writeFrame = { state.frame = it },
-            onSelect = { state.selected = it },
+            onSelect = { id ->
+                if (traces.isEmpty()) state.selected = id else id?.let(openFeature)
+            },
             modifier = mapSize,
+            rivers = traces, terrainOverlay = selectedLayer == "Mountain ranges",
             featureMarkers = markers, onFeature = openFeature,
         ) {
-            var showRegions by remember { mutableStateOf(false) }
-            Button(
-                onClick = { showRegions = true },
-                modifier = Modifier.sizeIn(minHeight = 48.dp),
-                colors = mapControlColors(),
-            ) { Text(options.firstOrNull { it.key == scope }?.label ?: "Region") }
-            DropdownMenu(expanded = showRegions, onDismissRequest = { showRegions = false }) {
-                for (option in options) {
-                    DropdownMenuItem(text = { Text(option.label) }, onClick = {
-                        state.chooseScope(option.key)
-                        showRegions = false
-                    })
-                }
-            }
+            AtlasRegionPicker(options, scope, state::chooseScope)
         }
         val selected = labels[state.selected]
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 4.dp),
         ) {
-            if (selected == null) Text("Tap a country, or zoom in to find places.", Modifier.padding(vertical = 12.dp))
+            if (selected == null) Text(
+                when {
+                    selectedLayer == null -> "Tap a country, or zoom in to find places."
+                    selectedLayer == "Countries" -> "Tap a country to see its details."
+                    traces.isNotEmpty() -> "Tap a colored outline or use the list to explore this layer."
+                    markers.isNotEmpty() -> "Zoom in to reveal places, or open one from the list."
+                    else -> "No mapped features for this layer in the selected region. Try a wider region."
+                },
+                Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodySmall,
+            )
             else {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -379,6 +399,36 @@ fun AtlasMapPanel(
                 if (startPractice != null || addToSet != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (startPractice != null) TextButton(onClick = { startPractice(selected) }) { Text("Practice") }
                     if (addToSet != null) TextButton(onClick = { addToSet(selected) }) { Text("Add to set") }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AtlasRegionPicker(options: List<RegionOption>, scope: String, choose: (String) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    Button(onClick = { query = ""; open = true }, modifier = Modifier.sizeIn(minHeight = 48.dp),
+        colors = mapControlColors()) { Text(options.firstOrNull { it.key == scope }?.label ?: "Region") }
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.78f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Choose map region", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                label = { Text("Find a region") }, singleLine = true)
+            val term = normalize(query)
+            val visible = remember(options, term) {
+                options.filter { normalize(it.label).contains(term) ||
+                    it.key.startsWith("r:") && normalize(it.key.substringAfter(':').substringBefore('|')).contains(term) }
+            }
+            if (visible.isEmpty()) Text("No matching regions. Try a continent or shorter name.")
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(visible, key = { it.key }) { option ->
+                    FilterChip(selected = scope == option.key, onClick = { choose(option.key); open = false },
+                        modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp),
+                        label = { Text(option.label, Modifier.padding(vertical = 7.dp)) })
                 }
             }
         }
@@ -435,7 +485,7 @@ private fun ReferenceMap(
     val prepared = cachedPaths
     val outlines = linePaths
     if (prepared == null || outlines == null) {
-        Box(modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        Box(modifier.clip(RoundedCornerShape(17.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center) { Text("Preparing map…") }
         return
     }
@@ -459,6 +509,7 @@ private fun ReferenceMap(
     val control = rememberUpdatedState(onSelect)
     val featureControl = rememberUpdatedState(onFeature)
     val worldWidth = remember(geometry) { geometry.frame(emptySet()).width }
+    val markerIndex = remember(featureMarkers) { AtlasMarkerIndex(featureMarkers) }
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
     val startFrame = remember(geometry, scopes, animateFocus) { if (animateFocus) geometry.frame(scopes) else null }
     val arrival = remember(startFrame, initial) { Animatable(if (startFrame == null) 1f else 0f) }
@@ -484,7 +535,7 @@ private fun ReferenceMap(
             chooseFrame(frame(measuredSize.width, measuredSize.height).zoom(factor, 0.5f, 0.5f))
         }
     }
-    Box(modifier.clip(RoundedCornerShape(24.dp)).background(colors.sea).onSizeChanged { measuredSize = it }) {
+    Box(modifier.clip(RoundedCornerShape(17.dp)).background(colors.sea).onSizeChanged { measuredSize = it }) {
         Canvas(
             Modifier.fillMaxSize()
                 .semantics {
@@ -518,7 +569,7 @@ private fun ReferenceMap(
                                     val point = current.at(down.position.x / width, down.position.y / height)
                                     if (featureMarkers.isNotEmpty()) {
                                         val radius = 15.dp.toPx() * current.width / width
-                                        val marker = visibleAtlasMarkers(featureMarkers, current, worldWidth, width, 54.dp.toPx())
+                                        val marker = markerIndex.visible(current, worldWidth, width, 54.dp.toPx())
                                             .minByOrNull { it.point.distanceSquared(point) }
                                         if (marker != null && marker.point.distanceSquared(point) <= radius * radius) {
                                             featureControl.value(marker.id)
@@ -702,7 +753,7 @@ private fun ReferenceMap(
                         target.drawText(label, point.x, point.y - (paint.ascent() + paint.descent()) / 2, paint)
                     }
                     if (featureMarkers.isNotEmpty()) {
-                        val shown = visibleAtlasMarkers(featureMarkers, viewport, worldWidth, size.width.toInt(), 54.dp.toPx())
+                        val shown = markerIndex.visible(viewport, worldWidth, size.width.toInt(), 54.dp.toPx())
                         for (marker in shown) {
                             val (glyph, badge) = when (marker.category) {
                                 "Volcanoes" -> "V" to Color(0xFF9B4032)
@@ -780,23 +831,23 @@ private fun MapPolygon.androidPath(tolerance: Float = 0f): Path = Path().apply {
 }
 
 private class MapColors(dark: Boolean) {
-    val sea = if (dark) Color(0xFF0E2A44) else Color(0xFFA8D5F2)
-    val context = if (dark) Color(0xFF1D2A40) else Color(0xFFE3EBE8)
-    val outside = if (dark) Color(0xFF1A273D) else Color(0xFFD5E3EC)
-    val line = if (dark) Color(0xFF4F6482) else Color(0xFF8FA9BF)
+    val sea = if (dark) Color(0xFF18343C) else Color(0xFFD7ECF4)
+    val context = if (dark) Color(0xFF2B3932) else Color(0xFFD3DECD)
+    val outside = if (dark) Color(0xFF253932) else Color(0xFFCEDBCC)
+    val line = if (dark) Color(0xFFADC2B5) else Color(0xFFF7F5EE)
     val dot = if (dark) Color(0xFF2B3A52) else Color(0xFFFBFAF4)
-    val selected = if (dark) Color(0xFFE09A14) else Color(0xFFFFB020)
+    val selected = if (dark) Color(0xFFE09A14) else Color(0xFFE9B657)
     val correct = if (dark) Color(0xFF25A56A) else Color(0xFF3CCF7E)
     val incorrect = if (dark) Color(0xFFC94B4B) else Color(0xFFFF7B7B)
     val terrainLine = if (dark) Color(0xFFEBC69B) else Color(0xFF895525)
     val terrainFocus = if (dark) Color(0xFFFFE0AD) else Color(0xFF633910)
-    val waterLine = if (dark) Color(0xFF6DCFFF) else Color(0xFF12628F)
+    val waterLine = if (dark) Color(0xFF6DCFFF) else Color(0xFF17618B)
     val waterFocus = if (dark) Color(0xFF7EE7FF) else Color(0xFF004985)
-    val waterCasing = if (dark) Color(0xFF122943) else Color(0xFFEDF9FF)
+    val waterCasing = if (dark) Color(0xFF19363D) else Color(0xFFEDF9FF)
     val ring = Color(0xFF0F9D78)
     val regions = if (dark) {
-        listOf(0xFFA8761A, 0xFF1F8A58, 0xFF2F6FB8, 0xFFB55345, 0xFF6B55C2, 0xFFA89A1F)
+        listOf(0xFF4F7963, 0xFF325D4C, 0xFF64826B, 0xFF446A54, 0xFF54746A, 0xFF5D896D)
     } else {
-        listOf(0xFFFFC86B, 0xFF7FD6A0, 0xFF8EC5FF, 0xFFFF9A8B, 0xFFB9A2FF, 0xFFFFE36B)
+        listOf(0xFFA9C9A6, 0xFF94B997, 0xFFB8CCAD, 0xFFA4BE9B, 0xFFB7CFB4, 0xFF97B5A4)
     }.map(::Color)
 }

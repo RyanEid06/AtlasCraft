@@ -46,6 +46,7 @@ import com.ryaneid.atlascraft.nativev2.domain.delayedRecall
 import com.ryaneid.atlascraft.nativev2.domain.learningTrack
 import com.ryaneid.atlascraft.nativev2.domain.mixedCoreModes
 import com.ryaneid.atlascraft.nativev2.domain.LearningLevel
+import com.ryaneid.atlascraft.nativev2.domain.LevelProgress
 import com.ryaneid.atlascraft.nativev2.domain.masteryLevel
 import com.ryaneid.atlascraft.nativev2.domain.mistakes
 import com.ryaneid.atlascraft.nativev2.domain.normalize
@@ -53,10 +54,7 @@ import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
 
-private val forest = Color(0xFFE6F4E8)
-private val amber = Color(0xFFFFF1D8)
-private val purple = Color(0xFFF1EAF8)
-private val teal = Color(0xFFE2F3F4)
+private enum class StudioTone { FOREST, AMBER, PURPLE, TEAL }
 private val masteryColors = listOf(Color(0xFFE5E9E8), Color(0xFFF6DE9E), Color(0xFFD9C2ED),
     Color(0xFF8ACCCA), Color(0xFF2B9068))
 
@@ -134,7 +132,7 @@ internal fun LearningStudio(
             StudyPage.MAP -> {
                 val mappedLevels = levels.mapValues { (_, values) -> values[selectedSkill] ?: values.values.minOrNull() ?: MasteryLevel.UNSEEN }
                 item {
-                    StudioCard(forest, "Your geography footprint") {
+                    StudioCard(StudioTone.FOREST, "Your geography footprint") {
                         Text("Overall uses your lowest of the three core skills. Familiar and Mastered need observed recall. Due skills move back to Learning.")
                         Text(MasteryLevel.entries.joinToString("  •  ") { "${it.label}: ${mappedLevels.count { (_, value) -> value == it }}" })
                         Text(if (region == "Oceania") "Pacific projection • ${codes.size} countries" else "World projection • ${codes.size} countries")
@@ -149,7 +147,7 @@ internal fun LearningStudio(
                 }
                 item {
                     val person = countryByCode[selected]
-                    StudioCard(teal, person?.name ?: "Explore a country") {
+                    StudioCard(StudioTone.TEAL, person?.name ?: "Explore a country") {
                         if (person != null) {
                             coreSkills.forEach { skill ->
                                 val id = "country.${person.code}.$skill"
@@ -178,7 +176,7 @@ internal fun LearningStudio(
 
 
                 item {
-                    StudioCard(amber, "A second look") {
+                    StudioCard(StudioTone.AMBER, "A second look") {
                         Text(if (evidence == null) "Reading local practice history…"
                             else "${records.count { !it.recovered }} to revisit • ${records.count { it.recovered }} recovered")
                         Text("Drills prioritize overdue skills and repeated mistakes. Skips and assisted answers are excluded.")
@@ -196,7 +194,7 @@ internal fun LearningStudio(
                     }
                 }
                 if (pairs.isNotEmpty()) item {
-                    StudioCard(purple, "Commonly mixed up") {
+                    StudioCard(StudioTone.PURPLE, "Commonly mixed up") {
                         for (pair in pairs) {
                             val a = countryByCode[pair.first] ?: continue
                             val b = countryByCode[pair.second] ?: continue
@@ -221,11 +219,11 @@ internal fun LearningStudio(
                         listOfNotNull(it.last.expected, it.last.prompt, it.last.submitted, countryByCode[it.last.code]?.name)
                             .any { value -> normalize(value).contains(normalize(search)) }
                 }.let { if (ordering == "Most frequent") it.sortedByDescending { item -> item.count } else it }
-                if (matches.isEmpty()) item { StudioCard(teal, "Nothing to revisit here") { Text("Try another filter, or come back after your next round.") } }
+                if (matches.isEmpty()) item { StudioCard(StudioTone.TEAL, "Nothing to revisit here") { Text("Try another filter, or come back after your next round.") } }
                 items(matches, key = { it.last.skillId }) { group ->
                     val entry = group.last
                     val country = countryByCode[entry.code]
-                    StudioCard(if (group.recovered) forest else amber, country?.name ?: entry.expected) {
+                    StudioCard(if (group.recovered) StudioTone.FOREST else StudioTone.AMBER, country?.name ?: entry.expected) {
                         Text("${entry.skillId.substringAfterLast('.')} • ${group.count} misses • ${day(entry.localDay)}")
                         entry.prompt?.let { Text(it) }
                         Text("Your answer: ${entry.submitted ?: "Not recorded"}")
@@ -247,28 +245,42 @@ internal fun LearningStudio(
             StudyPage.PATHS -> {
                 val track = learningTrack(codes, levelIds)
                 val next = track.indexOfFirst { !it.complete }
+                val recommended = track.getOrNull(next)
+                fun practiceLevel(stage: LevelProgress) {
+                    start(PracticeConfig(stage.level.mode, countryCodes = stage.toPractice,
+                        questionCount = stage.toPractice.size * stage.level.skills.size,
+                        additionalModes = if (stage.level == LearningLevel.MIXED) mixedCoreModes else emptySet()))
+                }
                 val dueCore = codes.any { code ->
                     coreSkills.any { skill -> (progress["country.$code.$skill"]?.dueDay ?: Long.MAX_VALUE) <= today }
                 }
                 item {
-                    StudioCard(teal, "Learning track: $region") {
+                    StudioCard(StudioTone.TEAL, "Learning track: $region") {
                         Text(when {
                             codes.isEmpty() -> "No countries are available in this region."
                             next < 0 -> "All levels complete in this region."
                             else -> "Level ${next + 1} is next. You can practice any level."
                         })
+                        if (recommended != null && recommended.toPractice.isNotEmpty()) {
+                            Button(enabled = canStart, onClick = { practiceLevel(recommended) },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("Continue level ${next + 1}")
+                            }
+                        }
                         TextButton(enabled = visible.isNotEmpty(), onClick = { atlas(visible.firstOrNull()?.code) }) {
                             Text("Study the map")
                         }
-                        TextButton(enabled = canStart && dueCore, onClick = {
-                            start(PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS, countryCodes = codes, questionCount = 8,
-                                focus = PracticeFocus.DUE, additionalModes = mixedCoreModes))
-                        }) { Text("Review due skills") }
+                        if (dueCore) {
+                            TextButton(enabled = canStart, onClick = {
+                                start(PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS, countryCodes = codes, questionCount = 8,
+                                    focus = PracticeFocus.DUE, additionalModes = mixedCoreModes))
+                            }) { Text("Review due skills") }
+                        }
                     }
                 }
                 items(track) { stage ->
                     val index = stage.level.ordinal
-                    StudioCard(if (index == next) forest else purple, "Level ${index + 1}: ${stage.level.label}") {
+                    StudioCard(if (index == next) StudioTone.FOREST else StudioTone.PURPLE, "Level ${index + 1}: ${stage.level.label}") {
                         val habit = if (stage.level == LearningLevel.MIXED) "with all three skills"
                             else "with a correct independent answer"
                         Text("${stage.cleared} of ${stage.requirement} countries $habit")
@@ -276,17 +288,17 @@ internal fun LearningStudio(
                             if (stage.requirement == 0) 0f else stage.cleared.toFloat() / stage.requirement
                         }, modifier = Modifier.fillMaxWidth())
                         if (stage.complete) Text("Complete")
-                        Button(enabled = canStart && stage.toPractice.isNotEmpty(), onClick = {
-                            start(PracticeConfig(stage.level.mode, countryCodes = stage.toPractice,
-                                questionCount = stage.toPractice.size * stage.level.skills.size,
-                                additionalModes = if (stage.level == LearningLevel.MIXED) mixedCoreModes else emptySet()))
-                        }) { Text("Continue level") }
+                        if (index != next && stage.toPractice.isNotEmpty()) {
+                            TextButton(enabled = canStart, onClick = { practiceLevel(stage) }) {
+                                Text("Play level ${index + 1}")
+                            }
+                        }
                     }
                 }
             }
             StudyPage.RETENTION -> {
                 item {
-                    StudioCard(purple, "What stayed with you") {
+                    StudioCard(StudioTone.PURPLE, "What stayed with you") {
                         Text("Each result uses the first eligible unassisted recall for a skill near the interval, after a previous correct recall. Same-day retries, skips, hints and recognition choices don’t count.")
                         val workload = progress.count { (id, state) ->
                             id.startsWith("country.") && id.substringAfter('.').substringBefore('.') in codes &&
@@ -297,7 +309,7 @@ internal fun LearningStudio(
                 }
                 items(listOf(7,30,90)) { horizon ->
                     val stats = remember(filteredEvidence, horizon, today) { delayedRecall(filteredEvidence,horizon,today-364) }
-                    StudioCard(if (horizon == 7) teal else if (horizon == 30) forest else amber, "$horizon-day recall") {
+                    StudioCard(if (horizon == 7) StudioTone.TEAL else if (horizon == 30) StudioTone.FOREST else StudioTone.AMBER, "$horizon-day recall") {
                         if (stats.total < 3) Text("Not enough data")
                         else {
                             val ratio = stats.correct.toFloat()/stats.total
@@ -326,8 +338,24 @@ private fun StudyChoice(current: String, options: List<String>, choose: (String)
 }
 
 @Composable
-private fun StudioCard(tint: Color, title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = tint)) {
+private fun StudioCard(tone: StudioTone, title: String, content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val container = when (tone) {
+        StudioTone.FOREST -> scheme.primaryContainer
+        StudioTone.AMBER -> scheme.tertiaryContainer
+        StudioTone.PURPLE -> scheme.secondaryContainer
+        StudioTone.TEAL -> scheme.surfaceContainerHigh
+    }
+    val contentColor = when (tone) {
+        StudioTone.FOREST -> scheme.onPrimaryContainer
+        StudioTone.AMBER -> scheme.onTertiaryContainer
+        StudioTone.PURPLE -> scheme.onSecondaryContainer
+        StudioTone.TEAL -> scheme.onSurface
+    }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = container, contentColor = contentColor),
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             content()

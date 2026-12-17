@@ -15,7 +15,13 @@ fun CountryFlag(code: String, modifier: Modifier = Modifier, description: String
     val flag = remember(code, context) {
         context.resources.getIdentifier("flag_${code.lowercase(Locale.ROOT)}", "drawable", context.packageName)
     }
-    if (flag == 0) return
+    if (flag == 0) {
+        androidx.compose.material3.Icon(
+            painterResource(com.ryaneid.atlascraft.nativev2.R.drawable.ic_nav_atlas),
+            description, modifier,
+        )
+        return
+    }
     Image(
         painter = painterResource(flag),
         contentDescription = description,

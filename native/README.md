@@ -1,10 +1,17 @@
 # AtlasCraft for Android
 
-AtlasCraft 2.2 uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
+AtlasCraft 2.3 Hybrid uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
 
 ```powershell
 .\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
 ```
+
+## Hybrid navigation
+
+- **Home** resumes learning and keeps the featured Daily Puzzle separate from optional practice.
+- **Atlas** has a map and searchable country and feature results. Use the map region control to change scope and **Map layers** for collections, **Geography directory** for the full catalog, or **3D expeditions** for authored scenes. Geography details and existing country guides still open the original renderer; mapped reference points may instead open regional terrain.
+- **Practice** keeps all 42 ordinary modes, with subject filters, saved sets, and paused rounds. **Progress** keeps mastery, review, preferences and backup/restore.
+- For UI QA, check day and night themes, portrait and landscape, and a compact display at 200% system font size. Follow the [Hybrid design and validation notes](HYBRID-UX-NOTES.md) for the distinction between source checks, desktop rendering, and Android interaction.
 
 The app packages its country catalog and projected map geometry at build time. To regenerate them from the audited HTML reference:
 
@@ -22,7 +29,7 @@ The Phase 1 smoke script tests a fresh install in airplane mode on the existing 
 
 Country details use Unicode CLDR 48 language classifications and currencies in use on January 1, 2025, plus geographic time zone identifiers from IANA tzdb 2025b. `geography-NOTICE.txt` and the Unicode license ship with those assets.
 
-Antarctica appears on the World map and under Atlas → More → Polar regions. The country quiz roster stays at 197. The directory groups audited segments for the same geographic entity while keeping both projected shapes. The six-river learning collection uses rounded lengths from the 2024 World Factbook and keeps those reference values separate from generalized map paths. [World Factbook 2024 archive](https://www.thefactbook.org/fields/major-rivers-by-length-in-km/2024?order=az)
+Antarctica appears on the World map and in Atlas > Geography directory > Polar regions. The country quiz roster stays at 197. The directory groups audited segments for the same geographic entity while keeping both projected shapes. The six-river learning collection uses rounded lengths from the 2024 World Factbook and keeps those reference values separate from generalized map paths. [World Factbook 2024 archive](https://www.thefactbook.org/fields/major-rivers-by-length-in-km/2024?order=az)
 
 The curated directory also includes the 14 classic eight-thousanders and 21 wonders in three named collections. Summit position and reference elevation follow the linked summit table. The three wonders collections stay separate. Large sites use representative map markers, including a marker at the traditional Babylon site for the uncertain Hanging Gardens. Rebuild the bundled curriculum with `node native/tools/import-curriculum.mjs`. [UIAA](https://www.theuiaa.org/uiaa-position-on-8000m-peaks/) [Summit data](https://8000ers.com/cms/en/8000ers-mainmenu-205.html) [New Seven Wonders](https://world.new7wonders.com/lisbon-on-07-07-2007/) [New7Wonders of Nature](https://nature.new7wonders.com/wonders/) [Ancient Wonders](https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/)
 

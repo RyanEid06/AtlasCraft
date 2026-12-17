@@ -1,11 +1,20 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,8 +23,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,6 +51,7 @@ import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.normalize
 import java.text.NumberFormat
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GeographyDirectory(
     content: GeographyContent, retry: () -> Unit, back: () -> Unit,
@@ -47,7 +59,8 @@ fun GeographyDirectory(
 ) {
     var selected by rememberSaveable(initialCategory) { mutableStateOf(initialCategory) }
     var query by rememberSaveable { mutableStateOf("") }
-    var opened by remember { mutableStateOf(false) }
+    var opened by rememberSaveable { mutableStateOf(false) }
+    var categoryQuery by rememberSaveable { mutableStateOf("") }
     val features = content.data?.features.orEmpty()
     val riverCollection = selected == "Rivers" || selected == "Major rivers with reference lengths"
     val rangeCollection = selected == "Mountain ranges"
@@ -58,17 +71,60 @@ fun GeographyDirectory(
     var selectedId by rememberSaveable(selected) { mutableStateOf<String?>(null) }
     val chosenFeature = mapFeatures.firstOrNull { it.id == selectedId }
     if (mappedCollection) LaunchedEffect(Unit) { loadMap() }
-    val categories = remember(features) { features.flatMap { listOfNotNull(it.category, it.collection) }.distinct() }
-    val matches = remember(features, selected, query) {
+    val expeditions = remember(features) {
+        features.mapNotNull { feature -> geographicExpedition(feature.id)?.let { it to feature } }
+            .distinctBy { it.first }.map { it.second }
+    }
+    val categories = remember(features, expeditions) {
+        features.flatMap { listOfNotNull(it.category, it.collection) }.distinct() +
+            if (expeditions.isEmpty()) emptyList() else listOf("3D expeditions")
+    }
+    val matches = remember(features, expeditions, selected, query) {
         val term = normalize(query)
-        val scoped = if (selected.isEmpty()) features else features.filter { it.category == selected || it.collection == selected }
+        val scoped = when (selected) {
+            "" -> features
+            "3D expeditions" -> expeditions
+            else -> features.filter { atlasLayerMatches(it, selected) }
+        }
         if (term.isEmpty()) scoped else {
             val (names, others) = scoped.partition { normalize(it.name).contains(term) }
             names.sortedBy { normalize(it.name) != term } +
                 others.filter { normalize(it.region.orEmpty()).contains(term) || normalize(it.collection.orEmpty()).contains(term) }
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (opened) {
+        val names = remember(categories, categoryQuery) {
+            val term = normalize(categoryQuery)
+            (listOf("") + categories).filter { normalize(it.ifEmpty { "All categories" }).contains(term) }
+        }
+        ModalBottomSheet(onDismissRequest = { opened = false }) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(0.77f).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Map categories", style = MaterialTheme.typography.titleLarge)
+                OutlinedTextField(categoryQuery, { categoryQuery = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Search categories") }, singleLine = true)
+                LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
+                    if (names.isEmpty()) item {
+                        Text("No categories match. Try a shorter search.", Modifier.padding(vertical = 12.dp))
+                    }
+                    items(names, key = { it }) { category ->
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clickable(role = Role.Button) { selected = category; opened = false }
+                                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(category.ifEmpty { "All categories" }, Modifier.weight(1f))
+                            if (selected == category) Text("Selected", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = back) { Text("Back to Atlas") }
@@ -76,15 +132,7 @@ fun GeographyDirectory(
                 if (content.data != null) {
                     OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                         label = { Text("Search geographic features") }, singleLine = true)
-                    OutlinedButton(onClick = { opened = true }) { Text(selected.ifEmpty { "All categories" }) }
-                    DropdownMenu(expanded = opened, onDismissRequest = { opened = false }) {
-                        (listOf("") + categories).forEach { category ->
-                            DropdownMenuItem(text = { Text(category.ifEmpty { "All categories" }) }, onClick = {
-                                selected = category
-                                opened = false
-                            })
-                        }
-                    }
+                    OutlinedButton(onClick = { categoryQuery = ""; opened = true }, modifier = Modifier.fillMaxWidth()) { Text(selected.ifEmpty { "All categories" }) }
                     if (mappedCollection && query.isBlank()) {
                         map.geometry?.let { geometry ->
                             key(selected) { RiverAtlasMap(geometry, mapFeatures, selectedId, terrain = rangeCollection) { selectedId = it } }
@@ -104,12 +152,16 @@ fun GeographyDirectory(
                             }
                         }
                     }
+                    if (selected == "3D expeditions") {
+                        Text("${expeditions.size} authored offline expeditions. Open a place to find its 3D entry.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
                     if (selected == "Volcanoes" || selected == "Holocene volcano reference") {
                         Text("Featured volcanoes and geological reference points. Not live eruption status.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                     Text(when (matches.size) {
-                        0 -> "No matches"
+                        0 -> "No matching features. Try a different category or search."
                         1 -> "1 feature"
                         else -> "${matches.size} features"
                     })
@@ -120,8 +172,9 @@ fun GeographyDirectory(
             }
         }
         items(matches, key = { it.id }) { feature ->
-            Card(onClick = { if (riverCollection && query.isBlank()) selectedId = feature.id else select(feature.id) },
-                modifier = Modifier.fillMaxWidth()) {
+            OutlinedCard(onClick = { if (riverCollection && query.isBlank()) selectedId = feature.id else select(feature.id) },
+                modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(feature.name, style = MaterialTheme.typography.titleMedium)
                     if (mappedCollection && feature.id == selectedId) {
@@ -167,6 +220,13 @@ fun GeographyDetails(
     val water = feature.category in setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls")
     val referenceVisit = feature.catalogOnly || feature.category in setOf("World Heritage", "Landmarks", "Polar regions")
     val uriHandler = LocalUriHandler.current
+    val textColors = MaterialTheme.colorScheme
+    val tint = when {
+        textColors.background.luminance() < 0.24f -> textColors.surfaceVariant
+        terrain -> Color(0xFFEFE5D8)
+        water -> Color(0xFFE3F0F7)
+        else -> textColors.secondaryContainer
+    }
     var failedSource by remember(feature.id) { mutableStateOf(false) }
     val source = when {
         feature.category == "Wonders" && feature.collection?.startsWith("Seven Wonders of the Ancient") == true -> "National Geographic"
@@ -192,8 +252,14 @@ fun GeographyDetails(
                 Text(if (showFacts) "Focused map" else if (referenceVisit) "Site details" else "Facts & practice")
             }
         }
-        Text(feature.name, style = MaterialTheme.typography.titleLarge)
-        Text(listOfNotNull(feature.category, feature.region).joinToString(" • "), style = MaterialTheme.typography.bodySmall)
+        Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = textColors.onSurface)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(listOfNotNull(feature.category, feature.region).joinToString(" \u00b7 "),
+                    style = MaterialTheme.typography.labelMedium)
+                Text(feature.name, style = MaterialTheme.typography.titleLarge)
+            }
+        }
         if (!showFacts) {
             val geometry = map.geometry
             if (geometry != null) GeographyMap(geometry, countries, feature.maps[if (pacific) 1 else 0], pacific,
@@ -201,7 +267,7 @@ fun GeographyDetails(
                 showOverviewControl = true, animateFocus = true)
             else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
             else Text("Opening the focused map.")
-            if (explore != null) TextButton(onClick = explore) { Text(exploreLabel) }
+            if (explore != null) Button(onClick = explore, modifier = Modifier.fillMaxWidth()) { Text(exploreLabel) }
             if (!compactMap) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = pacific, onClick = { pacific = !pacific }, label = { Text("Pacific projection") })
@@ -211,8 +277,7 @@ fun GeographyDetails(
         } else {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val tint = if (terrain) Color(0xFFF7EDE0) else if (water) Color(0xFFE5F5F4) else Color(0xFFEAF3EA)
-                Card(colors = CardDefaults.cardColors(containerColor = tint)) {
+                Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = textColors.onSurface)) {
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         feature.collection?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                         feature.fact?.let { Text(it) }
@@ -235,7 +300,7 @@ fun GeographyDetails(
                         if (failedSource) Text("No app could open this source.", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                if (explore != null) TextButton(onClick = explore) { Text(exploreLabel) }
+                if (explore != null) Button(onClick = explore, modifier = Modifier.fillMaxWidth()) { Text(exploreLabel) }
                 if (compactMap) {
                     FilterChip(selected = pacific, onClick = { pacific = !pacific },
                         label = { Text("Pacific projection") })

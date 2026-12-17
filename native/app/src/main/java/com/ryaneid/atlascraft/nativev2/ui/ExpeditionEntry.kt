@@ -37,7 +37,8 @@ private fun Context.expeditionAction(key: String, siteId: String? = null): (() -
         .putExtra(expeditionFeature, key)
         .apply { if (siteId != null) putExtra("atlascraft.expedition.SITE", siteId) }
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    if (intent.resolveActivity(packageManager)?.packageName != packageName) return null
+    // An explicit Intent echoes its class without checking whether Android can launch it.
+    if (packageManager.resolveActivity(intent, 0)?.activityInfo?.packageName != packageName) return null
     return { startActivity(intent) }
 }
 

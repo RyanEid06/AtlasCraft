@@ -24,4 +24,22 @@ class AtlasFeatureLayerTest {
         assertEquals(listOf(feature), visibleAtlasMarkers(markers, MapFrame(90f, 70f, 160f, 90f), 960f, 390, 36f))
         assertEquals(markers, visibleAtlasMarkers(markers, MapFrame(90f, 70f, 112f, 90f), 960f, 390, 36f))
     }
+
+    @Test
+    fun zoomIndexKeepsExactVisibilityOrderAndHitCandidatesAcrossMapGestures() {
+        val categories = listOf("Volcanoes", "Rivers", "World Heritage", "Wonders", "Mountain peaks")
+        val markers = (0 until 750).map { i ->
+            AtlasFeatureMarker("p$i", "Pin $i", categories[i % categories.size],
+                MapPoint((10 + (i * 13) % 940).toFloat(), (10 + (i * 7) % 490).toFloat()),
+                featured = i % 19 == 0, catalogOnly = i % 3 == 0)
+        }
+        val index = AtlasMarkerIndex(markers)
+        for (zoom in listOf(1f, 2.19f, 2.2f, 3.49f, 3.5f, 5.99f, 6f, 7.99f, 8f, 8.99f, 9f, 12f, 2.8f)) {
+            for (x in listOf(-12f, 30f, 260f, 610f)) {
+                val frame = MapFrame(x, 42f, 960f / zoom, 520f / zoom)
+                assertEquals(visibleAtlasMarkers(markers, frame, 960f, 640, 54f),
+                    index.visible(frame, 960f, 640, 54f))
+            }
+        }
+    }
 }

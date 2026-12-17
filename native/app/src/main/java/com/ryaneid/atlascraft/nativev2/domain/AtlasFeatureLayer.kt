@@ -8,6 +8,34 @@ data class AtlasFeatureMarker(
     val catalogOnly: Boolean = false,
 )
 
+private enum class MarkerBand(val minimumZoom: Float) {
+    FEATURED(2.2f), WONDERS_AND_VOLCANOES(3.5f), DETAIL(6f), CATALOG(8f), HERITAGE(9f)
+}
+
+private fun AtlasFeatureMarker.band() = when {
+    featured -> MarkerBand.FEATURED
+    catalogOnly -> MarkerBand.CATALOG
+    category == "Volcanoes" || category == "Wonders" -> MarkerBand.WONDERS_AND_VOLCANOES
+    category == "World Heritage" -> MarkerBand.HERITAGE
+    else -> MarkerBand.DETAIL
+}
+
+/** Reuse the eligible priority-ordered list for pans within a zoom band. */
+internal class AtlasMarkerIndex(private val markers: List<AtlasFeatureMarker>) {
+    private val bands = MarkerBand.entries
+    private val candidates = arrayOfNulls<List<AtlasFeatureMarker>>(bands.size)
+
+    fun visible(frame: MapFrame, worldWidth: Float, widthPx: Int, spacingPx: Float): List<AtlasFeatureMarker> {
+        if (markers.isEmpty() || frame.width <= 0f || worldWidth <= 0f) return emptyList()
+        val zoom = worldWidth / frame.width
+        val band = bands.lastOrNull { zoom >= it.minimumZoom } ?: return emptyList()
+        val ready = if (band == MarkerBand.HERITAGE) markers else
+            candidates[band.ordinal] ?: markers.filter { it.band().ordinal <= band.ordinal }
+                .also { candidates[band.ordinal] = it }
+        return visibleAtlasMarkers(ready, frame, worldWidth, widthPx, spacingPx)
+    }
+}
+
 /** Shared render and hit-test selection, so hidden/overlapping markers can't steal taps. */
 fun visibleAtlasMarkers(
     points: List<AtlasFeatureMarker>, frame: MapFrame, worldWidth: Float, widthPx: Int, spacingPx: Float,
@@ -20,14 +48,7 @@ fun visibleAtlasMarkers(
     val occupied = HashSet<Pair<Int, Int>>()
     return buildList {
         for (marker in points) {
-            val threshold = when {
-                marker.featured -> 2.2f
-                marker.catalogOnly -> 8.0f
-                marker.category == "Volcanoes" || marker.category == "Wonders" -> 3.5f
-                marker.category == "World Heritage" -> 9.0f
-                else -> 6.0f
-            }
-            if (zoom < threshold || !frame.encloses(marker.point)) continue
+            if (zoom < marker.band().minimumZoom || !frame.encloses(marker.point)) continue
             val column = floor((marker.point.x - frame.x) / cell).toInt()
             val row = floor((marker.point.y - frame.y) / cell).toInt()
             if (occupied.add(column to row)) add(marker)

@@ -16,19 +16,30 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,9 +72,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
@@ -81,6 +99,7 @@ import com.ryaneid.atlascraft.nativev2.data.BackupStore
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.DailyReward
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
+import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 import com.ryaneid.atlascraft.nativev2.data.PracticeHistoryRow
 import com.ryaneid.atlascraft.nativev2.data.SkillReview
 import com.ryaneid.atlascraft.nativev2.domain.Country
@@ -98,6 +117,7 @@ import com.ryaneid.atlascraft.nativev2.domain.LearningStatus
 import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.domain.prioritizeReview
 import com.ryaneid.atlascraft.nativev2.domain.canonicalFeatureId
+import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.widget.AtlasWidget
 import com.ryaneid.atlascraft.nativev2.widget.WidgetRoute
 import com.ryaneid.atlascraft.nativev2.widget.canNotify
@@ -182,6 +202,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
+    var atlasLayer by rememberSaveable { mutableStateOf<String?>(null) }
     var widgetAnimation by remember { mutableStateOf(0) }
     LaunchedEffect(route, target, run, practiceBusy) {
         if (route != null && target != null) {
@@ -231,41 +252,64 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
 
     val showNavigation = !fullMap && route != "geography/{id}" && route?.startsWith("daily/") != true &&
         !(route == Destination.Practice.name && run != null)
-    AtlasTheme {
+    AtlasTheme(profile.theme) {
         BoxWithConstraints {
             val wide = maxWidth >= 720.dp
+            val navColumns = hybridColumnCount(maxWidth.value, LocalDensity.current.fontScale, limit = 4, minTileDp = 64f)
             Scaffold(
                 topBar = {
                     val title = when {
                         route?.startsWith("daily/") == true -> entry?.arguments?.getString("kind")?.let(DailyKind::valueOf)?.title ?: "Daily learning"
                         route == Destination.Practice.name && run != null ->
                             run?.row?.mode?.let { PracticeMode.valueOf(it).title } ?: "Practice"
-                        else -> "AtlasCraft"
+                        route == "country/{code}" -> "Country profile"
+                        route == "Profile" -> "Preferences"
+                        fullMap -> "Atlas map"
+                        else -> Destination.entries.firstOrNull { it.name == route }?.label
+                            ?.takeUnless { it == "Home" } ?: "AtlasCraft"
                     }
                     Row(
-                        Modifier.fillMaxWidth().background(atlasNavy).statusBarsPadding().padding(horizontal = 16.dp),
+                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (route != null && Destination.entries.none { it.name == route }) {
+                            TextButton(onClick = { nav.popBackStack() },
+                                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
+                                Text("‹", style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
                         if (widgetAnimation != 0) WidgetArrival(widgetAnimation) { widgetAnimation = 0 }
-                        else if (showNavigation) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(26.dp))
-                        Text(title, Modifier.weight(1f).padding(vertical = 12.dp),
-                            style = MaterialTheme.typography.titleMedium, color = Color.White)
-                        if (route == Destination.Progress.name) TextButton(onClick = { nav.navigate("Profile") }) {
-                            Text("Preferences", color = Color.White)
+                        else if (route == Destination.Home.name) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(28.dp))
+                        Text(title, Modifier.weight(1f).padding(vertical = 8.dp),
+                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                        if (showNavigation && route != "Profile") TextButton(onClick = { nav.navigate("Profile") },
+                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Preferences" }) {
+                            Text("⚙", style = MaterialTheme.typography.titleLarge)
                         }
                     }
                 },
+                containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (!wide && showNavigation) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        Destination.entries.forEach { destination ->
-                            NavigationBarItem(
-                                selected = active == destination,
-                                onClick = { if (route != destination.name) nav.visit(destination) },
-                                icon = { Icon(painterResource(destination.icon), null) },
-                                label = { Text(destination.label) },
-                            )
+                    if (!wide && showNavigation) {
+                        val visit: (Destination) -> Unit = { destination ->
+                            if (route != destination.name) nav.visit(destination)
+                        }
+                        if (navColumns < Destination.entries.size) {
+                            LargeTextNavigation(active, visit)
+                        } else {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                                Destination.entries.forEach { destination ->
+                                    NavigationBarItem(
+                                        selected = active == destination,
+                                        onClick = { visit(destination) },
+                                        icon = { Icon(painterResource(destination.icon), null) },
+                                        label = { Text(destination.label) },
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -284,61 +328,79 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                     NavHost(nav, startDestination = Destination.Home.name, modifier = Modifier.weight(1f)) {
                         composable(Destination.Home.name) {
                             Page {
+                                Eyebrow("Your adventure")
                                 Heading("Hello, ${profile.name}")
                                 if (catalog.countries.isNotEmpty()) {
-                                    StudyCard {
-                                        Text("Continue learning", style = MaterialTheme.typography.titleLarge)
-                                        Text(if (run?.done == false) "Pick up where you left off."
-                                            else "Learn locations, then flags, then capitals.")
-                                        Button(onClick = {
-                                            if (run?.done == false) nav.visit(Destination.Practice)
-                                            else nav.navigate("learning/${StudyPage.PATHS.name}")
-                                        }) { Text(if (run?.done == false) "Resume round" else "Open learning track") }
-                                    }
                                     val lesson = todayAssignments.firstOrNull { it.kind == DailyKind.LESSON }
+                                    val puzzle = todayAssignments.firstOrNull { it.kind == DailyKind.PUZZLE }
                                     val completed = lesson?.endedAt != null
-                                    val mascot = remember(completed) {
-                                        earthMascot(if (completed) MascotMood.CELEBRATING else MascotMood.CURIOUS).asImageBitmap()
-                                    }
-                                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF1D8))) {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(14.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        ) {
-                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                Text("Daily Challenge", style = MaterialTheme.typography.titleLarge)
-                                                Text(if (completed) "${lesson?.correct} of ${lesson?.total} correct"
-                                                    else "${profile.dailyFocus.label} · up to ${profile.dailyGoal} ${if (profile.dailyFocus == DailyFocus.COUNTRIES) "countries" else "skills"}")
-                                                Button(onClick = { nav.navigate("daily/${DailyKind.LESSON.name}") }) {
-                                                    Text(when {
-                                                        completed -> "View results"
-                                                        lesson?.sessionId != null || (lesson?.guidedCount ?: 0) > 0 -> "Resume challenge"
-                                                        else -> "Start challenge"
-                                                    })
-                                                }
+                                    val resume = run?.done == false
+                                    val streak = activityStreak(rewards.map { it.day }, assignmentDay).current
+                                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                                        containerColor = hybridForest, contentColor = Color.White)) {
+                                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                                Box(Modifier.size(6.dp).clip(RoundedCornerShape(8.dp)).background(hybridGold))
+                                                Eyebrow(if (resume) "Round ready" else "Learning track", hybridGoldOnForest)
                                             }
-                                            Image(mascot, null, Modifier.size(66.dp))
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                                    Text(if (resume) "Pick up where you left off" else "Go a little further.",
+                                                        style = MaterialTheme.typography.headlineMedium)
+                                                    Text(if (resume) "Your place is saved." else "Discover new places, one step at a time.")
+                                                }
+                                                val mascot = remember(completed) { earthMascot(
+                                                    if (completed) MascotMood.CELEBRATING else MascotMood.CURIOUS).asImageBitmap() }
+                                                if (LocalDensity.current.fontScale < 1.5f) Image(mascot, null, Modifier.size(58.dp))
+                                            }
+                                            Button(
+                                                onClick = {
+                                                    if (resume) nav.visit(Destination.Practice)
+                                                    else nav.navigate("learning/${StudyPage.PATHS.name}")
+                                                },
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7F5EE), contentColor = hybridForest),
+                                            ) { Text(if (resume) "Resume round" else "Continue learning") }
                                         }
                                     }
-                                    val puzzle = todayAssignments.firstOrNull { it.kind == DailyKind.PUZZLE }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        HomeShortcut("Daily Puzzle", when {
+                                    if (streak > 0) Text("🔥 $streak-day learning streak", color = MaterialTheme.colorScheme.primary)
+                                    Text("Today’s adventures", style = MaterialTheme.typography.titleLarge)
+                                    HybridGrid(listOf(DailyKind.LESSON, DailyKind.PUZZLE), limit = 2) { kind, tile ->
+                                        if (kind == DailyKind.LESSON) HomeShortcut("Daily challenge", when {
+                                            completed -> "${lesson?.correct} of ${lesson?.total} correct"
+                                            lesson?.sessionId != null || (lesson?.guidedCount ?: 0) > 0 -> "Resume today"
+                                            else -> "Learn and recall"
+                                        }, tile, "🧭") { nav.navigate("daily/${DailyKind.LESSON.name}") }
+                                        else HomeShortcut("Daily puzzle", when {
                                             puzzle?.endedAt != null && puzzle.correct == puzzle.total -> "Solved today"
                                             puzzle?.endedAt != null -> "Finished today"
                                             puzzle?.sessionId != null -> "In progress"
                                             featuredPuzzleStreak > 0 -> "$featuredPuzzleStreak-day puzzle streak"
                                             else -> "Find one country in 5 guesses"
-                                        }, Modifier.weight(1f)) { nav.navigate("daily/${DailyKind.PUZZLE.name}") }
-                                        HomeShortcut("Quick Review", "$dueCount due", Modifier.weight(1f)) {
-                                            if (reviewReady) openReview() else nav.navigate("skill-progress")
+                                        }, tile, "🧩") { nav.navigate("daily/${DailyKind.PUZZLE.name}") }
+                                    }
+                                    HomeShortcut("Quick review", if (dueCount == 0) "No skills due yet" else "$dueCount skills due",
+                                        Modifier.fillMaxWidth(), "🧠") {
+                                        if (reviewReady) openReview() else nav.navigate("skill-progress")
+                                    }
+                                    Text("Explore a topic", style = MaterialTheme.typography.titleLarge)
+                                    val topics = listOf("Countries" to "🌍", "Flags" to "🚩", "Capitals" to "🏛️",
+                                        "Rivers" to "🌊", "Mountain ranges" to "🏔️", "Wonders" to "🏰")
+                                    HybridGrid(topics, limit = 2) { (topic, icon), tile ->
+                                        HomeShortcut(topic, if (topic == "Flags" || topic == "Capitals") "Practice" else "Explore",
+                                            tile, icon) {
+                                            when (topic) {
+                                                "Flags", "Capitals" -> {
+                                                    practice.configure(PracticeConfig(if (topic == "Flags") PracticeMode.FLAG_TO_COUNTRY else PracticeMode.CAPITAL_TO_COUNTRY))
+                                                    nav.visit(Destination.Practice)
+                                                }
+                                                "Countries" -> { atlasLayer = "Countries"; nav.visit(Destination.Atlas) }
+                                                else -> nav.navigate("geography?category=${Uri.encode(topic)}")
+                                            }
                                         }
                                     }
-                                    StudyCard {
-                                        Text("World Mastery", style = MaterialTheme.typography.titleMedium)
-                                        MasteryRows(catalog.countries, skillProgress, reviewDay)
-                                        TextButton(onClick = { nav.navigate("learning/${StudyPage.MAP.name}") }) { Text("Explore mastery map") }
-                                    }
+                                    TextButton(onClick = { nav.visit(Destination.Atlas) }) { Text("See all Atlas topics") }
                                 } else CatalogStatus(catalog, model::loadCatalog)
                             }
                         }
@@ -362,31 +424,29 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val openGeography: (String) -> Unit = { category ->
                                 nav.navigate("geography?category=${Uri.encode(category)}")
                             }
+                            val features = geography.data?.features.orEmpty()
+                            val mapContent: @Composable (Modifier) -> Unit = { panel ->
+                                AtlasMapPanel(map, catalog.countries, model.camera, model::loadMap, openCountry,
+                                    toggleFullScreen = { nav.navigate("atlas-map") }, modifier = panel,
+                                    startPractice = practiceCountry, addToSet = setCountry,
+                                    geographicFeatures = features, openFeature = { nav.navigate("geography/$it") },
+                                    selectedLayer = atlasLayer)
+                            }
                             if (wide) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
-                                    AtlasMapPanel(
-                                        map, catalog.countries, model.camera, model::loadMap, openCountry,
-                                        toggleFullScreen = { nav.navigate("atlas-map") },
-                                        modifier = Modifier.weight(1.3f).padding(vertical = 16.dp, horizontal = 12.dp),
-                                        startPractice = practiceCountry, addToSet = setCountry,
-                                        geographicFeatures = geography.data?.features.orEmpty(),
-                                        openFeature = { nav.navigate("geography/$it") },
-                                    )
-                                    AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, Modifier.weight(1f),
-                                        model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
+                                    mapContent(Modifier.weight(1.2f).padding(12.dp))
+                                    AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
+                                        features, map.geometry, atlasLayer, { atlasLayer = it }, { nav.navigate("geography/$it") },
+                                        Modifier.weight(1f), model.camera.scope,
+                                        onFlashcards = { nav.navigate("flashcards") },
                                         onGeography = openGeography, onCompare = { nav.navigate("country-compare") })
                                 }
                             } else {
-                                AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry, scope = model.camera.scope,
-                                    onFlashcards = { nav.navigate("flashcards") },
+                                AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
+                                    features, map.geometry, atlasLayer, { atlasLayer = it }, { nav.navigate("geography/$it") },
+                                    scope = model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
                                     onGeography = openGeography, onCompare = { nav.navigate("country-compare") }) {
-                                    AtlasMapPanel(
-                                        map, catalog.countries, model.camera, model::loadMap, openCountry,
-                                        toggleFullScreen = { nav.navigate("atlas-map") },
-                                        startPractice = practiceCountry, addToSet = setCountry,
-                                        geographicFeatures = geography.data?.features.orEmpty(),
-                                        openFeature = { nav.navigate("geography/$it") },
-                                    )
+                                    mapContent(Modifier)
                                 }
                             }
                         }
@@ -454,19 +514,47 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 toggleFullScreen = { nav.popBackStack() },
                                 modifier = Modifier.fillMaxSize().padding(12.dp),
                                 fullScreen = true,
+                                selectedLayer = atlasLayer,
                                 geographicFeatures = geography.data?.features.orEmpty(),
                                 openFeature = { nav.navigate("geography/$it") },
                             )
                         }
                         composable("country/{code}") { detail ->
-                            LaunchedEffect(Unit) { model.loadGeography() }
+                            LaunchedEffect(Unit) { model.loadGeography(); model.loadMap() }
                             val country = catalog.countries.firstOrNull { it.code == detail.arguments?.getString("code") }
                             Page {
                                 TextButton(onClick = { nav.popBackStack() }) { Text("Back to Atlas") }
                                 if (country == null) CatalogStatus(catalog, model::loadCatalog) else {
-                                    Heading(country.name)
-                                    CountryFlag(country.code, Modifier.size(144.dp, 90.dp), description = "Flag of ${country.name}")
-                                    Text("${country.subregion} · ${country.continent}")
+                                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface)) {
+                                        Column(Modifier.fillMaxWidth().padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally) {
+                                            CountryFlag(country.code, Modifier.size(104.dp, 65.dp), description = "Flag of ${country.name}")
+                                            Text(country.name, Modifier.fillMaxWidth().semantics { heading() },
+                                                style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+                                            Text(listOf(country.subregion, country.continent).distinct().joinToString(" · "),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                            Text(country.capital, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                        }
+                                    }
+                                    map.geometry?.let { geometry ->
+                                        QuizMap(geometry, setOf("c:${country.continent}"), catalog.countries,
+                                            MapHighlights(selection = country.code), focusCodes = setOf(country.code),
+                                            viewport = Modifier.fillMaxWidth().height(208.dp),
+                                            onSelect = { code -> if (code != country.code) nav.navigate("country/$code") })
+                                    } ?: if (map.failed) {
+                                        TextButton(onClick = model::loadMap) { Text("Retry map") }
+                                    } else Text("Opening the country map.")
+                                    Button(onClick = {
+                                        practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = setOf(country.code)))
+                                        nav.visit(Destination.Practice)
+                                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Practice this country") }
+                                    OutlinedButton(onClick = { nav.navigate("country-compare") },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compare countries") }
+                                    Text("At a glance", style = MaterialTheme.typography.titleLarge)
+                                    if (country.fact.isNotBlank()) StudyCard { Text(country.fact) }
+
                                     StudyCard {
                                         Text("Capital", style = MaterialTheme.typography.titleMedium)
                                         Text(country.capital, style = MaterialTheme.typography.titleLarge)
@@ -549,7 +637,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             Text("${topic.replaceFirstChar { it.titlecase() }} · ${recall.status(reviewDay, id in exposed).label}")
                                         }
                                     }
-                                    if (country.fact.isNotBlank()) Text(country.fact)
+
                                 }
                             }
                         }
@@ -695,7 +783,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 reviewReady, openReview, back = { nav.popBackStack() })
                         }
                         composable("Profile") {
-                            Preferences(profile, model::rename, model::setQuizSound, model::setAutoAdvance,
+                            Preferences(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance,
                                 model::setDailyGoal, model::setDailyFocus, model::setReminder, model.backup,
                                 back = { nav.popBackStack() }) {
                                 practice.reloadAfterBackup(catalog.countries)
@@ -708,12 +796,48 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     }
 }
 
+/** Keep full tab labels at the system font size instead of breaking individual words. */
+@Composable
+private fun LargeTextNavigation(active: Destination, visit: (Destination) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(colors.surface).navigationBarsPadding().padding(horizontal = 6.dp)) {
+        Destination.entries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                pair.forEach { destination ->
+                    val isCurrent = active == destination
+                    TextButton(
+                        onClick = { visit(destination) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                            role = Role.Tab
+                            selected = isCurrent
+                        },
+                        contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = if (isCurrent) colors.secondaryContainer else Color.Transparent,
+                            contentColor = if (isCurrent) colors.onSecondaryContainer else colors.onSurface,
+                        ),
+                    ) {
+                        Icon(painterResource(destination.icon), null, Modifier.size(18.dp))
+                        Text(destination.label, Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AtlasDirectory(
     catalog: CatalogState,
     studiedCountries: Set<String>,
     retry: () -> Unit,
     select: (Country) -> Unit,
+    features: List<GeographyFeature>,
+    geometry: com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry?,
+    layer: String?,
+    chooseLayer: (String?) -> Unit,
+    openFeature: (String) -> Unit,
     modifier: Modifier = Modifier,
     scope: String = "",
     onFlashcards: () -> Unit,
@@ -724,55 +848,134 @@ private fun AtlasDirectory(
     var query by rememberSaveable { mutableStateOf("") }
     var hideNames by rememberSaveable { mutableStateOf(false) }
     var hideFlags by rememberSaveable { mutableStateOf(false) }
-    val results = remember(catalog.countries, query, scope) {
-        catalog.countries.filter { it.inScope(scope) && it.matches(query) }
+    var layerPicker by rememberSaveable { mutableStateOf(false) }
+    var layerQuery by rememberSaveable { mutableStateOf("") }
+    val layers = remember(features) {
+        listOf("Countries") + features.flatMap { listOfNotNull(it.category, it.collection) }
+            .distinct().sorted()
+    }
+    val results = remember(catalog.countries, query, scope, layer) {
+        if (layer == null || layer == "Countries") catalog.countries.filter { it.inScope(scope) && it.matches(query) }
+        else emptyList()
+    }
+    val featureResults = remember(features, query, layer, scope, geometry) {
+        val term = normalize(query)
+        if (layer == "Countries" || (layer == null && term.isEmpty())) emptyList()
+        else features.filter { feature ->
+            atlasLayerMatches(feature, layer) && atlasFeatureInScope(feature, geometry, scope) &&
+                (term.isEmpty() || normalize(feature.name).contains(term))
+        }.let { if (term.isEmpty()) it else it.sortedBy { feature -> normalize(feature.name) != term } }
     }
     LazyColumn(
         modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Heading("Atlas")
-                OutlinedTextField(
-                    query, { query = it }, Modifier.fillMaxWidth(),
-                    label = { Text("Search countries, capitals or regions") }, singleLine = true,
+            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Search countries, capitals or regions") },
+                    placeholder = { Text("Search the Atlas, including features") }, singleLine = true,
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { TextButton(onClick = { query = "" }) { Text("Clear") } }
+                    } else null,
                 )
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onFlashcards) { Text("Flashcards") }
-                    listOf("Rivers" to "Rivers", "Mountain ranges" to "Mountain ranges", "Mountain peaks" to "Mountain peaks", "Lakes" to "Lakes and reservoirs",
-                        "Wonders" to "Wonders", "Volcanoes" to "Volcanoes", "Waterfalls" to "Waterfalls",
-                        "More" to "").forEach { (label, category) ->
-                        TextButton(onClick = { onGeography(category) }) { Text(label) }
+                if (query.isBlank()) {
+                    OutlinedButton(onClick = { layerQuery = ""; layerPicker = true },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(if (layer == null) "Map layers · All features" else "Map layers · $layer")
                     }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onGeography("Rivers") }) { Text("Rivers") }
+                        TextButton(onClick = { onGeography("Mountain ranges") }) { Text("Mountain ranges") }
+                        TextButton(onClick = { onGeography(layer?.takeUnless { it == "Countries" }.orEmpty()) }) {
+                            Text("Geography directory")
+                        }
+                    }
+                    map?.invoke()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onFlashcards) { Text("Flashcards") }
+                        OutlinedButton(onClick = onCompare) { Text("Compare countries") }
+                    }
+                    TextButton(onClick = { onGeography("3D expeditions") },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("3D expeditions") }
                 }
-                TextButton(onClick = onCompare) { Text("Compare countries") }
-                if (query.isBlank()) map?.invoke()
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
-                    FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
+                Text(if (layer == null || layer == "Countries") "Browse Countries" else "Browse $layer",
+                    style = MaterialTheme.typography.titleLarge)
+                if (layer == null || layer == "Countries") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
+                        FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
+                    }
+                    if (catalog.countries.isEmpty()) CatalogStatus(catalog, retry)
+                    else Text(when (results.size) {
+                        0 -> "No countries match"
+                        1 -> "1 country"
+                        else -> "${results.size} countries"
+                    }, style = MaterialTheme.typography.bodySmall)
                 }
-                if (catalog.countries.isEmpty()) CatalogStatus(catalog, retry)
-                else Text(when (results.size) {
-                    0 -> "No matches"
-                    1 -> "1 country"
-                    else -> "${results.size} countries"
-                })
+                if (featureResults.isNotEmpty()) Text(
+                    if (featureResults.size == 1) "1 geographic feature" else "${featureResults.size} geographic features",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (results.isEmpty() && featureResults.isEmpty() && catalog.countries.isNotEmpty()) {
+                    Text("Try a different search, region, or map layer.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
-        items(results, key = { it.code }) { country ->
-            Card(
-                onClick = { select(country) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!hideFlags) CountryFlag(country.code, Modifier.size(32.dp, 24.dp))
+        items(results, key = { "country-${it.code}" }) { country ->
+            Card(onClick = { select(country) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (!hideFlags) CountryFlag(country.code, Modifier.size(36.dp, 26.dp),
+                        if (hideNames) null else "Flag of ${country.name}")
+                    Column(Modifier.weight(1f)) {
                         Text(if (hideNames) "Reveal country" else country.name, style = MaterialTheme.typography.titleMedium)
+                        if (!hideNames) Text(country.capital, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (country.code in studiedCountries && !hideNames) Text("Studied",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
-                    Text(country.subregion, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (country.code in studiedCountries) Text("Studied", color = MaterialTheme.colorScheme.primary)
+                    Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+        items(featureResults, key = { "feature-${it.id}" }) { feature ->
+            Card(onClick = { openFeature(feature.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(34.dp).clip(MaterialTheme.shapes.small).background(subjectSurface(feature.category)),
+                        contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_nav_atlas), null,
+                            Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurface) }
+                    Column(Modifier.weight(1f)) {
+                        Text(feature.name, style = MaterialTheme.typography.titleMedium)
+                        val region = feature.region?.takeUnless { it.isBlank() || it.equals(feature.category, ignoreCase = true) }
+                        val subtitle = if (region == null) feature.category else "${feature.category} · $region"
+                        Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+    }
+    if (layerPicker) ModalBottomSheet(onDismissRequest = { layerPicker = false }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.78f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Map layers", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(layerQuery, { layerQuery = it }, Modifier.fillMaxWidth(),
+                label = { Text("Find a layer") }, singleLine = true)
+            val options = listOf("All features") + layers
+            val filtered = options.filter { normalize(it).contains(normalize(layerQuery)) }
+            if (filtered.isEmpty()) Text("No layers match. Try a shorter search.")
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(filtered) { name ->
+                    val choice = name.takeUnless { it == "All features" }
+                    FilterChip(selected = layer == choice,
+                        label = { Text(name, Modifier.padding(vertical = 8.dp)) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        onClick = { chooseLayer(choice); layerPicker = false })
                 }
             }
         }
@@ -806,13 +1009,21 @@ private fun CapitalPractice(round: CapitalRound?, answer: (String) -> Unit, next
 }
 
 @Composable
-private fun HomeShortcut(title: String, summary: String, modifier: Modifier, open: () -> Unit) {
-    Card(onClick = open, modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+private fun HomeShortcut(title: String, summary: String, modifier: Modifier, icon: String, open: () -> Unit) {
+    Card(onClick = open, modifier = modifier.heightIn(min = 88.dp),
+        colors = CardDefaults.cardColors(containerColor = subjectSurface(title), contentColor = MaterialTheme.colorScheme.onSurface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(icon, style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.clearAndSetSemantics {})
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+@Composable
+private fun Eyebrow(title: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(title.uppercase(Locale.ROOT), color = color, style = MaterialTheme.typography.labelSmall)
 }
 
 @Composable
@@ -830,6 +1041,7 @@ private fun MasteryRows(countries: List<Country>, skills: Map<String, RecallStat
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ActivityCalendar(rewards: List<DailyReward>, today: Long) {
     val dateFormat = remember {
@@ -840,14 +1052,25 @@ private fun ActivityCalendar(rewards: List<DailyReward>, today: Long) {
         .takeIf { it > 0 } ?: byDay[day].orEmpty().size
     val first = today - Math.floorMod(today + 3, 7L) - 7 * 7
     var selected by rememberSaveable(today) { mutableStateOf(today) }
-    val colors = listOf(Color(0xFFE8EEF5), Color(0xFFB2D5F9), Color(0xFF539BF0), Color(0xFF0969DA))
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    val colors = listOf(
+        MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.secondaryContainer,
+        androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, .55f),
+        MaterialTheme.colorScheme.primary,
+    )
     fun date(day: Long) = dateFormat.format(Date(day * 86_400_000L))
-    Text("Learning Activity", style = MaterialTheme.typography.titleMedium)
+    fun detail(day: Long): String {
+        val earned = byDay[day].orEmpty()
+        return if (earned.isEmpty()) "No completed activity" else "${count(day)} activities · ${earned.sumOf { it.xp }} XP earned"
+    }
+    Text("Activity calendar", style = MaterialTheme.typography.titleMedium)
     Text("${date(first)} – ${date(today)}", style = MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Color gives an overview only. The date picker and date controls expose the
+    // same complete history as text without requiring taps on tightly spaced cells.
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (LocalDensity.current.fontScale <= 1.3f) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach { letter ->
-                Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.height(18.dp), contentAlignment = Alignment.Center) {
                     Text(letter, style = MaterialTheme.typography.labelSmall)
                 }
             }
@@ -856,16 +1079,8 @@ private fun ActivityCalendar(rewards: List<DailyReward>, today: Long) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(7) { weekday ->
                     val day = first + 7 * week + weekday
-                    val count = count(day)
-                    val caption = "${date(day)}, ${if (count == 0) "no activity" else "learning activity"}"
-                    val activeCell = if (day > today) Modifier else Modifier
-                        .semantics { contentDescription = caption }
-                        .clickable { selected = day }
-                        .background(colors[count.coerceAtMost(3)])
-                    Box(Modifier.fillMaxWidth().heightIn(min = 18.dp).clip(RoundedCornerShape(3.dp)).then(activeCell),
-                        contentAlignment = Alignment.Center) {
-                        if (day == today) Text("•", color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
-                    }
+                    val tint = if (day <= today) colors[count(day).coerceAtMost(3)] else Color.Transparent
+                    Box(Modifier.fillMaxWidth().height(18.dp).clip(RoundedCornerShape(3.dp)).background(tint))
                 }
             }
         }
@@ -875,9 +1090,33 @@ private fun ActivityCalendar(rewards: List<DailyReward>, today: Long) {
         colors.forEach { Box(Modifier.size(12.dp).clip(RoundedCornerShape(2.dp)).background(it)) }
         Text("More", style = MaterialTheme.typography.labelSmall)
     }
-    val dayRewards = byDay[selected].orEmpty()
-    Text("${date(selected)} · ${if (dayRewards.isEmpty()) "No completed activity" else "${count(selected)} activities · ${dayRewards.sumOf { it.xp }} XP earned"}",
-        style = MaterialTheme.typography.bodySmall)
+    Text(date(selected), style = MaterialTheme.typography.titleSmall)
+    Text(detail(selected), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { selected-- }, enabled = selected > first,
+            modifier = Modifier.heightIn(min = 48.dp)) { Text("Previous day") }
+        TextButton(onClick = { selected++ }, enabled = selected < today,
+            modifier = Modifier.heightIn(min = 48.dp)) { Text("Next day") }
+        OutlinedButton(onClick = { pickingDate = true },
+            modifier = Modifier.heightIn(min = 48.dp)) { Text("Choose date") }
+    }
+    if (pickingDate) ModalBottomSheet(onDismissRequest = { pickingDate = false }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.78f).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Activity by date", style = MaterialTheme.typography.titleLarge)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items((today downTo first).toList(), key = { it }) { day ->
+                    FilterChip(selected = day == selected, onClick = { selected = day; pickingDate = false },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), label = {
+                            Column(Modifier.padding(vertical = 7.dp)) {
+                                Text(date(day), style = MaterialTheme.typography.titleSmall)
+                                Text(detail(day), style = MaterialTheme.typography.bodySmall)
+                            }
+                        })
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -888,35 +1127,61 @@ private fun Progress(
     openSkills: () -> Unit, openLearning: (StudyPage) -> Unit, canReplay: Boolean, replay: (String) -> Unit,
 ) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Box(Modifier.padding(top = 12.dp)) { Heading("Progress") } }
         item {
-            StudyCard {
-                DailyOverview(assignments.filter { it.day == assignmentDay }, rewards, today)
-                Text("Longest streak · ${activityStreak(rewards.map { it.day }, today).longest} days")
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Eyebrow("Your journey")
+                Heading("Look how far you’ve come.")
             }
         }
         item {
-            StudyCard(Color(0xFFF1EAF8)) {
-                Text("Your learning tools", style = MaterialTheme.typography.titleMedium)
-                StudyPage.entries.forEach { page -> TextButton(onClick = { openLearning(page) }) { Text(page.label) } }
+            val longest = activityStreak(rewards.map { it.day }, today)
+            HybridGrid(
+                listOf("Day streak" to longest.current, "XP" to rewards.sumOf { it.xp }, "Badges" to badges.size),
+                limit = 3, minTileDp = 84f,
+            ) { (label, value), tile ->
+                Card(tile, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(value.toString(), style = MaterialTheme.typography.titleLarge)
+                        Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        }
+        item {
+            StudyCard {
+                Text("World mastery", style = MaterialTheme.typography.titleLarge)
+                Text("Measured recall by skill")
+                MasteryRows(countries, skills, today)
+                OutlinedButton(onClick = { openLearning(StudyPage.MAP) },
+                    modifier = Modifier.fillMaxWidth()) { Text("Open mastery map") }
             }
         }
         item { StudyCard { ActivityCalendar(rewards, today) } }
         item {
             StudyCard {
-                Text("Category Mastery", style = MaterialTheme.typography.titleMedium)
-                MasteryRows(countries, skills, today)
-                if (studiedCount == null || totals == null) {
-                    Text("Opening progress…")
-                } else {
-                    Text("Capitals studied: $studiedCount")
-                    Text("Answers: ${totals.total}")
-                    Text("Correct: ${totals.correct}")
-                }
-                Text("Due for review: $dueCount")
+                Text("Learning tools", style = MaterialTheme.typography.titleLarge)
                 TextButton(onClick = openSkills) { Text("Skill progress and answers") }
+                StudyPage.entries.filter { it != StudyPage.MAP }.forEach { page ->
+                    TextButton(onClick = { openLearning(page) }) { Text(page.label) }
+                }
             }
         }
+        item {
+            StudyCard {
+                Text("Daily learning", style = MaterialTheme.typography.titleMedium)
+                DailyOverview(assignments.filter { it.day == assignmentDay }, rewards, today)
+                Text("Longest streak · ${activityStreak(rewards.map { it.day }, today).longest} days")
+                Text("Due for review: $dueCount")
+                if (studiedCount == null || totals == null) {
+                    Text("Opening progress.")
+                } else {
+                    Text("Capitals studied: $studiedCount")
+                    Text("Answers: ${totals.total} · Correct: ${totals.correct}")
+                }
+            }
+        }
+
         item {
             StudyCard {
                 Text("Badges", style = MaterialTheme.typography.titleMedium)
@@ -1050,9 +1315,10 @@ private fun SkillProgressPage(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Preferences(
-    profile: ProfilePreferences, save: (String) -> Unit,
+    profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit,
     setQuizSound: (Boolean) -> Unit, setAutoAdvance: (Boolean) -> Unit, setDailyGoal: (Int) -> Unit,
     setDailyFocus: (DailyFocus) -> Unit, setReminder: (Int?) -> Unit, backup: BackupStore,
     back: () -> Unit, onRestored: () -> Unit,
@@ -1060,8 +1326,10 @@ private fun Preferences(
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     Page {
         TextButton(onClick = back) { Text("Back to Progress") }
+        Eyebrow("Make it yours")
         Heading("Preferences")
         StudyCard {
+            Text("Local profile", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = draft ?: profile.name, onValueChange = { if (it.length <= 32) draft = it },
                 modifier = Modifier.fillMaxWidth(), label = { Text("Display name") }, singleLine = true,
@@ -1069,10 +1337,27 @@ private fun Preferences(
             Button(onClick = { draft?.let(save) }, enabled = draft != null && draft != profile.name) { Text("Save name") }
         }
         StudyCard {
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Text("Choose a theme or follow Android.")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeChoice.entries.forEach { choice ->
+                    FilterChip(selected = profile.theme == choice, onClick = { setTheme(choice) },
+                        label = { Text(choice.label) })
+                }
+            }
+        }
+        StudyCard {
+            Text("Practice preferences", style = MaterialTheme.typography.titleMedium)
+            ProfileSwitch("Quiz sound", profile.quizSound, setQuizSound)
+            ProfileSwitch("Auto-advance quiz questions", profile.autoAdvance, setAutoAdvance)
+            Text("Offline pronunciation is available in supported country profiles.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        StudyCard {
             Text("Daily focus", style = MaterialTheme.typography.titleMedium)
             var chooseFocus by remember { mutableStateOf(false) }
             Box {
-                TextButton(onClick = { chooseFocus = true }) { Text(profile.dailyFocus.label) }
+                OutlinedButton(onClick = { chooseFocus = true }) { Text(profile.dailyFocus.label) }
                 androidx.compose.material3.DropdownMenu(expanded = chooseFocus, onDismissRequest = { chooseFocus = false }) {
                     DailyFocus.entries.forEach { focus ->
                         androidx.compose.material3.DropdownMenuItem(text = { Text(focus.label) }, onClick = {
@@ -1083,15 +1368,19 @@ private fun Preferences(
                 }
             }
             Text(if (profile.dailyFocus == DailyFocus.COUNTRIES) "New countries per day" else "New skills per day")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dailyGoals.forEach { goal ->
                     FilterChip(selected = profile.dailyGoal == goal, onClick = { setDailyGoal(goal) }, label = { Text(goal.toString()) })
                 }
             }
-            ProfileSwitch("Quiz sound", profile.quizSound, setQuizSound)
-            ProfileSwitch("Auto-advance quiz questions", profile.autoAdvance, setAutoAdvance)
         }
         ReminderSettings(profile.reminderMinute, setReminder)
+        StudyCard {
+            Text("Home-screen widget", style = MaterialTheme.typography.titleMedium)
+            Text("Long-press your Android home screen, open Widgets, then choose AtlasCraft. Tap the widget once to start or resume.")
+        }
+        Text("Data and privacy", style = MaterialTheme.typography.titleLarge)
+
         BackupSettings(backup) {
             draft = null
             onRestored()
@@ -1175,4 +1464,4 @@ private fun StudyCard(tint: Color = MaterialTheme.colorScheme.surface, content: 
 }
 
 @Composable
-private fun Heading(title: String) = Text(title, style = MaterialTheme.typography.headlineMedium)
+private fun Heading(title: String) = Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
