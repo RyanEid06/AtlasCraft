@@ -1,8 +1,15 @@
 # AtlasCraft - World Geography
 
-AtlasCraft 2.3 Hybrid is an offline Android geography game (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
+AtlasCraft 2.3.1 Hybrid is an offline Android geography game (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
 
 The Hybrid redesign keeps Home, Atlas, Practice and Progress familiar. Daily Learning opens with a real flag and place details; Browse Countries pairs each flag with the country and capital. Atlas keeps the map first, with searchable map layers and a list for named places. The Atlas also has flashcards, two-country comparison and physical geography reference views. The Rivers collection pairs its directory with projected river courses. Saved sets, set history, daily learning and local reminders remain available. Progress includes a mastery map, mistake notebook, learning paths and measured recall summaries. The learning track puts the next recommended level first and keeps practice levels available independently. Optional English pronunciation uses an installed offline Android voice only.
+
+**Study first.** Use a guided lesson or mark material studied in Atlas to
+unlock practice. Home's **Review what I've learned** uses all recorded study,
+not just this week's activity. The correct answer has to be from studied
+material; multiple-choice decoys can be unfamiliar. Ranking and comparison
+rounds require that every fact needed to solve them has been studied. The
+daily puzzle opens once you have studied a country on the map.
 
 The **Daily Puzzle** gives you up to five map guesses and its own solve streak. Three optional practice challenges draw on studied material without affecting that streak. The learning track leads from orientation through map, flag, capital and mixed recall. The home-screen widget has one action and resumes available play.
 

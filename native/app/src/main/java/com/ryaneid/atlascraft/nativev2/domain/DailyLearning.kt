@@ -48,7 +48,7 @@ fun dailyContent(
     if (kind == DailyKind.PUZZLE) {
         val all = countries.distinctBy { it.code }.sortedBy { it.code }
         val preferred = all.filter { "country.${it.code}.location" in learned }
-        val pool = preferred.ifEmpty { all }
+        val pool = preferred
         val nonRepeating = pool.filterNot { "country.${it.code}.location" in previousSkills }.ifEmpty { pool }
         val target = nonRepeating.randomOrNull(random)
         val question = target?.let {
@@ -126,7 +126,7 @@ fun dailyPracticeChallenges(
     ) }
     val (due, other) = eligible.partition { progress[it]?.dueDay?.let { date -> date <= day } == true }
     val recall = eligible.filterTo(mutableSetOf()) { (progress[it]?.intervalStep ?: -1) >= 2 }
-    val urgent = skillReviewQuestions(countries, due, 3, random, reference, distinctSubjects = true, recallChallenges = recall)
+    val urgent = skillReviewQuestions(countries, due, 3, random, reference, distinctSubjects = true, recallChallenges = recall, studied = StudiedFacts(learned))
     fun subject(id: String) = id.substringBeforeLast('.').substringAfter('.')
     val usedSubjects = urgent.mapTo(mutableSetOf()) { it.subjectId }
     val preferred = other.shuffled(random).sortedWith(
@@ -135,11 +135,11 @@ fun dailyPracticeChallenges(
             .thenByDescending { progress[it]?.difficulty ?: 0.5 },
     )
     val varied = skillReviewQuestions(countries, preferred.filterNot { subject(it) in usedSubjects },
-        3 - urgent.size, random, reference, distinctSubjects = true, recallChallenges = recall)
+        3 - urgent.size, random, reference, distinctSubjects = true, recallChallenges = recall, studied = StudiedFacts(learned))
     val selected = urgent + varied
     val usedSkills = selected.mapTo(mutableSetOf()) { it.skillId }
     return selected + skillReviewQuestions(countries, (due + preferred).filterNot { it in usedSkills },
-        3 - selected.size, random, reference, distinctSubjects = false, recallChallenges = recall)
+        3 - selected.size, random, reference, distinctSubjects = false, recallChallenges = recall, studied = StudiedFacts(learned))
 }
 
 enum class MapPuzzlePick { IGNORED, TRY_AGAIN, SOLVED, FAILED }

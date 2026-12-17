@@ -46,9 +46,12 @@ class DailyLearningTest {
     }
 
     @Test
-    fun featuredPuzzleHasOneCountryAndFiveTriesEvenForNewPlayers() {
-        val first = dailyContent(DailyKind.PUZZLE, 10L, 10, countries, emptySet(), emptyMap())
-        assertEquals(first, dailyContent(DailyKind.PUZZLE, 10L, 1, countries, emptySet(), emptyMap()))
+    fun featuredPuzzleHasOneStudiedCountryAndFiveTries() {
+        val studied = setOf("country.LB.location", "country.JP.location")
+        assertTrue(dailyContent(DailyKind.PUZZLE, 10L, 1, countries, emptySet(), emptyMap()).questions.isEmpty())
+        val first = dailyContent(DailyKind.PUZZLE, 10L, 10, countries, studied, emptyMap())
+        assertEquals(first, dailyContent(DailyKind.PUZZLE, 10L, 1, countries, studied, emptyMap()))
+        assertTrue(first.questions.single().skillId in studied)
         assertEquals(PracticeMode.FIND_COUNTRY, first.questions.single().mode)
         assertEquals(5, first.questions.single().guessLimit)
     }

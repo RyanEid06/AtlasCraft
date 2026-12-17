@@ -21,8 +21,8 @@ android {
         applicationId = "com.ryaneid.atlascraft.nativev2"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.3"
+        versionCode = 7
+        versionName = "2.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

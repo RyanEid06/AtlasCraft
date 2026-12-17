@@ -39,9 +39,9 @@ val referenceModes = setOf(
     PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY,
 )
 
-fun advancedQuestion(
+internal fun advancedQuestion(
     mode: PracticeMode, country: Country, pool: List<Country>, world: List<Country>,
-    reference: PracticeReference, random: Random,
+    reference: PracticeReference, random: Random, studied: StudiedFacts? = null,
 ): PracticeQuestion? {
     val populations = reference.statistics
     fun choices(countries: List<Country>) = countries.map { PracticeChoice(it.code, it.name) }
@@ -51,7 +51,16 @@ fun advancedQuestion(
     ) = PracticeQuestion(mode, country, prompt, options, answer, label, highlightedCode = highlighted,
         skillId = "country.${country.code}.$skill", tolerance = tolerance)
 
-    val others = (pool.shuffled(random) + world.shuffled(random)).distinctBy { it.code }.filter { it.code != country.code }
+    val peerFact = when (mode) {
+        PracticeMode.POPULATION, PracticeMode.HIGHER_LOWER, PracticeMode.RANK_POPULATION -> "population"
+        PracticeMode.AREA, PracticeMode.RANK_AREA -> "area"
+        PracticeMode.RANK_DENSITY -> "density"
+        PracticeMode.MATCH_CAPITALS -> "capital"
+        else -> null
+    }
+    val others = (pool.shuffled(random) + world.shuffled(random)).distinctBy { it.code }.filter {
+        it.code != country.code && (studied == null || peerFact == null || "country.${it.code}.$peerFact" in studied)
+    }
     val comparable = if (mode == PracticeMode.AREA) "land area" else "population"
     val formatter = NumberFormat.getNumberInstance(Locale.US).apply { maximumFractionDigits = 1 }
     fun value(item: Country) = populations[item.code]?.let { facts ->
@@ -86,6 +95,7 @@ fun advancedQuestion(
                 val correct = if (current > opponent) "Higher" else "Lower"
                 question("Is ${country.name}’s ${reference.year} population higher or lower than ${other.name}’s?",
                     listOf(PracticeChoice("Higher", "Higher"), PracticeChoice("Lower", "Lower")), correct, "$correct · $detail", skill)
+                    .copy(studyPeerCode = other.code)
             } else {
                 val greater = if (current > opponent) country else other
                 question("Which country had the greater $comparable in ${reference.year}?",

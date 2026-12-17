@@ -57,7 +57,7 @@ fun DailyScreen(
         }
         if (assignment == null) {
             DailyCard { Text(if (busy || message == null) "Opening today's assignment." else message) }
-            if (kind == DailyKind.EXTRAS && !busy && message != null) {
+            if (kind != DailyKind.LESSON && !busy && message != null) {
                 DailyAction("Start learning", onClick = startLearning)
             }
             return@Column
@@ -98,7 +98,8 @@ fun DailyScreen(
         val guided = position < introductions.length()
         val skills = if (guided) dailyIntroductionSkills(assignment) else emptyList()
         if (guided) {
-            val lesson = if (skills.size == 3 && country != null) "New country" else "Learn"
+            val showsLocation = skills.any { it.endsWith(".location") }
+            val lesson = if (showsLocation && country != null) "New country" else "Learn"
             Text("$lesson ${position + 1} of ${introductions.length()}", style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(progress = { position.toFloat() / introductions.length() }, Modifier.fillMaxWidth())
             if (country != null) {
@@ -150,7 +151,8 @@ fun DailyScreen(
                 DailyCard { Text("This lesson item is unavailable.") }
             }
             DailyAction(if (position + 1 == introductions.length()) "Ready to recall" else "Continue",
-                enabled = !busy && skills.isNotEmpty(), onClick = { onAdvance(assignment) })
+                enabled = !busy && skills.isNotEmpty() && (!showsLocation || map.geometry != null),
+                onClick = { onAdvance(assignment) })
             OutlinedButton(onClick = back, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Save for later")
             }

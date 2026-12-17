@@ -1,5 +1,13 @@
 # AtlasCraft Codex worklog
 
+## December 18 production review
+
+- Current checkout is `hybrid-native-review` at `f41d936` with pre-existing AtlasCraft 2.3.1 study-gate work. Review the current native app with Godot, including those edits. The supplied ZIP is the older Capacitor baseline.
+- On the existing offline API 37 AVD, the 2.3.1 QA build lost Atlas search after visiting Home. Changed tab state restoration, Atlas search result hierarchy and keyboard insets, practice setup Back, and round and preferences navigation. Added Android regressions for search and Preferences.
+- Legacy npm test (14), TypeScript and Vite build passed. Native catalog and theme token audits passed. Baseline integrated x86-64 debug, instrumentation and lint built with installed JDK 21 and Godot 4.8. Next action is to rebuild the edits and verify the exact APK while the emulator remains offline.
+- The repeated Atlas tab-switch scenario passed. Fixed the country facts lint blocker and made the Home resume action resume playback directly. All 72 JVM tests passed and the Godot pack passed its headless route and terrain checks. Graphify refreshed locally to 1,830 nodes and 4,493 edges. Gradle, XML and parts of two Compose files have partial or no extraction.
+- The owner requested a fast-forward push to GitHub and a refreshed Desktop APK after native and legacy CI pass for the exact commit. Live `origin/main` was `f41d936`. The Android suite and unsigned ARM64 build are in progress under `native/build/production-audit/`. Deliver only the exact tested source with the same release certificate as the existing Desktop 2.3 APK.
+
 ## Final implementation specification
 
 - Base `468960489c02ecc52f6803aca241dfa1a6c5e564`, one local worktree on `main`. Both local refs and the live `refs/heads/main` matched before edits. `APK/` and `Codex/` were already untracked and are user inputs. The latest direct instruction supersedes the branch name in the specification.

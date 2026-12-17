@@ -1,5 +1,21 @@
 # AtlasCraft verification
 
+## 2.3.1 Study before practice
+
+Correct answers are drawn from explicit study records. Unfamiliar wrong
+choices may appear in multiple choice, but every fact needed to solve a
+comparison or ranking must be studied. The practice gate is applied at
+preview, round creation, and resume, not only in the visible controls. Study
+records are reused across days; "Studied this week" is now just a narrower
+optional focus.
+
+The regression suite covers a blank profile, multiple-choice decoys, two-fact
+comparisons, maps with combined prerequisites, shared-capital recall,
+and guided daily content. The previous baseline's history and paused
+snapshots are retained. A paused round from before this change may need
+additional study to reopen; it is not deleted. No database schema change or
+change to the 3D engine, catalog assets, or stable feature IDs.
+
 ## 2.3 Hybrid
 
 The Hybrid redesign changes native Android presentation and navigation. It does

@@ -41,6 +41,19 @@ class HybridNavigationTest {
         await("System", clickable = true)
         await("Light", clickable = true)
         await("Dark", clickable = true)
+        click(await("Back", clickable = true))
+        await("AtlasCraft")
+    }
+
+    @Test
+    fun atlasSearchSurvivesReturningThroughHome() = launched {
+        setAtlasQuery("Lebanon")
+        await("1 country")
+        click(await("Home", clickable = true))
+        await("AtlasCraft")
+        click(await("Atlas", clickable = true))
+        await("1 country")
+        await("Beirut")
     }
 
     @Test

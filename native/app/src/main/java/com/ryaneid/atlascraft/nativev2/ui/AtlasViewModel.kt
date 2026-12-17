@@ -119,8 +119,9 @@ class AtlasViewModel(private val app: AtlasApplication) : ViewModel() {
         app.learning.introduce(SkillIntroduction("country.${country.code}.$skill", System.currentTimeMillis()))
     }
 
-    fun introduceFeature(skill: String) = persist {
-        app.learning.introduce(SkillIntroduction(skill, System.currentTimeMillis()))
+    fun markStudied(skills: Set<String>) = persist {
+        val now = System.currentTimeMillis()
+        app.practice.introduceSkills(skills.map { SkillIntroduction(it, now) })
     }
 
     fun rename(name: String) = persist { app.preferences.rename(name) }

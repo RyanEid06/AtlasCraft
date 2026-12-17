@@ -66,10 +66,11 @@ fun prioritizeReview(
         .thenBy { it },
 )
 
-fun skillReviewQuestions(
+internal fun skillReviewQuestions(
     countries: List<Country>, skills: List<String>, limit: Int, random: Random, reference: PracticeReference = PracticeReference(),
     distinctSubjects: Boolean = false,
     recallChallenges: Set<String> = emptySet(),
+    studied: StudiedFacts? = null,
 ): List<PracticeQuestion> {
     val byCode = countries.associateBy { it.code }
     val questions = skills.asSequence().distinct().mapNotNull { id ->
@@ -78,7 +79,7 @@ fun skillReviewQuestions(
             val feature = reference.features.firstOrNull { it.id == featureId } ?: return@mapNotNull null
             val mode = featureReviewMode(feature, id.substringAfterLast('.')) ?: return@mapNotNull null
             return@mapNotNull physicalQuestions(reference.features, PracticeConfig(mode, questionCount = 1),
-                random, setOf(featureId), eligibleSkills = setOf(id)).firstOrNull()
+                random, setOf(featureId), eligibleSkills = setOf(id), studied = studied).firstOrNull()
         }
         val target = byCode[id.substringAfter("country.").substringBefore('.')] ?: return@mapNotNull null
         val topic = id.substringAfterLast('.')
@@ -88,6 +89,7 @@ fun skillReviewQuestions(
             "capitalOnMap" -> PracticeMode.FIND_CAPITAL
             "capitalMatching" -> PracticeMode.MATCH_CAPITALS
             "location" -> PracticeMode.FIND_COUNTRY
+            "name" -> PracticeMode.TYPE_ALL
             "mapIdentity" -> PracticeMode.NAME_HIGHLIGHT
             "clueIdentification" -> PracticeMode.MYSTERY
             "flag" -> if (id in recallChallenges) PracticeMode.TYPE_FLAG else PracticeMode.FLAG_TO_COUNTRY
@@ -104,7 +106,7 @@ fun skillReviewQuestions(
             else -> return@mapNotNull null
         }
         if (mode in referenceModes) {
-            advancedQuestion(mode, target, countries, countries, reference, random)
+            advancedQuestion(mode, target, countries, countries, reference, random, studied)?.copy(skillId = id)
         } else if (topic == "subregion") {
             val labels = countries.asSequence().map { it.subregion }.distinct().filter { it != target.subregion }.toList()
             val choices = (labels.shuffled(random).take(3) + target.subregion).shuffled(random)
@@ -114,7 +116,7 @@ fun skillReviewQuestions(
         } else {
             practiceQuestion(countries, PracticeConfig(mode), target, random).copy(skillId = id)
         }
-    }
+    }.filter { studied?.allows(it) != false }
     if (!distinctSubjects) return questions.take(limit).toList()
     val deferred = mutableListOf<PracticeQuestion>()
     val subjects = mutableSetOf<String>()

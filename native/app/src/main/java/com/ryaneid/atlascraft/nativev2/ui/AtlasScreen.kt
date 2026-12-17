@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -140,7 +141,7 @@ private enum class Destination(val label: String, val icon: Int) {
 
 private fun NavHostController.visit(destination: Destination) {
     if (destination == Destination.Home) {
-        popBackStack(Destination.Home.name, inclusive = false)
+        popBackStack(Destination.Home.name, inclusive = false, saveState = true)
         return
     }
     navigate(destination.name) {
@@ -274,7 +275,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (route != null && Destination.entries.none { it.name == route }) {
+                        if (route != null && (Destination.entries.none { it.name == route } ||
+                                (route == Destination.Practice.name && run != null))) {
                             TextButton(onClick = { nav.popBackStack() },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
                                 Text("‹", style = MaterialTheme.typography.titleLarge)
@@ -356,9 +358,11 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             }
                                             Button(
                                                 onClick = {
-                                                    if (resume) nav.visit(Destination.Practice)
-                                                    else nav.navigate("learning/${StudyPage.PATHS.name}")
+                                                    if (resume) {
+                                                        if (practice.resumePlaying()) nav.visit(Destination.Practice)
+                                                    } else nav.navigate("learning/${StudyPage.PATHS.name}")
                                                 },
+                                                enabled = !resume || !practiceBusy,
                                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF7F5EE), contentColor = hybridForest),
                                             ) { Text(if (resume) "Resume round" else "Continue learning") }
@@ -380,9 +384,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             else -> "Find one country in 5 guesses"
                                         }, tile, "🧩") { nav.navigate("daily/${DailyKind.PUZZLE.name}") }
                                     }
-                                    HomeShortcut("Quick review", if (dueCount == 0) "No skills due yet" else "$dueCount skills due",
+                                    HomeShortcut("Review what I've learned", if (studied.isNullOrEmpty()) "Study a place to unlock review" else "$dueCount skills due",
                                         Modifier.fillMaxWidth(), "🧠") {
-                                        if (reviewReady) openReview() else nav.navigate("skill-progress")
+                                        if (!studied.isNullOrEmpty()) openReview() else nav.navigate("learning/${StudyPage.PATHS.name}")
                                     }
                                     Text("Explore a topic", style = MaterialTheme.typography.titleLarge)
                                     val topics = listOf("Countries" to "🌍", "Flags" to "🚩", "Capitals" to "🏛️",
@@ -490,7 +494,16 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 catalogueLoaded = geography.data != null,
                                 catalogueFailed = geography.failed,
                                 retryCatalogue = model::loadGeography,
-                                study = { if (feature != null) model.introduceFeature(skill) },
+                                study = {
+                                    if (feature != null) model.markStudied(buildSet {
+                                        add(skill)
+                                        add("feature.$id.identity")
+                                        if (feature.maps.isNotEmpty()) add("feature.$id.location")
+                                        if (feature.elevationM != null) add("feature.$id.elevation")
+                                        if (feature.lengthKm != null) add("feature.$id.length")
+                                        if (feature.mappedAreaKm2 != null) add("feature.$id.mappedArea")
+                                    })
+                                },
                                 practice = {
                                     val mode = when (feature?.category) {
                                         "Wonders" -> PracticeMode.WONDER_LOCATION
@@ -546,10 +559,17 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     } ?: if (map.failed) {
                                         TextButton(onClick = model::loadMap) { Text("Retry map") }
                                     } else Text("Opening the country map.")
-                                    Button(onClick = {
-                                        practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = setOf(country.code)))
-                                        nav.visit(Destination.Practice)
-                                    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Practice this country") }
+                                    val profileSkills = setOf("name", "location", "flag", "continent", "subregion")
+                                        .mapTo(mutableSetOf()) { "country.${country.code}.$it" }
+                                    if (studied.orEmpty().containsAll(profileSkills)) {
+                                        Button(onClick = {
+                                            practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = setOf(country.code)))
+                                            nav.visit(Destination.Practice)
+                                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Practice this country") }
+                                    } else {
+                                        Button(onClick = { model.markStudied(profileSkills) }, enabled = map.geometry != null,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Mark country studied") }
+                                    }
                                     OutlinedButton(onClick = { nav.navigate("country-compare") },
                                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compare countries") }
                                     Text("At a glance", style = MaterialTheme.typography.titleLarge)
@@ -584,6 +604,18 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                                 }
                                                 if (neighbors.isNotEmpty()) Text("Mapped land neighbors · ${neighbors.joinToString(", ")}")
                                                 if (population != null || landKm2 != null) Text("Source: World Bank")
+                                                val facts = buildSet {
+                                                    if (population != null) add("country.${country.code}.population")
+                                                    if (landKm2 != null) add("country.${country.code}.area")
+                                                    if (population != null && landKm2 != null && landKm2 > 0) add("country.${country.code}.density")
+                                                    if (neighbors.isNotEmpty()) add("country.${country.code}.neighbors")
+                                                }
+                                                if (facts.isNotEmpty()) {
+                                                    val saved = studied.orEmpty().containsAll(facts)
+                                                    TextButton(onClick = { model.markStudied(facts) }, enabled = !saved) {
+                                                        Text(if (saved) "Geography facts studied" else "Mark geography facts studied")
+                                                    }
+                                                }
                                             }
                                         }
                                         data.territories[country.code]?.let { details ->
@@ -592,12 +624,15 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                                 val languageName: (String) -> String = { tag ->
                                                     Locale.forLanguageTag(tag.replace('_', '-')).displayName.ifBlank { tag }
                                                 }
-                                                if (details.officialLanguages.isNotEmpty()) Text(
-                                                    "Official languages · ${details.officialLanguages.joinToString(", ", transform = languageName)}")
-                                                if (details.regionalOrDeFactoLanguages.isNotEmpty()) Text(
-                                                    "Regional or de facto · ${details.regionalOrDeFactoLanguages.joinToString(", ", transform = languageName)}")
-                                                if (details.currencies.isNotEmpty()) Text(
-                                                    "Currencies (${data.currencyDate}) · ${details.currencies.joinToString(", ")}")
+                                                if (details.officialLanguages.isNotEmpty()) {
+                                                    Text("Official languages · ${details.officialLanguages.joinToString(", ", transform = languageName)}")
+                                                }
+                                                if (details.regionalOrDeFactoLanguages.isNotEmpty()) {
+                                                    Text("Regional or de facto · ${details.regionalOrDeFactoLanguages.joinToString(", ", transform = languageName)}")
+                                                }
+                                                if (details.currencies.isNotEmpty()) {
+                                                    Text("Currencies (${data.currencyDate}) · ${details.currencies.joinToString(", ")}")
+                                                }
                                                 if (details.zones.isNotEmpty()) Text("IANA time zones · ${details.zones.joinToString(", ")}")
                                             }
                                         }
@@ -642,7 +677,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                         }
                         composable(Destination.Practice.name) {
-                            LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile) {
+                            LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile, studied,
+                                openStudy = { nav.visit(Destination.Atlas) }) {
                                 nav.navigate("learning/${StudyPage.NOTEBOOK.name}")
                             }
                         }
@@ -650,6 +686,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val page = StudyPage.entries.firstOrNull { it.name == learningEntry.arguments?.getString("page") } ?: StudyPage.MAP
                             val studyRows by practice.insights.collectAsStateWithLifecycle(initialValue = null)
                             LearningStudio(page, catalog.countries, studyRows, skillProgress, exposed, reviewDay, map,
+                                studied = studied.orEmpty().toSet(), markStudied = model::markStudied,
                                 canStart = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
                                 back = { nav.popBackStack() },
                                 switch = { next -> nav.navigate("learning/${next.name}") {
@@ -784,8 +821,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         }
                         composable("Profile") {
                             Preferences(profile, model::rename, model::setTheme, model::setQuizSound, model::setAutoAdvance,
-                                model::setDailyGoal, model::setDailyFocus, model::setReminder, model.backup,
-                                back = { nav.popBackStack() }) {
+                                model::setDailyGoal, model::setDailyFocus, model::setReminder, model.backup) {
                                 practice.reloadAfterBackup(catalog.countries)
                             }
                         }
@@ -867,7 +903,7 @@ private fun AtlasDirectory(
         }.let { if (term.isEmpty()) it else it.sortedBy { feature -> normalize(feature.name) != term } }
     }
     LazyColumn(
-        modifier.fillMaxSize().padding(horizontal = 16.dp),
+        modifier.fillMaxSize().imePadding().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
@@ -899,16 +935,21 @@ private fun AtlasDirectory(
                     TextButton(onClick = { onGeography("3D expeditions") },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("3D expeditions") }
                 }
-                Text(if (layer == null || layer == "Countries") "Browse Countries" else "Browse $layer",
+                Text(when {
+                    query.isNotBlank() -> "Search results"
+                    layer == null || layer == "Countries" -> "Browse countries"
+                    else -> "Browse $layer"
+                },
                     style = MaterialTheme.typography.titleLarge)
                 if (layer == null || layer == "Countries") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
-                        FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
+                    if (query.isBlank()) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = hideNames, onClick = { hideNames = !hideNames }, label = { Text("Hide names") })
+                            FilterChip(selected = hideFlags, onClick = { hideFlags = !hideFlags }, label = { Text("Hide flags") })
+                        }
                     }
                     if (catalog.countries.isEmpty()) CatalogStatus(catalog, retry)
-                    else Text(when (results.size) {
-                        0 -> "No countries match"
+                    else if (results.isNotEmpty()) Text(when (results.size) {
                         1 -> "1 country"
                         else -> "${results.size} countries"
                     }, style = MaterialTheme.typography.bodySmall)
@@ -927,13 +968,14 @@ private fun AtlasDirectory(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (!hideFlags) CountryFlag(country.code, Modifier.size(36.dp, 26.dp),
-                        if (hideNames) null else "Flag of ${country.name}")
+                    if (!hideFlags || query.isNotBlank()) CountryFlag(country.code, Modifier.size(36.dp, 26.dp),
+                        if (hideNames && query.isBlank()) null else "Flag of ${country.name}")
                     Column(Modifier.weight(1f)) {
-                        Text(if (hideNames) "Reveal country" else country.name, style = MaterialTheme.typography.titleMedium)
-                        if (!hideNames) Text(country.capital, style = MaterialTheme.typography.bodyMedium,
+                        val revealName = !hideNames || query.isNotBlank()
+                        Text(if (revealName) country.name else "Reveal country", style = MaterialTheme.typography.titleMedium)
+                        if (revealName) Text(country.capital, style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (country.code in studiedCountries && !hideNames) Text("Studied",
+                        if (country.code in studiedCountries && revealName) Text("Studied",
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
@@ -1321,11 +1363,10 @@ private fun Preferences(
     profile: ProfilePreferences, save: (String) -> Unit, setTheme: (ThemeChoice) -> Unit,
     setQuizSound: (Boolean) -> Unit, setAutoAdvance: (Boolean) -> Unit, setDailyGoal: (Int) -> Unit,
     setDailyFocus: (DailyFocus) -> Unit, setReminder: (Int?) -> Unit, backup: BackupStore,
-    back: () -> Unit, onRestored: () -> Unit,
+    onRestored: () -> Unit,
 ) {
     var draft by rememberSaveable { mutableStateOf<String?>(null) }
     Page {
-        TextButton(onClick = back) { Text("Back to Progress") }
         Eyebrow("Make it yours")
         Heading("Preferences")
         StudyCard {

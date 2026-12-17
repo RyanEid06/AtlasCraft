@@ -60,9 +60,9 @@ fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMod
     else -> null
 }
 
-fun physicalQuestions(
+internal fun physicalQuestions(
     matches: List<GeographyFeature>, config: PracticeConfig, random: Random, targetIds: Set<String> = emptySet(),
-    countries: List<Country> = emptyList(), eligibleSkills: Set<String>? = null,
+    countries: List<Country> = emptyList(), eligibleSkills: Set<String>? = null, studied: StudiedFacts? = null,
 ): List<PracticeQuestion> {
     val metric = metricModes[config.mode]
     val categories = if (metric != null) setOf(metric.category) else when (config.mode) {
@@ -90,14 +90,17 @@ fun physicalQuestions(
         config.scopes.mapTo(this) { normalize(it.substringAfter(':').substringAfterLast('|')) }
         practicePool(countries, config.copy(countryCodes = emptySet())).mapTo(this) { normalize(it.name) }
     }
+    val metricPeers = if (studied == null || metric == null) bank
+        else bank.filter { "feature.${it.id}.${metric.attribute}" in studied }
     return bank.filter {
-        (targetIds.isEmpty() || it.id in targetIds) &&
+        (studied == null || "feature.${it.id}.$attribute" in studied) &&
+            (targetIds.isEmpty() || it.id in targetIds) &&
             (config.countryCodes.isEmpty() || it.id in config.countryCodes) &&
             (regions == null || listOfNotNull(it.region, it.continent).any { region -> normalize(region) in regions }) &&
             (eligibleSkills == null || "feature.${it.id}.$attribute" in eligibleSkills)
     }.shuffled(random).asSequence().mapNotNull { target ->
         val id = "feature.${target.id}.$attribute"
-        if (metric != null) return@mapNotNull metricQuestion(config.mode, metric, target, bank, id, random)?.adjustDifficulty(config.difficulty, random)
+        if (metric != null) return@mapNotNull metricQuestion(config.mode, metric, target, metricPeers, id, random)?.adjustDifficulty(config.difficulty, random)
         if (config.mode == PracticeMode.WONDER_LOCATION) {
             val place = target.region ?: return@mapNotNull null
             val alternatives = bank.mapNotNull { it.region }.distinct().filter { it != place }.shuffled(random).take(config.difficulty.choices - 1)

@@ -93,6 +93,7 @@ data class PracticeQuestion(
     val tolerance: Double? = null,
     val locations: List<PracticeLocation> = emptyList(),
     val guessLimit: Int = 1,
+    val studyPeerCode: String? = null,
 ) {
     val subjectId: String get() = target?.code ?: skillId.removePrefix("feature.").substringBeforeLast('.')
 
@@ -132,17 +133,21 @@ fun practicePool(countries: List<Country>, config: PracticeConfig): List<Country
     matchesScope && matchesCode
 }.distinctBy { it.code }
 
-fun practiceQuestions(
+internal fun practiceQuestions(
     countries: List<Country>,
     config: PracticeConfig,
     random: Random = Random.Default,
     reference: PracticeReference = PracticeReference(),
     eligibleSkills: Set<String>? = null,
+    studied: StudiedFacts? = eligibleSkills?.let(::StudiedFacts),
 ): List<PracticeQuestion> {
     val base = practicePool(countries, config)
     val typeAll = config.mode in setOf(PracticeMode.TYPE_ALL, PracticeMode.TYPE_ALL_CAPITALS)
     val pool = if (config.mode == PracticeMode.TYPE_ALL_CAPITALS) {
-        base.filter { eligibleSkills == null || "country.${it.code}.capital" in eligibleSkills }
+        base.filter {
+            val key = it.capitalSkill
+            (eligibleSkills == null || key in eligibleSkills) && (studied == null || key in studied)
+        }
             .distinctBy { normalize(it.capital) }
     } else base
     val count = if (typeAll) pool.size else config.questionCount ?: pool.size
@@ -152,9 +157,9 @@ fun practiceQuestions(
     return pool.shuffled(random).asSequence().mapIndexedNotNull { index, country ->
         val candidates = if (mixed) List(modes.size) { modes[(index + it) % modes.size] } else listOf(config.mode)
         candidates.firstNotNullOfOrNull { mode ->
-            val question = if (mode in referenceModes) advancedQuestion(mode, country, pool, countries, reference, random)
+            val question = if (mode in referenceModes) advancedQuestion(mode, country, pool, countries, reference, random, studied)
             else makeQuestion(countries, pool, config.copy(mode = mode), country, random)
-            question?.takeIf { eligibleSkills == null || it.skillId in eligibleSkills }
+            question?.takeIf { (eligibleSkills == null || it.skillId in eligibleSkills) && studied?.allows(it) != false }
                 ?.adjustDifficulty(config.difficulty, random)
         }
     }.take(count.coerceIn(0, pool.size)).toList()

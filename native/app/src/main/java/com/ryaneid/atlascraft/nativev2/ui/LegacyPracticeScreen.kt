@@ -1,6 +1,7 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.BorderStroke
@@ -88,6 +89,8 @@ fun LegacyPracticeScreen(
     loadMap: () -> Unit,
     model: PracticeViewModel,
     profile: ProfilePreferences,
+    studied: List<String>?,
+    openStudy: () -> Unit,
     openNotebook: () -> Unit,
 ) {
     val run by model.run.collectAsStateWithLifecycle()
@@ -106,7 +109,7 @@ fun LegacyPracticeScreen(
         message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         when {
             countries.isEmpty() -> Text("Opening the country catalog.")
-            current == null -> PracticeSetup(countries, geography, loadMap, model, busy, openNotebook,
+            current == null -> PracticeSetup(countries, geography, loadMap, model, busy, studied, openNotebook, openStudy,
                 onSetupOpened = { scope.launch { scroll.scrollTo(0) } })
             current.done -> PracticeResult(current, countries, geography, loadMap, model, busy, openNotebook)
             else -> LivePractice(current, countries, geography, loadMap, model, busy, profile)
@@ -201,7 +204,9 @@ private fun PracticeSetup(
     loadMap: () -> Unit,
     model: PracticeViewModel,
     busy: Boolean,
+    studied: List<String>?,
     openNotebook: () -> Unit,
+    openStudy: () -> Unit,
     onSetupOpened: () -> Unit,
 ) {
     val sets by model.sets.collectAsStateWithLifecycle()
@@ -226,6 +231,7 @@ private fun PracticeSetup(
     val scope = rememberCoroutineScope()
     var configuring by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(configuring) { if (configuring) onSetupOpened() }
+    BackHandler(enabled = configuring) { configuring = false }
     var showRegions by remember { mutableStateOf(false) }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var showSaveSet by rememberSaveable { mutableStateOf(false) }
@@ -243,7 +249,7 @@ private fun PracticeSetup(
     LaunchedEffect(configuring, physical, showFilters) {
         if (configuring && physical && showFilters && features.isEmpty()) features = model.practiceFeatures()
     }
-    var available by remember(config) { mutableStateOf<Int?>(null) }
+    var available by remember(config, countries, studied) { mutableStateOf<Int?>(null) }
     val skills by model.skills.collectAsStateWithLifecycle()
     val preset by model.preset.collectAsStateWithLifecycle()
     LaunchedEffect(preset) {
@@ -261,8 +267,8 @@ private fun PracticeSetup(
             model.consumePreset()
         }
     }
-    LaunchedEffect(configuring, config, countries, skills) {
-        if (configuring) available = model.previewCount(countries, config)
+    LaunchedEffect(configuring, config, countries, skills, studied) {
+        if (configuring && studied != null) available = model.previewCount(countries, config)
     }
     val continents = remember(countries) { countries.groupBy { it.continent } }
     fun toggleScope(value: String) {
@@ -286,7 +292,7 @@ private fun PracticeSetup(
         }
         Text("GAME CENTER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         Text("What will you master?", style = MaterialTheme.typography.headlineMedium)
-        Text("${ordinaryModes.size} ways to practice the world.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Practice uses only facts you have already studied.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { scope.launch { savedSetsAnchor.bringIntoView() } }) { Text("Saved sets") }
             OutlinedButton(onClick = { showPaused = !showPaused }) { Text("Paused rounds") }
@@ -481,10 +487,13 @@ private fun PracticeSetup(
             }
             Text(when (available) {
                 null -> "Checking eligible questions."
-                0 -> "No eligible questions match these settings."
+                0 -> "Study these topics first, or choose another mode."
                 1 -> "1 question in this round"
                 else -> "$available questions in this round"
             })
+            if (available == 0) {
+                OutlinedButton(onClick = openStudy, modifier = Modifier.fillMaxWidth()) { Text("Study in Atlas") }
+            }
             Button(enabled = !busy && (available ?: 0) > 0, onClick = { model.start(countries, config) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start round") }
             if (editing == null) {
