@@ -10,6 +10,10 @@ Missing source values remain unavailable.
 Made with Natural Earth, version 5.1.2
 https://www.naturalearthdata.com/about/terms-of-use/
 The bundled geographic features were selected and projected from the source geometries.
+The base country and contextual polygons in World and Pacific also come from pinned Natural Earth 5.1.2 inputs.
+See reference-map-provenance.json for exact source files, digests and selection rules.
+Boundaries reflect the source de facto policy and do not state a claim about sovereignty.
+https://www.naturalearthdata.com/about/disputed-boundaries-policy/
 Antarctica uses the Natural Earth coastline in the world backdrop and in the geography directory.
 Lake areas are approximate measurements of the generalized mapped polygons.
 Neighbor relationships represent shared edges in the Natural Earth boundaries.

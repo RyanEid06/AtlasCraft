@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +54,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -66,12 +69,16 @@ import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
 import com.ryaneid.atlascraft.nativev2.data.SavedPracticeSet
 import com.ryaneid.atlascraft.nativev2.data.ProfilePreferences
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.accessibleMapAnswers
+import com.ryaneid.atlascraft.nativev2.domain.describeMapPosition
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.PracticeAnswerKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeConfig
 import com.ryaneid.atlascraft.nativev2.domain.PracticeDifficulty
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
+import com.ryaneid.atlascraft.nativev2.domain.PracticeEligibility
+import com.ryaneid.atlascraft.nativev2.domain.searchPracticeModes
 import com.ryaneid.atlascraft.nativev2.domain.StarterPractice
 import com.ryaneid.atlascraft.nativev2.domain.ordinaryModes
 import com.ryaneid.atlascraft.nativev2.domain.standaloneModes
@@ -90,12 +97,16 @@ fun LegacyPracticeScreen(
     model: PracticeViewModel,
     profile: ProfilePreferences,
     studied: List<String>?,
-    openStudy: () -> Unit,
+    nextAction: String,
+    onNext: () -> Unit,
+    openStudy: (List<String>) -> Unit,
+    openResumeStudy: (String, List<String>) -> Unit,
     openNotebook: () -> Unit,
 ) {
     val run by model.run.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
+    val blockedRound by model.blockedRound.collectAsStateWithLifecycle()
     val current = run
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -106,12 +117,25 @@ fun LegacyPracticeScreen(
         Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val recovery = blockedRound.takeIf { current == null }
+        if (recovery != null) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Saved round: ${recovery.title}", style = MaterialTheme.typography.titleMedium)
+                    Text("Study the missing facts to return to this round. Your answers so far are saved.")
+                    Button(enabled = !busy, onClick = { openResumeStudy(recovery.id, recovery.facts) },
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Study to resume") }
+                }
+            }
+        } else {
+            message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
         when {
             countries.isEmpty() -> Text("Opening the country catalog.")
             current == null -> PracticeSetup(countries, geography, loadMap, model, busy, studied, openNotebook, openStudy,
                 onSetupOpened = { scope.launch { scroll.scrollTo(0) } })
-            current.done -> PracticeResult(current, countries, geography, loadMap, model, busy, openNotebook)
+            current.done -> PracticeResult(current, countries, geography, loadMap, model, busy,
+                nextAction, onNext, openNotebook)
             else -> LivePractice(current, countries, geography, loadMap, model, busy, profile)
         }
     }
@@ -176,7 +200,7 @@ private fun PracticeSubjectTile(
 }
 
 @Composable
-private fun PracticeModeRow(mode: PracticeMode, onClick: () -> Unit) {
+private fun PracticeModeRow(mode: PracticeMode, readiness: PracticeEligibility?, onClick: () -> Unit) {
     val subject = hybridPracticeSubject(mode)
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -187,13 +211,24 @@ private fun PracticeModeRow(mode: PracticeMode, onClick: () -> Unit) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(mode.title, style = MaterialTheme.typography.titleSmall)
-                Text(mode.answerKind.formatLabel, style = MaterialTheme.typography.bodySmall,
+                Text(readiness?.let { practiceReadinessLabel(mode, it) } ?: mode.answerKind.formatLabel,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text("›", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.primary)
         }
     }
+}
+
+private fun practiceReadinessLabel(mode: PracticeMode, status: PracticeEligibility): String = when {
+    status.total == 0 -> "No items in this scope"
+    status.ready == 0 && mode in setOf(PracticeMode.ESTIMATE_RIVER_LENGTH, PracticeMode.RANK_RIVER_LENGTH) ->
+        "Study river lengths to unlock this practice"
+    status.ready == 0 -> "Study the required facts to unlock this practice"
+    status.ready < status.total -> "${status.ready} of ${status.total} ready"
+    status.ready == 1 -> "1 question ready"
+    else -> "${status.ready} questions ready"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -206,7 +241,7 @@ private fun PracticeSetup(
     busy: Boolean,
     studied: List<String>?,
     openNotebook: () -> Unit,
-    openStudy: () -> Unit,
+    openStudy: (List<String>) -> Unit,
     onSetupOpened: () -> Unit,
 ) {
     val sets by model.sets.collectAsStateWithLifecycle()
@@ -228,6 +263,7 @@ private fun PracticeSetup(
     var showPaused by rememberSaveable { mutableStateOf(false) }
     val savedSetsAnchor = remember { BringIntoViewRequester() }
     val modeListAnchor = remember { BringIntoViewRequester() }
+    val regionAnchor = remember { BringIntoViewRequester() }
     val scope = rememberCoroutineScope()
     var configuring by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(configuring) { if (configuring) onSetupOpened() }
@@ -249,7 +285,8 @@ private fun PracticeSetup(
     LaunchedEffect(configuring, physical, showFilters) {
         if (configuring && physical && showFilters && features.isEmpty()) features = model.practiceFeatures()
     }
-    var available by remember(config, countries, studied) { mutableStateOf<Int?>(null) }
+    var eligibility by remember(config, countries, studied) { mutableStateOf<PracticeEligibility?>(null) }
+    val available = eligibility?.ready
     val skills by model.skills.collectAsStateWithLifecycle()
     val preset by model.preset.collectAsStateWithLifecycle()
     LaunchedEffect(preset) {
@@ -268,7 +305,7 @@ private fun PracticeSetup(
         }
     }
     LaunchedEffect(configuring, config, countries, skills, studied) {
-        if (configuring && studied != null) available = model.previewCount(countries, config)
+        if (configuring && studied != null) eligibility = model.previewEligibility(countries, config)
     }
     val continents = remember(countries) { countries.groupBy { it.continent } }
     fun toggleScope(value: String) {
@@ -284,15 +321,47 @@ private fun PracticeSetup(
         val displayed = remember(modeQuery, subject) {
             if (term.isEmpty()) {
                 subject?.let { groups[it].orEmpty() } ?: ordinaryModes
-            } else {
-                ordinaryModes.filter { candidate ->
-                    normalize(candidate.title).contains(term) || normalize(hybridPracticeSubject(candidate).label).contains(term)
+            } else searchPracticeModes(modeQuery) { hybridPracticeSubject(it).label }
+        }
+        val searchCandidates = if (term.isEmpty()) emptyList() else displayed.take(6)
+        var rowStatus by remember(searchCandidates, scopes, studied) { mutableStateOf(emptyMap<PracticeMode, PracticeEligibility>()) }
+        LaunchedEffect(searchCandidates, scopes, studied, countries) {
+            if (studied != null && searchCandidates.isNotEmpty()) {
+                delay(150)
+                searchCandidates.forEach { candidate ->
+                    val value = model.previewEligibility(countries, PracticeConfig(candidate, scopes, questionCount = 10))
+                    rowStatus = rowStatus + (candidate to value)
                 }
             }
         }
-        Text("GAME CENTER", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-        Text("What will you master?", style = MaterialTheme.typography.headlineMedium)
-        Text("Practice uses only facts you have already studied.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val modeResults: @Composable () -> Unit = {
+            if (displayed.isEmpty()) {
+                Text("No modes match. Try a mode name or subject.")
+                TextButton(onClick = { modeQuery = ""; subject = null }) { Text("Clear filters") }
+            }
+            displayed.forEach { item ->
+                PracticeModeRow(item, rowStatus[item]) {
+                    if ((mode in physicalModes) != (item in physicalModes)) itemKeys = "[]"
+                    mode = item
+                    extraModeKeys = "[]"
+                    configuring = true
+                }
+            }
+        }
+        OutlinedTextField(modeQuery, { modeQuery = it.take(120) }, Modifier.fillMaxWidth(),
+            label = { Text("Search practice") }, singleLine = true,
+            trailingIcon = if (modeQuery.isNotEmpty()) {
+                {
+                    IconButton(onClick = { modeQuery = "" }, modifier = Modifier.semantics { contentDescription = "Clear search" }) {
+                        Text("×", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            } else null)
+        if (term.isNotEmpty()) modeResults()
+        if (term.isEmpty()) {
+            Text("What will you master?", style = MaterialTheme.typography.headlineMedium)
+            Text("Practice uses only facts you have already studied.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { scope.launch { savedSetsAnchor.bringIntoView() } }) { Text("Saved sets") }
             OutlinedButton(onClick = { showPaused = !showPaused }) { Text("Paused rounds") }
@@ -310,31 +379,20 @@ private fun PracticeSetup(
                 }
             }
         }
-        HybridGrid(HybridPracticeSubject.entries, limit = 2) { topic, tile ->
+        if (term.isEmpty()) HybridGrid(HybridPracticeSubject.entries, limit = 2) { topic, tile ->
             PracticeSubjectTile(topic, groups[topic].orEmpty().size, term.isEmpty() && subject == topic, tile) {
                 modeQuery = ""
                 subject = topic
                 scope.launch { modeListAnchor.bringIntoView() }
             }
         }
-        OutlinedTextField(modeQuery, { modeQuery = it.take(120) }, Modifier.fillMaxWidth(),
-            label = { Text("Search all modes") }, singleLine = true)
-        Text(when {
-            term.isNotEmpty() -> "Search results"
-            subject != null -> "${subject?.label} modes"
-            else -> "All modes"
-        }, style = MaterialTheme.typography.titleLarge, modifier = Modifier.bringIntoViewRequester(modeListAnchor))
-        if (subject != null || modeQuery.isNotEmpty()) {
-            TextButton(onClick = { subject = null; modeQuery = "" }) { Text("All ${ordinaryModes.size} modes") }
-        }
-        if (displayed.isEmpty()) Text("No modes match. Try a mode name or subject.")
-        displayed.forEach { item ->
-            PracticeModeRow(item) {
-                if ((mode in physicalModes) != (item in physicalModes)) itemKeys = "[]"
-                mode = item
-                extraModeKeys = "[]"
-                configuring = true
+        if (term.isEmpty()) {
+            Text(subject?.let { "${it.label} modes" } ?: "All modes",
+                style = MaterialTheme.typography.titleLarge, modifier = Modifier.bringIntoViewRequester(modeListAnchor))
+            if (subject != null) {
+                TextButton(onClick = { subject = null }) { Text("All ${ordinaryModes.size} modes") }
             }
+            modeResults()
         }
         OutlinedButton(onClick = { configuring = true }) { Text("Customize practice") }
         TextButton(onClick = { showStarterSets = !showStarterSets }) {
@@ -366,7 +424,23 @@ private fun PracticeSetup(
                     Text(mode.answerKind.formatLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Text("Region", style = MaterialTheme.typography.titleMedium)
+            val status = eligibility
+            Text(status?.let { practiceReadinessLabel(mode, it) } ?: "Checking eligible questions.",
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (status != null && status.nextFacts.isNotEmpty()) {
+                val topic = when (mode) {
+                    PracticeMode.ESTIMATE_RIVER_LENGTH, PracticeMode.RANK_RIVER_LENGTH -> "Study river lengths"
+                    else -> if (status.ready == 0) "Study required facts" else "Study more"
+                }
+                OutlinedButton(onClick = { openStudy(status.nextFacts) }, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(topic) }
+            }
+            if (status?.total == 0) TextButton(onClick = {
+                scope.launch { regionAnchor.bringIntoView() }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Change scope") }
+            Button(enabled = !busy && (available ?: 0) > 0, onClick = { model.start(countries, config) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start round") }
+            Text("Region", Modifier.bringIntoViewRequester(regionAnchor), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(scopes.isEmpty(), onClick = { scopeValue = "[]" }, label = { Text("World") })
                 TextButton(onClick = { scopeValue = encodeScopes(setOf("c:North America", "c:South America")) }) { Text("Americas") }
@@ -485,18 +559,7 @@ private fun PracticeSetup(
                     }
                 }
             }
-            Text(when (available) {
-                null -> "Checking eligible questions."
-                0 -> "Study these topics first, or choose another mode."
-                1 -> "1 question in this round"
-                else -> "$available questions in this round"
-            })
-            if (available == 0) {
-                OutlinedButton(onClick = openStudy, modifier = Modifier.fillMaxWidth()) { Text("Study in Atlas") }
-            }
-            Button(enabled = !busy && (available ?: 0) > 0, onClick = { model.start(countries, config) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Start round") }
-            if (editing == null) {
+             if (editing == null) {
                 OutlinedButton(onClick = { showSaveSet = !showSaveSet },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(if (showSaveSet) "Hide set options" else "Save as set")
@@ -763,12 +826,13 @@ private fun LivePractice(
     }
 
     val question = run.question ?: return
-    Text(question.prompt, Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+    Text(question.prompt, Modifier.fillMaxWidth().semantics { heading() }, textAlign = TextAlign.Center,
         style = MaterialTheme.typography.headlineSmall)
     if (question.guessLimit > 1 && feedback == null) {
         val remaining = question.guessLimit - run.wrongPuzzleGuesses.size
         Text(if (remaining == 1) "1 guess left" else "$remaining guesses left",
-            Modifier.fillMaxWidth(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
+            Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.primary)
     }
     if (question.clues.isNotEmpty()) {
         var reveal by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(1) }
@@ -789,6 +853,54 @@ private fun LivePractice(
         CountryFlag(code, Modifier.fillMaxWidth().heightIn(max = 120.dp), description = "Flag in the question")
     }
     val map = question.mode.answerKind == PracticeAnswerKind.MAP
+    if (map && feedback == null) {
+        val scopes = remember(run.row.scopeKeys) { decodeScopes(run.row.scopeKeys) }
+        val mapGeometry = geography.geometry
+        val options = remember(mapGeometry, countries, scopes) {
+            mapGeometry?.let { accessibleMapAnswers(it, countries, scopes) }.orEmpty()
+        }
+        var choosingPosition by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
+        OutlinedButton(onClick = { choosingPosition = true }, enabled = options.isNotEmpty() && !busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Choose an answer") }
+        if (choosingPosition && options.isNotEmpty()) AccessibleMapChoiceSheet(
+            question.prompt, options, run.wrongPuzzleGuesses.toSet(), busy,
+            onDismiss = { choosingPosition = false },
+            onChoose = { code ->
+                choosingPosition = false
+                model.submit(code, sound, alternateMapInput = true)
+            },
+        )
+    }
+    val canDescribeLocation = !map && (question.locations.isNotEmpty() ||
+        question.mode in setOf(PracticeMode.NAME_HIGHLIGHT, PracticeMode.TYPE_HIGHLIGHT, PracticeMode.NEIGHBOR))
+    var describesLocation by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
+    var revealedLocation by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
+    if (canDescribeLocation && feedback == null && geography.geometry != null) {
+        val geometry = geography.geometry
+        TextButton(onClick = {
+            describesLocation = !describesLocation
+            if (describesLocation) revealedLocation = true
+        },
+            modifier = Modifier.heightIn(min = 48.dp)) {
+            Text(if (describesLocation) "Hide map descriptions" else "Describe map positions")
+        }
+        if (describesLocation) {
+            val world = geometry.frame(emptySet())
+            if (question.locations.isNotEmpty()) {
+                question.locations.forEach { marker ->
+                    val title = marker.label.takeIf(String::isNotBlank)?.let { "Marker $it" } ?: "Highlighted location"
+                    Text("$title. ${describeMapPosition(marker.shape.anchor, world, "World map")}")
+                }
+            } else {
+                question.highlightedCode?.let { code ->
+                    geometry.world.countries.firstOrNull { it.code == code }?.let {
+                        Text("Highlighted location. ${describeMapPosition(it.anchor, world, "World map")}")
+                    }
+                }
+            }
+        }
+    }
+    val usedLocationDescription = canDescribeLocation && revealedLocation
     val showFeedbackBeforeMap = map || question.locations.isNotEmpty() || question.highlightedCode != null
     if (feedback != null && showFeedbackBeforeMap) {
         PracticeAnswerFeedback(run, feedback, busy, model::next, bringActionIntoView = true)
@@ -809,7 +921,7 @@ private fun LivePractice(
                         question.choices.firstOrNull { it.label == wrong.submitted }?.value
                     },
                     terrain = terrain, modifier = viewport,
-                    select = { if (feedback == null && !busy) model.submit(it, sound) },
+                    select = { if (feedback == null && !busy) model.submit(it, sound, alternateMapInput = usedLocationDescription) },
                 )
             }
         }
@@ -844,7 +956,7 @@ private fun LivePractice(
             PracticeAnswerKind.CHOICE -> {
                 for (choice in question.choices) {
                     OutlinedButton(
-                        onClick = { model.submit(choice.value, sound) }, enabled = !busy,
+                        onClick = { model.submit(choice.value, sound, alternateMapInput = usedLocationDescription) }, enabled = !busy,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         val code = choice.flagCode
@@ -855,43 +967,18 @@ private fun LivePractice(
                 }
             }
             PracticeAnswerKind.TEXT -> {
-                val submitAnswer = { if (!busy && input.isNotBlank()) model.submit(input, sound) }
+                val submitAnswer = {
+                    if (!busy && input.isNotBlank()) model.submit(input, sound, alternateMapInput = usedLocationDescription)
+                }
                 OutlinedTextField(input, { input = it.take(160) }, Modifier.fillMaxWidth(),
                     label = { Text(if (question.mode == PracticeMode.TYPE_ALL_CAPITALS) "Capital name" else "Country name") },
                     singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitAnswer() }))
                 Button(enabled = !busy && input.isNotBlank(), onClick = submitAnswer) { Text("Check answer") }
             }
-            PracticeAnswerKind.MAP -> {
-                if (question.guessLimit > 1) {
-                    Text("Tap a country on the map. Pinch to zoom.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    var showAnswers by rememberSaveable(run.row.id, run.row.position) { mutableStateOf(false) }
-                    var query by rememberSaveable(run.row.id, run.row.position) { mutableStateOf("") }
-                    TextButton(onClick = { showAnswers = !showAnswers }) {
-                        Text(if (showAnswers) "Hide country choices" else "Choose from country list")
-                    }
-                    if (showAnswers) {
-                        val scope = remember(run.row.scopeKeys) { decodeScopes(run.row.scopeKeys) }
-                        val matches = remember(countries, scope, query) {
-                            val term = normalize(query)
-                            countries.filter { c -> (scope.isEmpty() || scope.any(c::inScope)) &&
-                                (normalize(c.name).contains(term) ||
-                                    c.aliases.any { normalize(it).contains(term) }) }.sortedBy { it.name }
-                        }
-                        OutlinedTextField(query, { query = it.take(160) }, Modifier.fillMaxWidth(),
-                            label = { Text("Search country choices") }, singleLine = true)
-                        if (matches.isEmpty()) Text("No country matches.")
-                        if (matches.size > 16) Text("Showing the first 16 matches. Search to narrow the list.")
-                        matches.take(16).forEach { option ->
-                            OutlinedButton(
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), enabled = !busy,
-                                onClick = { model.submit(option.code, sound) },
-                            ) { Text(option.name) }
-                        }
-                    }
-                }
-            }
+            PracticeAnswerKind.MAP -> if (question.guessLimit > 1) {
+                Text("Tap a country on the map, or choose a map position above.", style = MaterialTheme.typography.bodySmall)
+            } else Unit
             PracticeAnswerKind.NUMBER -> {
                 OutlinedTextField(input, { if (it.length <= 22) input = it }, Modifier.fillMaxWidth(),
                     label = { Text("Your estimate") }, singleLine = true,
@@ -968,6 +1055,29 @@ private fun PracticeAnswerFeedback(
     Button(enabled = !busy, onClick = next, modifier = Modifier.fillMaxWidth().bringIntoViewRequester(advance)) {
         Text(if (run.row.position + 1 == run.row.total) "See results" else "Next question")
     }
+    val recorded = run.question?.numericFacts.orEmpty()
+    if (recorded.isNotEmpty()) {
+        Text("Reference figures", style = MaterialTheme.typography.titleSmall)
+        recorded.groupBy { it.source }.forEach { (source, items) ->
+            items.forEach { item ->
+                Text("${item.subjectName}: ${item.displayedValue}", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text(listOfNotNull(source.name, source.edition, "Unit: ${source.unit}").joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(source.definition, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(source.limitation, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+    } else if (run.question?.mode?.let { mode ->
+        mode.answerKind == PracticeAnswerKind.NUMBER || when (mode) {
+            PracticeMode.POPULATION, PracticeMode.AREA, PracticeMode.HIGHER_LOWER,
+            PracticeMode.RANK_POPULATION, PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY,
+            PracticeMode.RANK_ELEVATION, PracticeMode.RANK_RIVER_LENGTH, PracticeMode.COMPARE_ELEVATION -> true
+            else -> false
+        }
+    } == true) {
+        Text("Source edition unavailable for this round.", style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurfaceVariant)
+    }
     LaunchedEffect(run.row.id, run.row.position, bringActionIntoView) {
         if (bringActionIntoView) {
             delay(90)
@@ -979,7 +1089,7 @@ private fun PracticeAnswerFeedback(
 @Composable
 private fun PracticeResult(
     run: PracticeRun, countries: List<Country>, geography: MapContent, loadMap: () -> Unit,
-    model: PracticeViewModel, busy: Boolean, openNotebook: () -> Unit,
+    model: PracticeViewModel, busy: Boolean, nextAction: String, onNext: () -> Unit, openNotebook: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val percentage = if (run.row.total > 0) (run.row.correct * 100 / run.row.total).coerceIn(0, 100) else 0
@@ -1003,6 +1113,15 @@ private fun PracticeResult(
     Text("Best streak ${run.row.bestStreak} • ${run.row.elapsedMs / 1000}s", color = colors.onSurfaceVariant)
     val correct = run.attempts.filter { it.correct }.mapTo(mutableSetOf()) { it.targetCode }
     val missed = run.missed()
+    Button(enabled = !busy, onClick = {
+        if (missed.isNotEmpty()) model.retryMisses()
+        else {
+            model.leaveFinished()
+            onNext()
+        }
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        Text(if (missed.isNotEmpty()) "Retry misses" else nextAction)
+    }
     if (run.typeAll) TypingMap(run, countries, geography, loadMap, correct, missed.mapTo(mutableSetOf()) { it.subjectId })
     if (missed.isNotEmpty()) {
         Text("Keep improving", style = MaterialTheme.typography.titleLarge)
@@ -1020,12 +1139,11 @@ private fun PracticeResult(
                         Text("${it.prompt} ${it.answerLabel}. ${it.target.name} is in ${it.target.subregion}.")
                     else Text(it.answerLabel)
                 }
-                TextButton(enabled = !busy, onClick = model::retryMisses) { Text("Retry misses") }
-                TextButton(onClick = openNotebook) { Text("Mistake notebook") }
+                 TextButton(onClick = openNotebook) { Text("Mistake notebook") }
             }
         }
     }
-    Button(enabled = !busy, onClick = model::playAgain, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+    OutlinedButton(enabled = !busy, onClick = model::playAgain, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(if (run.daily) "Practice again" else "Play again")
     }
     OutlinedButton(enabled = !busy, onClick = model::leaveFinished, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

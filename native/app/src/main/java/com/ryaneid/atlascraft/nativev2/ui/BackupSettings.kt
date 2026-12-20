@@ -18,9 +18,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import android.content.SharedPreferences
 import com.ryaneid.atlascraft.nativev2.data.autoBackupPreferences
 import com.ryaneid.atlascraft.nativev2.data.configureAutoBackup
+import com.ryaneid.atlascraft.nativev2.data.recoverAutoBackupGrants
 import com.ryaneid.atlascraft.nativev2.data.backupDirectory
 import com.ryaneid.atlascraft.nativev2.data.backupState
 import com.ryaneid.atlascraft.nativev2.data.backupSuccess
@@ -47,7 +49,11 @@ import kotlinx.coroutines.withContext
 fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
     val context = LocalContext.current
     val resolver = context.contentResolver
+    ProgressExportSettings()
     val auto = remember(context) { autoBackupPreferences(context) }
+    LaunchedEffect(auto) {
+        withContext(Dispatchers.IO) { recoverAutoBackupGrants(context.applicationContext) }
+    }
     var automatic by remember { mutableStateOf(auto.contains(backupDirectory)) }
     var automaticState by remember { mutableStateOf(auto.getString(backupState, null)) }
     var lastSuccess by remember { mutableStateOf(auto.getLong(backupSuccess, 0)) }
@@ -105,7 +111,7 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
     }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Local backup", style = MaterialTheme.typography.titleMedium)
+            Text("Back up and restore AtlasCraft", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(enabled = !working, onClick = { exporter.launch("AtlasCraft-backup.json") }) {
                     Text("Export backup")
@@ -116,7 +122,7 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
             }
             Text("Backups contain personal learning data. A checksum detects damage but does not encrypt the file.")
             Text("Automatic backups", style = MaterialTheme.typography.titleSmall)
-            Text("Optional daily backups keep five recent copies. A cloud-backed folder may sync through its provider.")
+            Text("Optional daily backups keep five recent copies. Turning this off leaves existing copies in the old folder. A cloud-backed folder may sync through its provider.")
             TextButton(enabled = !working, onClick = { chooseDirectory.launch(null) }) {
                 Text(if (automatic) "Change automatic backup folder" else "Choose automatic backup folder")
             }
@@ -129,6 +135,7 @@ fun BackupSettings(store: BackupStore, onRestored: () -> Unit) {
             status?.let { Text(it) }
         }
     }
+    LegacyHistoryPreviewSettings()
     preview?.let { backup ->
         AlertDialog(
             onDismissRequest = { if (!working) preview = null },

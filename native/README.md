@@ -13,7 +13,7 @@ AtlasCraft 2.3.1 Hybrid uses `com.ryaneid.atlascraft.nativev2` so it can be inst
 - **Practice** keeps all 42 ordinary modes, with subject filters, saved sets, and paused rounds. **Progress** keeps mastery, review, preferences and backup/restore.
 - For UI QA, check day and night themes, portrait and landscape, and a compact display at 200% system font size. Follow the [Hybrid design and validation notes](HYBRID-UX-NOTES.md) for the distinction between source checks, desktop rendering, and Android interaction.
 
-The app packages its country catalog and projected map geometry at build time. To regenerate them from the audited HTML reference:
+The app bundles a separate country roster and Natural Earth base map. To reproduce the roster from the pinned owner-supplied HTML reference (not its geometry):
 
 ```powershell
 node native/tools/import-countries.mjs 'C:/path/to/country-trainer.html'
@@ -21,7 +21,7 @@ node native/tools/import-countries.mjs 'C:/path/to/country-trainer.html'
 
 The HTML supplies the 197-country roster, names, regions and aliases. The existing AtlasCraft country data supplies capitals and legacy facts for 195 entries. Taiwan uses Taipei and the Kosovo entry uses the English name Pristina. Kosovo uses the app-level ID `XK`. [Taiwan Tourism Administration](https://eng.taiwan.net.tw/m1.aspx?sNo=0002090), [Kosovo Official Gazette](https://gzk.rks-gov.net/ActDetail.aspx?ActID=16506&langid=2).
 
-The map import retains both projected path sets, draw order, marker coordinates and the 28 reference frames. The reusable native renderer consumes these assets directly. `native/tools/reference-hits.mjs` regenerates the independent browser hit-test fixtures from the same HTML with an existing Chromium executable and Playwright installation, specified by `CHROMIUM_EXECUTABLE` and `PLAYWRIGHT_MODULE`.
+The World and Pacific base polygons and markers come from separately pinned Natural Earth vector v5.1.2 source files. `node native/tools/import-reference-map.mjs native/build/geography-sources` regenerates both projections and their 28 scope frames; `node native/tools/reference-hits.mjs` regenerates the independent installed-Chrome hit fixtures. See [native map provenance](MAP-PROVENANCE.md) for source hashes, boundary conventions, and verification limits.
 
 The Phase 1 smoke script tests a fresh install in airplane mode on the existing `steadfast-qa-api37` AVD. Use a disposable emulator session and supply its verified ADB serial. The script enables airplane mode on that session and installs the native app and test APK.
 

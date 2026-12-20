@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -20,6 +21,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +54,7 @@ import com.ryaneid.atlascraft.nativev2.domain.LevelProgress
 import com.ryaneid.atlascraft.nativev2.domain.masteryLevel
 import com.ryaneid.atlascraft.nativev2.domain.mistakes
 import com.ryaneid.atlascraft.nativev2.domain.normalize
+import com.ryaneid.atlascraft.nativev2.domain.relationshipLessons
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
@@ -76,6 +79,18 @@ internal fun LearningStudio(
     atlas: (String?) -> Unit, feature: (String) -> Unit, start: (PracticeConfig) -> Unit,
     review: (Set<String>, String?, Boolean, Int, PracticeDifficulty, Boolean) -> Unit,
 ) {
+    var relationshipsExpanded by rememberSaveable(page) { mutableStateOf(false) }
+    var relationshipId by rememberSaveable(page) { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val relationship = if (page == StudyPage.PATHS) {
+        relationshipLessons.firstOrNull { it.id == relationshipId }
+    } else null
+    if (relationship != null) {
+        RelationshipLessonScreen(relationship, close = { relationshipId = null }, openAtlas = {
+            relationship.featureId?.let(feature) ?: relationship.countryCode?.let(atlas)
+        })
+        return
+    }
     var region by rememberSaveable(page) { mutableStateOf("World") }
     var studyingLevel by rememberSaveable(page, region) { mutableStateOf<Int?>(null) }
     var layer by rememberSaveable(page) { mutableStateOf("Overall") }
@@ -116,7 +131,8 @@ internal fun LearningStudio(
     fun day(number: Long?) = number?.let { format.format(Date(it * 86_400_000L)) } ?: "No date"
     val mapScope = if (region in listOf("World", "Middle East")) "" else "c:$region"
     LaunchedEffect(page) { if (page == StudyPage.MAP) loadMap() }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = listState,
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (page != StudyPage.PATHS || studyingLevel == null) item {
             TextButton(onClick = back) { Text("Back") }
             Text(page.label, style = MaterialTheme.typography.headlineMedium)
@@ -325,6 +341,22 @@ internal fun LearningStudio(
                                 start(PracticeConfig(PracticeMode.TYPE_ALL_CAPITALS, countryCodes = codes, questionCount = 8,
                                     focus = PracticeFocus.DUE, additionalModes = mixedCoreModes))
                             }) { Text("Review due skills") }
+                        }
+                    }
+                }
+                if (studyStage == null) item {
+                    StudioCard(StudioTone.PURPLE, "How places connect") {
+                        Text("Four short lessons about rivers, mountains, borders and population.")
+                        OutlinedButton(onClick = { relationshipsExpanded = !relationshipsExpanded },
+                            modifier = Modifier.fillMaxWidth()) {
+                            Text(if (relationshipsExpanded) "Hide relationship lessons" else "Explore relationship lessons")
+                        }
+                        if (relationshipsExpanded) {
+                            relationshipLessons.forEach { lesson ->
+                                TextButton(onClick = { relationshipId = lesson.id }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(lesson.title)
+                                }
+                            }
                         }
                     }
                 }

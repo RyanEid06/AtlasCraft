@@ -4,11 +4,14 @@ import android.os.SystemClock
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.lifecycle.ViewModel
+import com.ryaneid.atlascraft.nativev2.domain.PracticeEligibility
 import androidx.lifecycle.viewModelScope
 import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.data.encodeQuestionSnapshot
 import com.ryaneid.atlascraft.nativev2.data.isFeaturedPuzzleSnapshot
 import com.ryaneid.atlascraft.nativev2.data.questionSnapshot
+import com.ryaneid.atlascraft.nativev2.data.putNumericFacts
+import com.ryaneid.atlascraft.nativev2.data.readNumericFacts
 import com.ryaneid.atlascraft.nativev2.data.AttemptTotals
 import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.PracticeAttemptRow
@@ -116,6 +119,8 @@ internal fun nextClockTick(elapsed: Long, timed: Boolean): Long {
     return if (timed) minOf(next, timedRoundLimitMs - elapsed).coerceAtLeast(1L) else next
 }
 
+internal data class BlockedRoundRecovery(val id: String, val title: String, val facts: List<String>)
+
 class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     private val dao = app.practice
     private val learning = app.learning
@@ -154,6 +159,8 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     val busy = _busy.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
+    private val _blockedRound = MutableStateFlow<BlockedRoundRecovery?>(null)
+    internal val blockedRound = _blockedRound.asStateFlow()
     private val _preset = MutableStateFlow<PracticeConfig?>(null)
     val preset = _preset.asStateFlow()
 
@@ -205,8 +212,18 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         val studied = studiedFacts()
         if (remaining.any { !studied.allows(it) }) {
             dao.update(row.copy(shelved = true))
+            val ordinary = DailyKind.entries.none { it.mode.name == row.mode }
+            val facts = if (ordinary) remaining.asSequence().mapNotNull(studied::missingFacts)
+                .flatten().distinct().take(12).toList() else emptyList()
+            _blockedRound.value = if (facts.isEmpty()) null else BlockedRoundRecovery(
+                row.id, row.setName ?: PracticeMode.valueOf(row.mode).title, facts,
+            )
             _message.value = "This saved round is still here. Study its topics before resuming."
             return
+        }
+        if (_blockedRound.value?.id == row.id) {
+            _blockedRound.value = null
+            _message.value = null
         }
         val restored = PracticeRun(row, frozen, attempted, paused = !playing)
         typingStarted = restored.attempts.isNotEmpty() || row.elapsedMs > 0
@@ -270,13 +287,30 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
     suspend fun previewCount(countries: List<Country>, config: PracticeConfig): Int =
         generate(countries, config, Random(0)).size
 
+    internal suspend fun previewEligibility(countries: List<Country>, config: PracticeConfig): PracticeEligibility {
+        val studied = studiedFacts()
+        val ready = generate(countries, config, Random(0), studied).size
+        val raw = generate(countries, config.copy(questionCount = null), Random(0), null)
+        val total = (config.questionCount?.let { raw.size.coerceAtMost(it) } ?: raw.size).coerceAtLeast(ready)
+        val next = if (ready >= total) emptyList() else raw.asSequence()
+            .mapNotNull(studied::missingFacts)
+            .filter { it.isNotEmpty() }
+            .minWithOrNull(compareBy<Set<String>> { it.size }.thenBy { it.sorted().joinToString("|") })
+            ?.sorted().orEmpty()
+        return PracticeEligibility(ready, total, next)
+    }
+
     suspend fun practiceFeatures() = withContext(Dispatchers.IO) { app.geography.load().features }
 
     private suspend fun studiedFacts() = StudiedFacts(learning.introductions().first())
 
-    private suspend fun generate(countries: List<Country>, config: PracticeConfig, random: Random): List<PracticeQuestion> {
+    private suspend fun generate(countries: List<Country>, config: PracticeConfig, random: Random): List<PracticeQuestion> =
+        generate(countries, config, random, studiedFacts())
+
+    private suspend fun generate(
+        countries: List<Country>, config: PracticeConfig, random: Random, studied: StudiedFacts?,
+    ): List<PracticeQuestion> {
         val eligible = focusedSkills(config.focus)
-        val studied = studiedFacts()
         val modes = listOf(config.mode) + config.additionalModes.filter { it != config.mode && it !in standaloneModes }
         val mixPhysical = config.mode == PracticeMode.MIXED_EXAM && modes.size == 1 &&
             config.focus == PracticeFocus.ALL && config.scopes.isEmpty() && config.countryCodes.isEmpty()
@@ -285,7 +319,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
             val outlines = if (PracticeMode.SILHOUETTE in modes) {
                 app.maps.load().scene(emptySet()).countries.filter { it.polygon != null }.mapTo(mutableSetOf()) { it.code }
             } else emptySet()
-            PracticeReference(data.countries, outlines, data.year, data.features)
+            PracticeReference(data.countries, outlines, data.year, data.features, hasBundledWdi = true)
         } else PracticeReference()
         return withContext(Dispatchers.Default) {
             val banks = modes.map { mode ->
@@ -424,7 +458,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         val outlines = if (exposed.any { it.endsWith(".silhouette") }) withContext(Dispatchers.IO) {
             app.maps.load().scene(emptySet()).countries.filter { it.polygon != null }.mapTo(mutableSetOf()) { it.code }
         } else emptySet()
-        return PracticeReference(data.countries, outlines, data.year, data.features)
+        return PracticeReference(data.countries, outlines, data.year, data.features, hasBundledWdi = true)
     }
 
     suspend fun prepareDaily(kind: DailyKind, goal: Int, countries: List<Country>, focus: DailyFocus) {
@@ -549,7 +583,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         _message.value = null
     }
 
-    fun submit(value: String?, sound: Boolean) {
+    fun submit(value: String?, sound: Boolean, alternateMapInput: Boolean = false) {
         val active = _run.value ?: return
         if (active.done || active.paused || active.feedback != null) return
         if (active.timed && elapsed(active) >= timedRoundLimitMs) {
@@ -621,7 +655,7 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
                     correct -> RecallOutcome.CORRECT
                     else -> RecallOutcome.INCORRECT
                 },
-                active.row.guided, time.day,
+                active.row.guided || alternateMapInput, time.day,
                 record.expected, record.submitted, record.responseMs, record.answeredAt, attempt.mode.name,
             )
             val row = active.row.copy(
@@ -880,7 +914,7 @@ internal fun savedConfig(set: SavedPracticeSet): PracticeConfig {
     )
 }
 
-private fun freezeQuestions(questions: List<PracticeQuestion>): String {
+internal fun freezeQuestions(questions: List<PracticeQuestion>): String {
     val json = JSONArray().apply {
         questions.forEach { question ->
             put(JSONObject().apply {
@@ -894,6 +928,7 @@ private fun freezeQuestions(questions: List<PracticeQuestion>): String {
                 put("skill", question.skillId)
                 put("studyPeer", question.studyPeerCode)
                 put("tolerance", question.tolerance)
+                putNumericFacts(question.numericFacts)
                 if (question.guessLimit > 1) put("guessLimit", question.guessLimit)
                 put("clues", JSONArray(question.clues))
                 put("locations", JSONArray().apply {
@@ -914,7 +949,7 @@ private fun freezeQuestions(questions: List<PracticeQuestion>): String {
     return encodeQuestionSnapshot(json)
 }
 
-private fun restoreQuestions(encoded: String, countries: List<Country>): List<PracticeQuestion> {
+internal fun restoreQuestions(encoded: String, countries: List<Country>): List<PracticeQuestion> {
     val countryByCode = countries.associateBy { it.code }
     val list = questionSnapshot(encoded)
     return List(list.length()) { index ->
@@ -937,6 +972,7 @@ private fun restoreQuestions(encoded: String, countries: List<Country>): List<Pr
             skillId = entry.getString("skill"),
             clues = entry.optJSONArray("clues")?.let { clues -> List(clues.length()) { clues.getString(it) } }.orEmpty(),
             tolerance = entry.optDouble("tolerance").takeIf(Double::isFinite),
+            numericFacts = entry.readNumericFacts(),
             guessLimit = entry.optInt("guessLimit", 1).coerceIn(1, 5),
             studyPeerCode = entry.optionalText("studyPeer") ?: if (entry.getString("mode") == PracticeMode.HIGHER_LOWER.name) {
                 val prompt = entry.getString("prompt")

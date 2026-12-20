@@ -94,6 +94,7 @@ data class PracticeQuestion(
     val locations: List<PracticeLocation> = emptyList(),
     val guessLimit: Int = 1,
     val studyPeerCode: String? = null,
+    val numericFacts: List<NumericFactOperand> = emptyList(),
 ) {
     val subjectId: String get() = target?.code ?: skillId.removePrefix("feature.").substringBeforeLast('.')
 

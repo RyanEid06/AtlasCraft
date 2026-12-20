@@ -30,12 +30,19 @@ class MapCatalog(private val assets: AssetManager) {
             val backdrop = projection.getJSONArray("context")
             val countries = projection.getJSONArray("countries")
             val context = List(backdrop.length()) { MapPolygon.fromReferencePath(backdrop.getString(it)) }
+            val name = if (index == 0) "World" else "Pacific"
+            val markerConfig = data.optJSONObject("markerOverrides")?.optJSONArray(name)
+            val markers = markerConfig?.let { array -> List(array.length(), array::getString) }.orEmpty()
+            check(markers.toSet().size == markers.size) { "Duplicate marker override in $name" }
+            val rows = List(countries.length()) { position ->
+                val row = countries.getJSONArray(position)
+                val code = row.getString(0)
+                val path = row.getString(1).takeIf { it.isNotEmpty() }?.let { MapPolygon.fromReferencePath(it) }
+                MapCountry(code, path, MapPoint(row.floatAt(2), row.floatAt(3)), row.floatAt(4), code in markers)
+            }
+            check(markers.all { id -> rows.any { it.code == id } }) { "Unknown marker override in $name" }
             MapScene(
-                countries = List(countries.length()) { position ->
-                    val row = countries.getJSONArray(position)
-                    val path = row.getString(1).takeIf { it.isNotEmpty() }?.let { MapPolygon.fromReferencePath(it) }
-                    MapCountry(row.getString(0), path, MapPoint(row.floatAt(2), row.floatAt(3)), row.floatAt(4))
-                },
+                countries = rows,
                 context = if (index == 0) context + MapPolygon.fromReferencePath(antarctica.getString("path")) else context,
             )
         }

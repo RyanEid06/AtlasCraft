@@ -51,13 +51,16 @@ interface LearningDao {
         SkillProgress::class, SkillReview::class,
         DailyAssignment::class, DailyReward::class,
         RestoreJournal::class,
+        LegacyImportSource::class, LegacyImportFile::class, LegacyImportSessionRow::class,
+        LegacyImportAttemptRow::class, LegacyImportStudyMarkRow::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 abstract class AtlasDatabase : RoomDatabase() {
     abstract fun learning(): LearningDao
     abstract fun practice(): PracticeDao
+    abstract fun legacyImports(): LegacyImportDao
 }
 
 @Entity(tableName = "restore_journal")
@@ -182,4 +185,4 @@ val PuzzleGuessesMigration = object : Migration(8, 9) {
 }
 
 internal val atlasMigrations = arrayOf(PracticeMigration, ReviewMigration, DailyMigration,
-    BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration, PuzzleGuessesMigration)
+    BackupMigration, SessionMigration, PausedRoundsMigration, EvidenceMigration, PuzzleGuessesMigration, LegacyImportMigration)

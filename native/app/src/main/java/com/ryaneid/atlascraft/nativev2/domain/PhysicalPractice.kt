@@ -28,7 +28,7 @@ private data class FeatureMetric(
 
 private val elevation = FeatureMetric("Mountain peaks", "elevation", "elevation", "m") { it.elevationM?.toDouble() }
 private val length = FeatureMetric("Rivers", "length", "reference length", "km") { it.lengthKm?.toDouble() }
-private val area = FeatureMetric("Lakes and reservoirs", "mappedArea", "approximate mapped area", "km²") { it.mappedAreaKm2 }
+private val area = FeatureMetric("Lakes and reservoirs", "mappedArea", "approximate mapped area", "km²") { feature -> feature.mappedAreaKm2.takeUnless { feature.hasPartialMappedLakeArea } }
 private val metricModes = mapOf(
     PracticeMode.ESTIMATE_ELEVATION to elevation, PracticeMode.ESTIMATE_RIVER_LENGTH to length,
     PracticeMode.ESTIMATE_LAKE_AREA to area, PracticeMode.RANK_ELEVATION to elevation,
@@ -148,10 +148,20 @@ private fun metricQuestion(
     val value = metric.read(target)?.takeIf { it >= 1 } ?: return null
     val format = NumberFormat.getNumberInstance()
     fun reading(feature: GeographyFeature) = "${feature.name} · ${format.format(requireNotNull(metric.read(feature)))} ${metric.unit}"
+    fun evidence(features: List<GeographyFeature>): List<NumericFactOperand> = features.mapNotNull { feature ->
+        val source = when (metric.attribute) {
+            "elevation" -> feature.knownElevationSource
+            "length" -> feature.confirmedRiverLengthSource
+            "mappedArea" -> feature.knownMappedLakeAreaSource
+            else -> null
+        } ?: return@mapNotNull null
+        val number = metric.read(feature) ?: return@mapNotNull null
+        NumericFactOperand(feature.id, feature.name, number, format.format(number), source)
+    }
     if (mode.answerKind == PracticeAnswerKind.NUMBER) {
         return PracticeQuestion(mode, null, "Estimate the ${metric.label} of ${target.name} in ${metric.unit}. Within 10% counts.",
             emptyList(), value.roundToLong().toString(), reading(target), skillId = id, tolerance = value * 0.1,
-            locations = listOf(PracticeLocation(target.id, "", target.maps.first())))
+            locations = listOf(PracticeLocation(target.id, "", target.maps.first())), numericFacts = evidence(listOf(target)))
     }
     val ordered = mode.answerKind == PracticeAnswerKind.ORDERED
     val alternatives = bank.asSequence().filter { it.id != target.id && normalize(it.name) != normalize(target.name) }
@@ -162,7 +172,7 @@ private fun metricQuestion(
     return PracticeQuestion(mode, null, if (ordered) "Order these by ${metric.label}, highest first." else "Which peak is higher?",
         ranked.shuffled(random).map { PracticeChoice(it.id, it.name) },
         if (ordered) ranked.joinToString("|") { it.id } else ranked.first().id,
-        ranked.joinToString(" → ", transform = ::reading), skillId = id)
+        ranked.joinToString(" → ", transform = ::reading), skillId = id, numericFacts = evidence(ranked))
 }
 
 fun markerFrame(markers: List<PracticeLocation>): MapFrame? {

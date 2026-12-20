@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,6 +49,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.AtlasGeometry
@@ -295,6 +298,7 @@ fun AtlasMapPanel(
     geographicFeatures: List<GeographyFeature> = emptyList(),
     openFeature: (String) -> Unit = {},
     selectedLayer: String? = null,
+    showHeader: Boolean = true,
 ) {
     val geometry = map.geometry
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -354,24 +358,39 @@ fun AtlasMapPanel(
             }.sortedWith(compareByDescending<AtlasFeatureMarker> { it.featured }.thenBy { it.catalogOnly }.thenBy { it.id })
         }
         val mapSize = if (fullScreen) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(4f / 3f)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        if (showHeader) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text(if (fullScreen) "Map" else "Explore the map", style = MaterialTheme.typography.titleMedium)
+            Text(if (fullScreen || LocalDensity.current.fontScale >= 1.5f) "Map" else "Explore the map",
+                style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = toggleFullScreen) { Text(if (fullScreen) "Exit full screen" else "Full screen") }
         }
-        ReferenceMap(
-            geometry, scopes, tint, eligible, MapHighlights(selection = state.selected),
-            readFrame = { state.frame }, writeFrame = { state.frame = it },
-            onSelect = { id ->
-                if (traces.isEmpty()) state.selected = id else id?.let(openFeature)
-            },
-            modifier = mapSize,
-            rivers = traces, terrainOverlay = selectedLayer == "Mountain ranges",
-            featureMarkers = markers, onFeature = openFeature,
-        ) {
-            AtlasRegionPicker(options, scope, state::chooseScope)
-        }
         val selected = labels[state.selected]
+        val useMapOverlay = fullScreen && !showHeader
+        Box(mapSize) {
+            ReferenceMap(
+                geometry, scopes, tint, eligible, MapHighlights(selection = state.selected),
+                readFrame = { state.frame }, writeFrame = { state.frame = it },
+                onSelect = { id ->
+                    if (traces.isEmpty()) state.selected = id else id?.let(openFeature)
+                },
+                modifier = Modifier.matchParentSize(),
+                rivers = traces, terrainOverlay = selectedLayer == "Mountain ranges",
+                featureMarkers = markers, onFeature = openFeature,
+            ) {
+                AtlasRegionPicker(options, scope, state::chooseScope)
+            }
+            if (useMapOverlay && selected != null) {
+                Button(
+                    onClick = { openDetails(selected) },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).widthIn(max = 240.dp)
+                        .sizeIn(minHeight = 48.dp),
+                    colors = mapControlColors(),
+                ) {
+                    Text("${selected.name} details", maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+        if (useMapOverlay) return@Column
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 4.dp),

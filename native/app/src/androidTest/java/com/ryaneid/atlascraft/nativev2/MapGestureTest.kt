@@ -86,22 +86,34 @@ class MapGestureTest {
         try {
             click(awaitNode("Atlas"))
             click(awaitNode("Rivers"))
-            val riverMap = awaitNode("River map. Use the linked list to select a river.")
-            val bounds = Rect().also(riverMap::getBoundsInScreen)
-            val picture = automation.takeScreenshot()
-            try {
-                var blue = 0
-                for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(picture.height) step 2) {
-                    for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(picture.width) step 2) {
-                        val pixel = picture.getPixel(x,y)
-                        val red = (pixel shr 16) and 255
-                        val green = (pixel shr 8) and 255
-                        val b = pixel and 255
-                        if (red < 35 && green in 68..120 && b in 115..180 && b - green >= 35) blue++
-                    }
+            val label = "River map. Use the linked list to select a river."
+            awaitNode(label)
+            var maxBlue = 0
+            val deadline = SystemClock.uptimeMillis() + 3000
+            // A composed semantics node can precede its first presented frame.
+            // Poll the same pixel assertion without accepting a blank map.
+            do {
+                val node = automation.rootInActiveWindow?.find(label)
+                val picture = if (node == null) null else automation.takeScreenshot()
+                if (node != null && picture != null) {
+                    val bounds = Rect().also(node::getBoundsInScreen)
+                    try {
+                        var blue = 0
+                        for (y in bounds.top.coerceAtLeast(0) until bounds.bottom.coerceAtMost(picture.height) step 2) {
+                            for (x in bounds.left.coerceAtLeast(0) until bounds.right.coerceAtMost(picture.width) step 2) {
+                                val pixel = picture.getPixel(x, y)
+                                val red = (pixel shr 16) and 255
+                                val green = (pixel shr 8) and 255
+                                val b = pixel and 255
+                                if (red < 35 && green in 68..120 && b in 115..180 && b - green >= 35) blue++
+                            }
+                        }
+                        maxBlue = maxOf(maxBlue, blue)
+                    } finally { picture.recycle() }
                 }
-                assertTrue("River course blue was not drawn on the map ($blue pixels)", blue > 20)
-            } finally { picture.recycle() }
+                if (maxBlue <= 20) SystemClock.sleep(120)
+            } while (maxBlue <= 20 && SystemClock.uptimeMillis() < deadline)
+            assertTrue("River course blue was not drawn on the map ($maxBlue pixels in 3 seconds)", maxBlue > 20)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

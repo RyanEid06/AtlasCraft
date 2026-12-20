@@ -106,9 +106,15 @@ class MapPolygon private constructor(val rings: List<List<MapPoint>>, internal v
     }
 }
 
-data class MapCountry(val code: String, val polygon: MapPolygon?, val anchor: MapPoint, val area: Float) {
-    val hasDot get() = polygon == null || area < 15
-    val needsRing get() = polygon == null || area < 60
+data class MapCountry(
+    val code: String,
+    val polygon: MapPolygon?,
+    val anchor: MapPoint,
+    val area: Float,
+    val forceMarker: Boolean = false,
+) {
+    val hasDot get() = forceMarker || polygon == null || area < 15
+    val needsRing get() = forceMarker || polygon == null || area < 60
 }
 
 data class MapScene(val countries: List<MapCountry>, val context: List<MapPolygon>) {

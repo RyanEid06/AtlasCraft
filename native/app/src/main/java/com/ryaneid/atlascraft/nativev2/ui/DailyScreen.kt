@@ -40,7 +40,7 @@ fun DailyScreen(
     features: List<GeographyFeature>, loadGeography: () -> Unit, onAdvance: (DailyAssignment) -> Unit,
     start: (DailyAssignment) -> Unit, resume: (String?) -> Unit, shelve: () -> Unit,
     back: () -> Unit, startLearning: () -> Unit, rewardXp: Int?, replay: (String) -> Unit,
-    featuredStreak: Int = 0, openExtras: (() -> Unit)? = null,
+    featuredStreak: Int = 0, openExtras: (() -> Unit)? = null, dayChanged: Boolean = false,
 ) {
     val scroll = rememberScrollState()
     LaunchedEffect(assignment?.day, assignment?.guidedCount) { scroll.scrollTo(0) }
@@ -50,6 +50,7 @@ fun DailyScreen(
     ) {
         Text("TODAY'S ADVENTURE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         if (kind == DailyKind.PUZZLE) {
+            if (dayChanged) Text("A new day began while you studied. This is today's puzzle.")
             DailyCard(tinted = true) {
                 Text("Puzzle streak: $featuredStreak ${if (featuredStreak == 1) "day" else "days"}",
                     style = MaterialTheme.typography.titleSmall)

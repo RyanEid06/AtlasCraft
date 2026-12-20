@@ -48,7 +48,11 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.elevationSource
+import com.ryaneid.atlascraft.nativev2.domain.hasPartialMappedLakeArea
+import com.ryaneid.atlascraft.nativev2.domain.mappedLakeAreaSource
 import com.ryaneid.atlascraft.nativev2.domain.normalize
+import com.ryaneid.atlascraft.nativev2.domain.riverLengthSource
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -281,9 +285,20 @@ fun GeographyDetails(
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         feature.collection?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                         feature.fact?.let { Text(it) }
-                        feature.lengthKm?.let { Text("Reference length ${format.format(it)} km • 2024 World Factbook") }
-                        feature.elevationM?.let { Text("Elevation ${format.format(it)} m") }
-                        feature.mappedAreaKm2?.let { Text("Approximate mapped area ${format.format(it)} km²") }
+                        feature.lengthKm?.let {
+                            Text("Reference length " + format.format(it) + " km")
+                            Text(riverLengthSource, style = MaterialTheme.typography.bodySmall)
+                        }
+                        feature.elevationM?.let {
+                            Text("Reference elevation " + format.format(it) + " m")
+                            Text(feature.elevationSource, style = MaterialTheme.typography.bodySmall)
+                        }
+                        feature.mappedAreaKm2?.let {
+                            val label = if (feature.hasPartialMappedLakeArea) "Approximate mapped area (one part)"
+                                else "Approximate mapped area"
+                            Text(label + " " + format.format(it) + " km²")
+                            Text(feature.mappedLakeAreaSource, style = MaterialTheme.typography.bodySmall)
+                        }
                         Text(if (feature.maps.first().path.isNotBlank()) "Map: generalized outline for study, not an exact boundary."
                             else "Map: representative point, not a full outline.")
                         Text("Source: $source", style = MaterialTheme.typography.bodySmall)

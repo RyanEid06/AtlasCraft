@@ -113,6 +113,8 @@ class BackupStoreTest {
             val payload = JSONObject(envelope.getString("payload")).apply {
                 remove("exportedAt")
                 remove("schema")
+                val oldTables = getJSONObject("tables")
+                oldTables.keys().asSequence().filter { it.startsWith("legacy_import_") }.toList().forEach(oldTables::remove)
             }
             val evidence = payload.getJSONObject("tables").getJSONObject("skill_review")
             assertEquals("questionMode", evidence.getJSONArray("fields").remove(10))
@@ -190,7 +192,7 @@ class BackupStoreTest {
             val preview = reader.preview(bytes.inputStream())
             assertEquals(days, preview.roundCount)
             assertEquals(sets, preview.setCount)
-            assertEquals(9, preview.schema)
+            assertEquals(10, preview.schema)
             assertEquals(days * attemptsPerDay, preview.attempts)
             assertTrue(reader.restore(preview))
             assertEquals(days, target.practice().history().first().size)

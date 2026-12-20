@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "dataSources": [
+    {
+      "file": "ne_50m_admin_0_countries.geojson",
+      "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson",
+      "publication": "Natural Earth vector v5.1.2 tag",
+      "datasetAuthors": "Tom Patterson, Nathaniel Vaughn Kelso and contributors",
+      "terms": "https://www.naturalearthdata.com/about/terms-of-use/",
+      "treatment": "Projected and rounded; see row/geometry notes.",
+      "credit": "Made with Natural Earth (optional)."
+    },
+    {
+      "file": "ne_50m_populated_places_simple.geojson",
+      "sha256": "8e70756b39fae9bcdc1e332bfc510c024c5edd3a13203ffd20092ee37b61d978",
+      "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_populated_places_simple.geojson",
+      "publication": "Natural Earth vector v5.1.2 tag",
+      "datasetAuthors": "Tom Patterson, Nathaniel Vaughn Kelso and contributors",
+      "terms": "https://www.naturalearthdata.com/about/terms-of-use/",
+      "treatment": "Projected and rounded; see row/geometry notes.",
+      "credit": "Made with Natural Earth (optional)."
+    }
+  ],
+  "boundaryPolicy": "https://www.naturalearthdata.com/about/disputed-boundaries-policy/",
+  "d3GeoVersion": "3.1.2",
+  "transforms": {
+    "projection": "Natural Earth 1",
+    "worldCentralMeridian": 0,
+    "pacificCentralMeridian": 165,
+    "scale": 182.78964407016807,
+    "origin": [
+      500,
+      260
+    ],
+    "preclip": "d3 geoProjection antimeridian",
+    "postclip": "none; renderer viewport",
+    "precision": 0.12,
+    "coordinateDigits": 2
+  },
+  "geometry": {
+    "contexts": [
+      44,
+      228
+    ],
+    "rows": [
+      197,
+      14
+    ],
+    "markerOverrides": {
+      "World": [
+        "SB"
+      ],
+      "Pacific": [
+        "SB"
+      ]
+    },
+    "markerCounts": [
+      47,
+      11
+    ],
+    "mapSha256": "ace8b699fa4f9a85207eca82af759580c651c7db8decb1272db64772cab97543",
+    "worldAntarctica": "Separate pinned Natural Earth Antarctica-context asset in MapCatalog",
+    "pacificContext": "non-quiz countries and non-roster polygons in same projection",
+    "treatment": {
+      "AUS": "Australia proper uses the AU roster ID",
+      "IOA": "Context only",
+      "ATC": "Context only",
+      "TWN": "TW",
+      "KOS": "XK",
+      "PSX": "PS"
+    },
+    "kiribatiAnchor": "Nearest licensed Tarawa polygon to the pinned Tarawa populated place; point guaranteed inside the coarse polygon, near the historical marker and not on distant Kiritimati.",
+    "frames": "Derived from local projected bounds; North America includes mainland Alaska; Europe frames European Russia."
+  }
+}

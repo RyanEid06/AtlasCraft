@@ -5,6 +5,26 @@ const assets = new URL('../app/src/main/assets/', import.meta.url);
 const read = (name) => JSON.parse(readFileSync(new URL(name, assets), 'utf8'));
 const countries = read('countries.json');
 const map = read('reference-map.json');
+const mapSource=read('reference-map-provenance.json');
+assert.equal(mapSource.schemaVersion,1);
+const packagedMap=readFileSync(new URL('reference-map.json',assets),'utf8').replaceAll('\r\n','\n');
+assert.equal(createHash('sha256').update(packagedMap).digest('hex'),mapSource.geometry.mapSha256);
+assert.equal(mapSource.dataSources.length,2);
+const expectedMapInputs = {
+  'ne_50m_admin_0_countries.geojson':'3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb',
+  'ne_50m_populated_places_simple.geojson':'8e70756b39fae9bcdc1e332bfc510c024c5edd3a13203ffd20092ee37b61d978',
+};
+assert.deepEqual(Object.fromEntries(mapSource.dataSources.map(source=>[source.file,source.sha256])),expectedMapInputs);
+assert(mapSource.dataSources.every(source=>source.terms==='https://www.naturalearthdata.com/about/terms-of-use/' &&
+  source.url===`https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/${source.file}`));
+assert.deepEqual(map.markerOverrides, {World:['SB'],Pacific:['SB']});
+assert.deepEqual(mapSource.geometry.markerOverrides,map.markerOverrides);
+assert.deepEqual(map.projections.map((s,i)=>s.countries.filter(c=>!c[1]||c[4]<15||
+  map.markerOverrides[i?'Pacific':'World'].includes(c[0])).length),[47,11]);
+assert.deepEqual(map.projections.map(s=>s.context.length),mapSource.geometry.contexts);
+assert.equal(Object.keys(map.frames).length,28);
+assert(map.projections.every(s=>s.countries.every(c=>c[1]&&/^[MLZ0-9., +\-]+$/.test(c[1])&&
+  [c[2],c[3],c[4]].every(Number.isFinite)&&c[4]>=0)));
 const geo = read('geography.json');
 const alternate = read('alternate-capitals.json');
 const roles = read('capital-roles.json');

@@ -8,6 +8,9 @@ import com.ryaneid.atlascraft.nativev2.data.LocalPreferences
 import com.ryaneid.atlascraft.nativev2.data.MapCatalog
 import com.ryaneid.atlascraft.nativev2.data.GeographyCatalog
 import com.ryaneid.atlascraft.nativev2.data.BackupStore
+import com.ryaneid.atlascraft.nativev2.data.ProgressExport
+import com.ryaneid.atlascraft.nativev2.data.LegacyImportStore
+import kotlinx.coroutines.flow.first
 import com.ryaneid.atlascraft.nativev2.data.atlasMigrations
 
 class AtlasApplication : Application() {
@@ -22,4 +25,6 @@ class AtlasApplication : Application() {
     val learning get() = database.learning()
     val practice get() = database.practice()
     val backup by lazy { BackupStore(database, preferences::backupProfile, preferences::restoreProfile) }
+    internal val legacyImportStore by lazy { LegacyImportStore(database) }
+    internal val progressExport by lazy { ProgressExport(database, assets, cacheDir) { preferences.profile.first().name } }
 }

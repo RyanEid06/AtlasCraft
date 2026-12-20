@@ -9,6 +9,7 @@ data class PracticeReference(
     val outlines: Set<String> = emptySet(),
     val year: Int = 2023,
     val features: List<GeographyFeature> = emptyList(),
+    val hasBundledWdi: Boolean = false,
 )
 
 internal data class CapitalPairResult(
@@ -70,8 +71,28 @@ internal fun advancedQuestion(
             else -> facts.population?.toDouble()
         }
     }
-    fun countriesWithDifferentValues(): List<Country> =
-        others.filter { value(it) != null && value(it) != value(country) }.distinctBy(::value)
+    // Density is displayed to one decimal place. Do not score a hidden order.
+    fun comparableValue(item: Country): Any? = value(item)?.let {
+        if (mode == PracticeMode.RANK_DENSITY) formatter.format(it) else it
+    }
+    fun countriesWithDifferentValues(): List<Country> {
+        val target = comparableValue(country)
+        return others.filter { comparableValue(it)?.let { displayed -> displayed != target } == true }
+            .distinctBy(::comparableValue)
+    }
+    fun evidence(items: List<Country>): List<NumericFactOperand> {
+        // The audited bundle uses 2023 WDI inputs. Don't assign that edition to later or alternate data.
+        if (!reference.hasBundledWdi || reference.year != 2023) return emptyList()
+        val source = when (mode) {
+            PracticeMode.AREA, PracticeMode.RANK_AREA -> wdiLand2023
+            PracticeMode.RANK_DENSITY -> wdiDerivedDensity2023
+            else -> wdiPopulation2023
+        }
+        return items.mapNotNull { item ->
+            value(item)?.let { NumericFactOperand(item.code, item.name, it, formatter.format(it), source) }
+        }
+    }
+
     return when (mode) {
         PracticeMode.SILHOUETTE -> {
             if (country.code !in reference.outlines) return null
@@ -95,11 +116,12 @@ internal fun advancedQuestion(
                 val correct = if (current > opponent) "Higher" else "Lower"
                 question("Is ${country.name}’s ${reference.year} population higher or lower than ${other.name}’s?",
                     listOf(PracticeChoice("Higher", "Higher"), PracticeChoice("Lower", "Lower")), correct, "$correct · $detail", skill)
-                    .copy(studyPeerCode = other.code)
+                    .copy(studyPeerCode = other.code, numericFacts = evidence(listOf(country, other)))
             } else {
                 val greater = if (current > opponent) country else other
                 question("Which country had the greater $comparable in ${reference.year}?",
                     choices(listOf(country, other).shuffled(random)), greater.code, "${greater.name} · $detail", skill)
+                    .copy(numericFacts = evidence(listOf(country, other)))
             }
         }
         PracticeMode.RANK_POPULATION, PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY -> {
@@ -114,6 +136,7 @@ internal fun advancedQuestion(
             question("Order these countries from highest to lowest $metric in ${reference.year}.",
                 choices(ranked.shuffled(random)), ranked.joinToString("|") { it.code },
                 ranked.joinToString(" → ") { "${it.name} (${formatter.format(requireNotNull(value(it)))})" }, skill)
+                .copy(numericFacts = evidence(ranked))
         }
         PracticeMode.MATCH_CAPITALS -> {
             val matched = (listOf(country) + others).distinctBy { normalize(it.capital) }.take(3)
@@ -125,7 +148,7 @@ internal fun advancedQuestion(
         PracticeMode.ESTIMATE_POPULATION -> {
             val estimate = populations[country.code]?.population ?: return null
             question("Estimate ${country.name}’s ${reference.year} population. Answers within 10% count.",
-                emptyList(), estimate.toString(), formatter.format(estimate), "population", tolerance = estimate * 0.1)
+                emptyList(), estimate.toString(), formatter.format(estimate), "population", tolerance = estimate * 0.1).copy(numericFacts = evidence(listOf(country)))
         }
         else -> null
     }

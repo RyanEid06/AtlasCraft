@@ -18,30 +18,35 @@ internal fun studyFact(id: String): String {
     return canonical.substringBeforeLast('.') + "." + fact
 }
 
+/** Canonical prerequisites used for gating and teaching. Null denotes a damaged question. */
+internal fun requiredFacts(q: PracticeQuestion): Set<String>? {
+    if (q.mode == PracticeMode.MYSTERY) {
+        val code = q.target?.code ?: return null
+        return setOf("country.$code.continent", "country.$code.subregion", "country.$code.capital")
+    }
+    return buildSet {
+        add(studyFact(q.skillId))
+        val attribute = studyFact(q.skillId).substringAfterLast('.')
+        when (q.mode) {
+            PracticeMode.FIND_CAPITAL, PracticeMode.FLAG_ON_MAP -> add("country.${q.subjectId}.location")
+            PracticeMode.HIGHER_LOWER -> add("country.${q.studyPeerCode ?: return null}.population")
+            PracticeMode.POPULATION, PracticeMode.AREA, PracticeMode.RANK_POPULATION,
+            PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY, PracticeMode.MATCH_CAPITALS ->
+                q.choices.forEach { add("country.${it.value}.$attribute") }
+            PracticeMode.COMPARE_ELEVATION, PracticeMode.RANK_ELEVATION, PracticeMode.RANK_RIVER_LENGTH ->
+                q.choices.forEach { add("feature.${it.value}.$attribute") }
+            else -> Unit
+        }
+    }
+}
+
 internal class StudiedFacts(introductions: Collection<String>) {
     private val facts = exposedSkills(introductions.toList(), emptySet()).mapTo(hashSetOf(), ::studyFact)
 
     operator fun contains(skill: String): Boolean = studyFact(skill) in facts
 
-    fun allows(q: PracticeQuestion): Boolean {
-        if (q.mode == PracticeMode.MYSTERY) {
-            val prefix = "country." + (q.target?.code ?: return false) + "."
-            return listOf("continent", "subregion", "capital").all { prefix + it in this }
-        }
-        if (q.skillId !in this) return false
-        return when (q.mode) {
-            PracticeMode.FIND_CAPITAL, PracticeMode.FLAG_ON_MAP -> "country." + q.subjectId + ".location" in this
-            PracticeMode.HIGHER_LOWER -> q.studyPeerCode?.let { "country.$it.population" in this } == true
-            PracticeMode.POPULATION, PracticeMode.AREA, PracticeMode.RANK_POPULATION,
-            PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY, PracticeMode.MATCH_CAPITALS -> {
-                val fact = studyFact(q.skillId).substringAfterLast('.')
-                q.choices.all { "country.${it.value}.$fact" in this }
-            }
-            PracticeMode.COMPARE_ELEVATION, PracticeMode.RANK_ELEVATION, PracticeMode.RANK_RIVER_LENGTH -> {
-                val fact = studyFact(q.skillId).substringAfterLast('.')
-                q.choices.all { "feature.${it.value}.$fact" in this }
-            }
-            else -> true
-        }
-    }
+    fun missingFacts(question: PracticeQuestion): Set<String>? =
+        requiredFacts(question)?.filterNotTo(linkedSetOf()) { it in this }
+
+    fun allows(question: PracticeQuestion): Boolean = missingFacts(question)?.isEmpty() == true
 }

@@ -79,6 +79,19 @@ class MapGeometryTest {
     }
 
     @Test
+    fun explicitlyMarkedIslandsRetainRealAreaAndUseTheSharedHitPath() {
+        val island = MapPolygon.fromReferencePath("M10,10L15,10L15,14L10,14Z")
+        val original = MapCountry("SB", island, MapPoint(12f, 12f), 20f)
+        val marked = original.copy(forceMarker = true)
+        val near = MapPoint(9.9f, 12f)
+        assertFalse(original.hasDot)
+        assertTrue(marked.hasDot && marked.needsRing)
+        assertEquals(20f, marked.area, 0f)
+        assertNull(MapScene(listOf(original), emptyList()).hit(near, 3f, setOf("SB")))
+        assertEquals("SB", MapScene(listOf(marked), emptyList()).hit(near, 3f, setOf("SB")))
+    }
+
+    @Test
     fun visibleNearbyMarkerPrecedesLandAndRespectsScope() {
         val land = MapPolygon.fromReferencePath("M0,0L20,0L20,20L0,20Z")
         val scene = MapScene(listOf(

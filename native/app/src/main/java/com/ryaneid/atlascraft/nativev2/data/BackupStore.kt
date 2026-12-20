@@ -25,10 +25,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val backupTables = listOf(
+private val historicNativeBackupTables = listOf(
     "skill_introduction", "capital_attempt", "practice_set", "practice_session", "practice_attempt",
     "skill_progress", "skill_review", "daily_assignment", "daily_reward",
 )
+private val backupTables = historicNativeBackupTables + legacyImportTables
 private const val maximumBytes = 24 * 1024 * 1024
 private const val maxExpandedBytes = 48 * 1024 * 1024
 private const val compactThreshold = 8 * 1024 * 1024
@@ -116,9 +117,13 @@ class BackupStore(
         val content = JSONObject(payload.toString(Charsets.UTF_8))
         val profile = decodeProfile(content.getJSONObject("profile"))
         val tables = content.getJSONObject("tables")
-        require(tables.keys().asSequence().toSet() == backupTables.toSet()) { "Unexpected backup tables." }
+        val schema = content.optInt("schema", -1).takeIf { it > 0 }
+        val incomingTables = tables.keys().asSequence().toSet()
+        val oldLayout = incomingTables == historicNativeBackupTables.toSet() && (schema ?: 0) < 10
+        require(oldLayout || incomingTables == backupTables.toSet()) { "Unexpected backup tables." }
         val db = database.openHelper.readableDatabase
         val parsed = backupTables.associateWith { table ->
+            if (oldLayout && table in legacyImportTables) return@associateWith emptyList()
             val encoded = tables.getJSONObject(table)
             val columns = db.columns(table)
             val fields = encoded.getJSONArray("fields")
@@ -130,6 +135,7 @@ class BackupStore(
                 "The backup database layout is incompatible."
             }
             val rows = encoded.getJSONArray("rows")
+            legacyImportBackupLimits[table]?.let { require(rows.length() <= it) { "Too many legacy history rows." } }
             List(rows.length()) { position ->
                 val row = rows.getJSONArray(position)
                 require(row.length() == storedColumns.size) { "Incomplete backup row." }
@@ -149,11 +155,12 @@ class BackupStore(
         require(parsed.getValue("practice_session").count { it.getAsLong("endedAt") == null && it.getAsInteger("shelved") == 0 } <= 1) {
             "The backup has multiple active rounds."
         }
-        BackupPreview(profile, parsed.getValue("practice_session").size,
+        verifyLegacyBackupRelations(parsed)
+        BackupPreview(profile, parsed.getValue("practice_session").size + parsed.getValue("legacy_import_session").size,
             parsed.getValue("practice_set").count { it.getAsInteger("archived") == 0 },
-            content.optLong("exportedAt", -1).takeIf { it >= 0 },
-            content.optInt("schema", -1).takeIf { it > 0 }, formatVersion,
-            parsed.getValue("practice_attempt").size + parsed.getValue("capital_attempt").size, parsed)
+            content.optLong("exportedAt", -1).takeIf { it >= 0 }, schema, formatVersion,
+            parsed.getValue("practice_attempt").size + parsed.getValue("capital_attempt").size +
+                parsed.getValue("legacy_import_attempt").size, parsed)
     }
 
     suspend fun restore(backup: BackupPreview): Boolean = withContext(Dispatchers.IO) {
@@ -227,6 +234,10 @@ private fun ContentValues.putChecked(column: Column, value: Any) {
 }
 
 private fun validate(table: String, row: ContentValues) {
+    if (table in legacyImportTables) {
+        validateLegacyBackupRow(table, row)
+        return
+    }
     when (table) {
         "practice_set", "practice_session" -> {
             require(PracticeMode.entries.any { it.name == row.getAsString("mode") })

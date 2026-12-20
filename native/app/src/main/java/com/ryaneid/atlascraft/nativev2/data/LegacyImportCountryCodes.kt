@@ -1,0 +1,23 @@
+package com.ryaneid.atlascraft.nativev2.data
+
+// Generated from the 195 rows in src/data/countries.ts (legacy numeric ISO to alpha-2).
+private val legacyNumericCodes = sequenceOf(
+    "012=DZ 024=AO 204=BJ 072=BW 854=BF 108=BI 132=CV 120=CM 140=CF 148=TD 174=KM 178=CG 180=CD 384=CI 262=DJ",
+    "818=EG 226=GQ 232=ER 748=SZ 231=ET 266=GA 270=GM 288=GH 324=GN 624=GW 404=KE 426=LS 430=LR 434=LY 450=MG",
+    "454=MW 466=ML 478=MR 480=MU 504=MA 508=MZ 516=NA 562=NE 566=NG 646=RW 678=ST 686=SN 690=SC 694=SL 706=SO",
+    "710=ZA 728=SS 729=SD 834=TZ 768=TG 788=TN 800=UG 894=ZM 716=ZW 004=AF 051=AM 031=AZ 048=BH 050=BD 064=BT",
+    "096=BN 116=KH 156=CN 196=CY 268=GE 356=IN 360=ID 364=IR 368=IQ 376=IL 392=JP 400=JO 398=KZ 414=KW 417=KG",
+    "418=LA 422=LB 458=MY 462=MV 496=MN 104=MM 524=NP 408=KP 512=OM 586=PK 275=PS 608=PH 634=QA 682=SA 702=SG",
+    "410=KR 144=LK 760=SY 762=TJ 764=TH 626=TL 792=TR 795=TM 784=AE 860=UZ 704=VN 887=YE 008=AL 020=AD 040=AT",
+    "112=BY 056=BE 070=BA 100=BG 191=HR 203=CZ 208=DK 233=EE 246=FI 250=FR 276=DE 300=GR 348=HU 352=IS 372=IE",
+    "380=IT 428=LV 438=LI 440=LT 442=LU 470=MT 498=MD 492=MC 499=ME 528=NL 807=MK 578=NO 616=PL 620=PT 642=RO",
+    "643=RU 674=SM 688=RS 703=SK 705=SI 724=ES 752=SE 756=CH 804=UA 826=GB 336=VA 028=AG 044=BS 052=BB 084=BZ",
+    "124=CA 188=CR 192=CU 212=DM 214=DO 222=SV 308=GD 320=GT 332=HT 340=HN 388=JM 484=MX 558=NI 591=PA 659=KN",
+    "662=LC 670=VC 780=TT 840=US 032=AR 068=BO 076=BR 152=CL 170=CO 218=EC 328=GY 600=PY 604=PE 740=SR 858=UY",
+    "862=VE 036=AU 242=FJ 296=KI 584=MH 583=FM 520=NR 554=NZ 585=PW 598=PG 882=WS 090=SB 776=TO 798=TV 548=VU",
+).flatMap { it.split(' ').asSequence() }.associate { it.substringBefore('=') to it.substringAfter('=') }
+
+internal fun isKnownLegacyCode(code: String?): Boolean = code != null && code in legacyNumericCodes.values
+
+internal fun legacyCountryCode(numericIso: String?, nativeCodes: Set<String>): String? =
+    legacyNumericCodes[numericIso]?.takeIf(nativeCodes::contains)

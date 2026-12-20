@@ -69,13 +69,12 @@ class HybridNavigationTest {
         // An unfinished round takes precedence on Home; the same track remains
         // reachable from Progress without changing or clearing the test user's data.
         val home = automation.rootInActiveWindow
-        val continueLearning = home?.find("Continue learning", clickable = true)
+        val continueLearning = home?.find("Start learning", clickable = true)
+            ?: home?.find("Continue learning", clickable = true)
         if (continueLearning != null) {
             click(continueLearning)
         } else {
             click(await("Progress", clickable = true))
-            await("Open mastery map")
-            click(await("Open mastery map", clickable = true))
             click(await("Learning paths", clickable = true))
         }
         await("Learning track: World")
@@ -111,6 +110,26 @@ class HybridNavigationTest {
                 packageManager.setComponentEnabledSetting(renderer, original, PackageManager.DONT_KILL_APP)
             }
         }
+    }
+
+    @Test
+    fun practiceSearchIsVisibleAndPrioritizesRiverLength() = launched {
+        click(await("Practice", clickable = true))
+        enterPracticeSearch("river length")
+        await("Estimate river length", excludeEditable = true)
+        await("Rank river lengths", excludeEditable = true)
+        click(await("Clear search", clickable = true))
+        await("Search practice")
+    }
+
+    private fun enterPracticeSearch(query: String) {
+        val label = await("Search practice")
+        val search = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
+            ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+            ?: error("No editable Practice search")
+        assertTrue(search.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query)
+        }))
     }
 
     private fun setAtlasQuery(query: String) {

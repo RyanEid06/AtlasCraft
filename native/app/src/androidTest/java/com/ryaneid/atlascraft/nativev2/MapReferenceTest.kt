@@ -7,6 +7,7 @@ import com.ryaneid.atlascraft.nativev2.domain.MapPoint
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,7 +23,7 @@ class MapReferenceTest {
             .bufferedReader().use { JSONArray(it.readText()) }
         val scenes = listOf(geometry.world, geometry.pacific)
         val expectedDots = listOf(47, 11)
-        val expectedBackdrop = listOf(45, 24)
+        val expectedBackdrop = listOf(45, 228)
         scenes.forEachIndexed { index, scene ->
             val ids = scene.countries.map { it.code }.toSet()
             val targets = fixture.getJSONArray(index)
@@ -30,7 +31,10 @@ class MapReferenceTest {
             assertEquals(expectedDots[index], scene.countries.count { it.hasDot })
             assertEquals(expectedBackdrop[index], scene.context.size)
             assertTrue(scene.countries.single { it.code == "TV" }.needsRing)
-            assertNull(scene.countries.single { it.code == "TV" }.polygon)
+            assertNotNull(scene.countries.single { it.code == "TV" }.polygon)
+            val solomonIslands = scene.countries.single { it.code == "SB" }
+            assertTrue(solomonIslands.area >= 15f && solomonIslands.hasDot)
+            assertEquals("SB", scene.hit(solomonIslands.anchor, 0.04f, ids))
             for (position in 0 until targets.length()) {
                 val row = targets.getJSONArray(position)
                 val code = row.getString(0)
@@ -39,6 +43,9 @@ class MapReferenceTest {
             }
         }
         val oceania = setOf("r:Oceania|Polynesia", "r:Oceania|Melanesia")
+        val mainlandAlaska = MapPoint(114.46f, 60f)
+        assertTrue(geometry.frame(setOf("c:North America")).encloses(mainlandAlaska))
+        assertTrue(geometry.frame(setOf("r:North America|Northern America")).encloses(mainlandAlaska))
         val antarcticInterior = MapPoint(500f, 512.7f)
         assertTrue(geometry.frame(emptySet()).encloses(antarcticInterior))
         assertTrue(geometry.world.context.last().contains(antarcticInterior))
