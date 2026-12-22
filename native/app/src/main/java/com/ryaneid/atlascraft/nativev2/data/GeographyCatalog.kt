@@ -211,7 +211,7 @@ class GeographyCatalog(private val assets: AssetManager) {
                 },
             ))
         }
-        val outlineRows = listOf("sourced-feature-outlines.json", "waterfall-outlines-odbl.json").flatMap { file ->
+        val outlineRows = listOf("sourced-feature-outlines.json", "waterfall-outlines-odbl.json", "volcanic-rims-odbl.json").flatMap { file ->
             assets.open(file).bufferedReader().use { reader ->
                 val rows = JSONArray(reader.readText())
                 List(rows.length(), rows::getJSONObject)
@@ -233,23 +233,24 @@ class GeographyCatalog(private val assets: AssetManager) {
             require(maps.none { it.path.isNotBlank() }) { "A new outline must not replace existing geometry: $id" }
             val source = row.getString("source")
             val kind = row.getString("kind")
-            require(kind in setOf("isolated-coast", "topographic-contours", "mapped-waterfall"))
+            require(kind in setOf("isolated-coast", "topographic-contours", "mapped-waterfall", "mapped-volcanic-rim"))
             require(source.startsWith("https://") && row.getString("sourceSha256").matches(Regex("[a-f0-9]{64}")))
             val contours = kind == "topographic-contours"
             val waterfall = kind == "mapped-waterfall"
+            val volcanicRim = kind == "mapped-volcanic-rim"
             return copy(
                 maps = maps.mapIndexed { index, original ->
                     val projection = projections.getJSONObject(index)
                     val frame = projection.traceFrame()
                     val path = projection.getString("path")
                     require(frame.width > 0 && frame.height > 0 && path.startsWith("M") &&
-                        (if (waterfall) 'L' in path else path.endsWith("Z")))
+                        (if (waterfall || volcanicRim) 'L' in path else path.endsWith("Z")))
                     val studyPoint = projection.optJSONArray("studyPoint")?.let {
                         require(it.length() == 2)
                         MapPoint(it.getDouble(0).toFloat(), it.getDouble(1).toFloat())
                     }
                     original.copy(frame = frame, path = path, studyPoint = studyPoint,
-                        sourcedTopographicContours = contours, sourcedWaterfall = waterfall,
+                        sourcedTopographicContours = contours, sourcedWaterfall = waterfall, sourcedVolcanicRim = volcanicRim,
                         localWaterPath = projection.textOrNull("contextPath").takeIf { waterfall },
                         isolatedSourceCoast = kind == "isolated-coast")
                 },

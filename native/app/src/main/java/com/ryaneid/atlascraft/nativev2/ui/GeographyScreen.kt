@@ -575,7 +575,7 @@ internal fun GeographyDetails(
                                 Text("Open summit reference (internet)")
                             }
                         }
-                        if (localShape.sourcedWaterfall) feature.sourcedOutline?.source?.let { url ->
+                        if (localShape.requiresOsmAttribution) feature.sourcedOutline?.source?.let { url ->
                             TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
                                 Text("Open map data license (internet)")
                             }

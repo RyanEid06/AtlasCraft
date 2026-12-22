@@ -12,7 +12,7 @@ internal class RiverTrace(
     val anchor: MapPoint,
     val bounds: MapFrame? = null,
     val category: String? = null,
-    val sourcedWaterfall: Boolean = false,
+    val requiresOsmAttribution: Boolean = false,
 ) {
     private val area by lazy { if (path.trimEnd().endsWith('Z')) MapPolygon.fromReferencePath(path.trimEnd()) else null }
     private val segments by lazy {

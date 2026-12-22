@@ -48,10 +48,10 @@ extent. None of the existing 3D data is touched.
 Regenerate both packaged projections without storing complete input datasets:
 
     node native/tools/project-sourced-coasts.mjs INPUT.geojson JEJU-COAST.json
-    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json native/sources/feature-outlines/geonames/mountain-peaks-*.json
+    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/rainier-volcano-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json native/sources/feature-outlines/geonames/mountain-peaks-*.json
 
 Use a shell with glob expansion, or pass the sorted GNIS JSON paths explicitly.
-The main asset contains 30 unique outlines reused by 31 IDs. A point-only
+The main asset contains 31 unique outlines reused by 32 IDs. A point-only
 lesson remains labeled that way until its reusable geometry is qualified.
 The CI audit verifies nested, non-crossing source contours, both projections,
 one-to-one source receipts, and the positions of separately sourced markers.

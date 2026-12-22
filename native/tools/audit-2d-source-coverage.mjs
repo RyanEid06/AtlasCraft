@@ -57,7 +57,7 @@ for (const variant of variants) {
 assert.deepEqual(base.map(chart=>chart.shapes), [197, 14], 'Country outline regression')
 const sources=new URL('../sources/feature-outlines/', import.meta.url)
 const sourceFiles=[
-  'hallasan-contours-wgs84.json', 'snowdon-contours-wgs84.json',
+  'hallasan-contours-wgs84.json', 'snowdon-contours-wgs84.json', 'rainier-volcano-contours-wgs84.json',
   ...['gnis','geonames'].flatMap(dir=>readdirSync(new URL(dir+'/',sources))
     .filter(file=>file.endsWith('.json')).sort().map(file=>dir+'/'+file)),
 ]
@@ -119,11 +119,30 @@ for (const row of waterfallMaps) {
 const eligibleWaterfalls=read('curated-landforms.json').filter(f=>f.category==='Waterfalls')
 assert(eligibleWaterfalls.every(f=>waterfallMaps.some(row=>row.id===f.id)), 'A Waterfalls lesson is missing its geometry')
 
+const volcanicSourceBytes=readFileSync(new URL('../sources/volcanic-rims/volcanic-rims-wgs84.json',import.meta.url))
+const volcanicSource=JSON.parse(volcanicSourceBytes)
+const volcanicMaps=read('volcanic-rims-odbl.json')
+assert.equal(volcanicSource.license,'ODbL-1.0')
+assert.equal(volcanicMaps.length,volcanicSource.rows.length)
+for(const row of volcanicMaps){
+  const raw=volcanicSource.rows.find(source=>source.id===row.id)
+  assert(raw && /^[a-f0-9]{64}$/.test(raw.sourceSha256))
+  assert.equal(row.sourceSha256,createHash('sha256').update(volcanicSourceBytes).digest('hex'))
+  assert.equal(row.kind,'mapped-volcanic-rim')
+  assert(!overlayIds.has(row.id), 'Volcanic rim already has a different local source overlay')
+  assert.equal(row.maps.length,2)
+  assert(row.maps.every(m=>m.bounds.length===4 && m.bounds.every(Number.isFinite) && hasTrace(m.path) &&
+    m.path.match(/M/g).length===raw.lines.length && (m.path.match(/Z/g)?.length??0)===raw.lines.filter(s=>s.closed).length))
+  for(const l of raw.lines) if(l.closed) validateRing(l.points)
+}
+const playableVolcanoes=read('curated-landforms.json').filter(f=>f.category==='Volcanoes')
+assert(playableVolcanoes.every(f=>overlayIds.has(f.id)||volcanicMaps.some(row=>row.id===f.id)),
+  'A playable volcano has no qualified local shape')
 const localContours = read('summit-contours.json').length
 const wallIds = read('mutianyu-traces-odbl.json').ids
 console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), volcanicRimIds:volcanicMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))

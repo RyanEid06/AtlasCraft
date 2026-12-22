@@ -64,7 +64,8 @@ class SourcedOutlineTest {
         val gnis = "https://edits.nationalmap.gov/"
         val geoNames = "https://www.geonames.org/"
         val qualifiedPeaks = atlas.values.filter { peak ->
-            peak.sourcedOutline?.referenceSource?.let { it.startsWith(gnis) || it.startsWith(geoNames) } == true
+            peak.category == "Mountain peaks" &&
+                peak.sourcedOutline?.referenceSource?.let { it.startsWith(gnis) || it.startsWith(geoNames) } == true
         }
         assertEquals(23, qualifiedPeaks.count { it.sourcedOutline?.referenceSource.orEmpty().startsWith(gnis) })
         assertEquals(4, qualifiedPeaks.count { it.sourcedOutline?.referenceSource.orEmpty().startsWith(geoNames) })
@@ -120,5 +121,24 @@ class SourcedOutlineTest {
         assertTrue(niagara.hasRegionalRelief)
         assertTrue(niagara.maps.all { it.localWaterPath?.contains('Z') == true })
         assertTrue(atlas.getValue("heritage-509").maps.all { it.path.isBlank() })
+    }
+
+    @Test fun coreVolcanoLessonsUseSourcedRimsOrTerrainWithoutMergingTheRainierPeak() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val rimCounts = mapOf("volcano-211020" to (1 to 1), "volcano-332010" to (3 to 1), "volcano-321050" to (1 to 0))
+        for ((id, count) in rimCounts) {
+            val volcano = atlas.getValue(id)
+            assertEquals("Volcanoes", volcano.category)
+            assertTrue(volcano.maps.all { it.sourcedVolcanicRim && it.requiresOsmAttribution })
+            assertTrue(volcano.maps.all { it.path.count { it == 'M' } == count.first })
+            assertTrue(volcano.maps.all { it.path.count { it == 'Z' } == count.second })
+            assertTrue(volcano.maps.all { !it.sectionIsFrame && it.studyPoint == null })
+        }
+        val rainier = atlas.getValue("volcano-321030")
+        assertEquals("Volcanoes", rainier.category)
+        assertTrue(rainier.maps.all { it.sourcedTopographicContours && !it.sectionIsFrame && it.path.count { c -> c == 'Z' } == 3 })
+        assertEquals("Mountain peaks", atlas.getValue("mountain-peaks-1159106339").category)
+        assertNotEquals(rainier.id, atlas.getValue("mountain-peaks-1159106339").id)
     }
 }

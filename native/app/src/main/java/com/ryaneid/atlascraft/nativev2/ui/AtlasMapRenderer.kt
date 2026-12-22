@@ -220,6 +220,7 @@ internal fun ReferenceMap(
                         overlay?.datedIce != null -> "Summit, elevation contours, 2018 and 2024 ice extents, and 3D section frame"
                         overlay?.localWaterIsIce == true -> "Summit, elevation contours, historical glacier outlines and 3D section frame"
                         overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
+                        overlay?.sourcedVolcanicRim == true -> "Mapped volcanic rim"
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
@@ -446,10 +447,14 @@ internal fun ReferenceMap(
                         val blue = if (dark) Color(0xFF86D6F1) else Color(0xFF126A91)
                         fill(blue.copy(alpha = if (overlay?.sourcedWaterfall == true) .30f else .45f))
                         target.drawPath(water, paint)
-                        outline(colors.waterCasing, 3.dp.toPx() / scale)
-                        target.drawPath(water, paint)
-                        outline(blue, 1.7.dp.toPx() / scale)
-                        target.drawPath(water, paint)
+                        // A shared seam between adjacent river areas is not a shoreline.
+                        // Waterfall studies use the real water fill as quiet background.
+                        if (overlay?.sourcedWaterfall != true) {
+                            outline(colors.waterCasing, 3.dp.toPx() / scale)
+                            target.drawPath(water, paint)
+                            outline(blue, 1.7.dp.toPx() / scale)
+                            target.drawPath(water, paint)
+                        }
                     }
                     if (overlay?.sourcedWaterfall == true) drawLocalWater()
                     if (overlay != null) {
@@ -458,15 +463,15 @@ internal fun ReferenceMap(
                             target.drawPath(overlayPath, paint)
                             outline(Color(0xFF075961), 1.35.dp.toPx() / scale)
                             target.drawPath(overlayPath, paint)
-                        } else if ((overlay.sectionContours || overlay.mappedCliff) && overlayPath != null) {
+                        } else if ((overlay.sectionContours || overlay.mappedCliff || overlay.sourcedVolcanicRim) && overlayPath != null) {
                             outline(colors.waterCasing, 2.2.dp.toPx() / scale)
                             target.drawPath(overlayPath, paint)
-                            val contourColor = if (overlay.sourcedTopographicContours) when (outlineCategory) {
+                            val contourColor = if (overlay.sourcedTopographicContours || overlay.sourcedVolcanicRim) when (outlineCategory) {
                                 "Mountain peaks" -> if (dark) Color(0xFFE2C4F5) else atlasCategoryColor(outlineCategory)
                                 "Volcanoes" -> if (dark) Color(0xFFFFB8A7) else atlasCategoryColor(outlineCategory)
                                 else -> colors.terrainFocus
                             } else colors.terrainFocus
-                            val stroke = if (overlay.mappedCliff) 2.1.dp else if (overlay.sourcedTopographicContours) 1.55.dp else 1.3.dp
+                            val stroke = if (overlay.mappedCliff) 2.1.dp else if (overlay.sourcedTopographicContours || overlay.sourcedVolcanicRim) 1.55.dp else 1.3.dp
                             outline(contourColor, stroke.toPx() / scale)
                             target.drawPath(overlayPath, paint)
                         } else if (waterOverlay || terrainOverlay) {
@@ -602,13 +607,13 @@ internal fun ReferenceMap(
                 }
             }
         }
-        val osmTraces = remember(rivers) { rivers.filter { it.sourcedWaterfall } }
+        val osmTraces = remember(rivers) { rivers.filter { it.requiresOsmAttribution } }
         val frameWithTraces = measuredSize.takeIf { osmTraces.isNotEmpty() && it.width > 0 && it.height > 0 }
             ?.let { frame(it.width, it.height) }
-        val showsWaterfallData = overlay?.sourcedWaterfall == true || locations.any { it.shape.sourcedWaterfall } ||
+        val showsOsmData = overlay?.requiresOsmAttribution == true || locations.any { it.shape.requiresOsmAttribution } ||
             (frameWithTraces != null && (atlasTraceLayer == null || showAtlasTraces(atlasTraceLayer, frameWithTraces.width, worldWidth)) &&
                 osmTraces.any { trace -> trace.bounds?.let { frameWithTraces.overlaps(it, 0f) } == true })
-        if (showsWaterfallData) {
+        if (showsOsmData) {
             Text("© OpenStreetMap contributors · ODbL",
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
