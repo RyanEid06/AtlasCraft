@@ -144,7 +144,10 @@ const playableVolcanoes=read('curated-landforms.json').filter(f=>f.category==='V
 assert(playableVolcanoes.every(f=>overlayIds.has(f.id)||volcanicMaps.some(row=>row.id===f.id)),
   'A playable volcano has no qualified local shape')
 const parkSource=new Map()
-for(const name of ['protected-areas-wgs84.json','protected-areas-wave-2-wgs84.json']){
+for(const name of [
+  'protected-areas-wgs84.json','protected-areas-wave-2-wgs84.json',
+  'protected-areas-wave-3-wgs84.json','protected-areas-refined-wgs84.json',
+]){
   const bytes=readFileSync(new URL('../sources/heritage-boundaries/'+name,import.meta.url))
   const data=JSON.parse(bytes)
   const digest=createHash('sha256').update(bytes).digest('hex')

@@ -36,10 +36,19 @@ Iguacu National Park (distinct from the Argentine park), Garajonay, Gros
 Morne and Uluru-Kata Tjuta. The Sundarbans did not contain the catalog
 reference; three other candidates failed the simplification-displacement
 check. Their separate held records and source receipt hashes are in the
-second WGS84 cohort.
+second WGS84 cohort. The third cohort adds fourteen mapped areas.
+Ujung Kulon's relation has a node with a polygon-outer role and was held
+rather than repaired or guessed; Virgin Komi Forests excludes the catalog
+reference in the available relation and was likewise held.
+
+Olympic, Pirin and Great Smoky Mountains now qualify in an independent
+refined cohort. The extractor's optional --refine uses tighter tolerances
+without changing the displacement bound for each tolerance or admitting
+more than 5,000 vertices per area. The Sundarbans still fails the anchor
+check. Earlier cohort paths remain unchanged.
 
 Use the extractor's optional --receipts with the matching complete raw source
 snapshots to reproduce the second cohort. The compact committed inputs below
 reproduce both Android charts without Python or network:
 
-    node native/tools/project-osm-protected-areas.mjs native/sources/heritage-boundaries/protected-areas-wgs84.json native/sources/heritage-boundaries/protected-areas-wave-2-wgs84.json native/app/src/main/assets/heritage-boundaries-odbl.json
+    node native/tools/project-osm-protected-areas.mjs native/sources/heritage-boundaries/protected-areas-wgs84.json native/sources/heritage-boundaries/protected-areas-wave-2-wgs84.json native/sources/heritage-boundaries/protected-areas-wave-3-wgs84.json native/sources/heritage-boundaries/protected-areas-refined-wgs84.json native/app/src/main/assets/heritage-boundaries-odbl.json

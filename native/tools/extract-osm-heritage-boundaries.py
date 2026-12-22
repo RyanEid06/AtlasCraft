@@ -20,7 +20,28 @@ SNAPSHOTS = (
     ("heritage-9", 3308134, 10, "fa4c8d65aae68e764d91b3f9c372ea34cecba84e1810fcdbb64d9813a98d48ea"),
 )
 
-def select_boundary(source, site, relation_id, version, digest):
+def refine_boundary(geometry, anchor, tolerance, refine):
+    # A tighter tolerance preserves more observed geometry. Never relax the
+    # displacement cap or substitute a hull to force a reference to qualify.
+    factors=(1,.5,.25,.125) if refine else (1,)
+    for factor in factors:
+        trial=tolerance*factor
+        shape=geometry.simplify(trial,preserve_topology=True)
+        covers=shape.covers(anchor)
+        if not covers:
+            assert refine, "Generalization lost the catalog location"
+            continue
+        if geometry.boundary.hausdorff_distance(shape.boundary) > trial*1.01:
+            assert refine, "Too much boundary displacement"
+            continue
+        coordinates=polygon_coordinates(shape)
+        if refine and sum(len(ring) for part in coordinates for ring in part)>5000:
+            continue
+        return shape, coordinates, trial
+    raise AssertionError("No source outline within displacement and vertex budgets")
+
+
+def select_boundary(source, site, relation_id, version, digest, refine):
     ident=site["id"]
     data=(source/f"{ident}-{relation_id}.json").read_bytes()
     assert hashlib.sha256(data).hexdigest()==digest, "Source response changed"
@@ -37,10 +58,7 @@ def select_boundary(source, site, relation_id, version, digest):
     degrees=max(east-west,north-south)
     assert 0<degrees<10, "Recheck the intended scope before projecting"
     tolerance=min(.001, max(.00004,degrees/1500))
-    generalized=geometry.simplify(tolerance,preserve_topology=True)
-    assert generalized.covers(anchor), "Generalization lost the catalog location"
-    assert geometry.boundary.hausdorff_distance(generalized.boundary) <= tolerance * 1.01, "Too much boundary displacement"
-    rings=polygon_coordinates(generalized)
+    generalized,rings,tolerance=refine_boundary(geometry,anchor,tolerance,refine)
     return dict(id=ident,name=site["name"],relation=relation_id,version=version,sourceSha256=digest,
         mapSource=f"https://www.openstreetmap.org/relation/{relation_id}",rawSource=f"https://api.openstreetmap.org/api/0.6/relation/{relation_id}/full.json",
         bounds=generalized.bounds,sourceReferenceLonLat=[longitude,latitude],simplificationDegrees=tolerance,
@@ -54,19 +72,23 @@ def main():
     p.add_argument("catalogue",type=Path)
     p.add_argument("output",type=Path)
     p.add_argument("--receipts",type=Path,help="Pinned collection of a different batch of complete OSM relation responses")
+    p.add_argument("--refine",action="store_true",help="Try tighter source tolerances without relaxing the displacement or vertex bounds")
     args=p.parse_args()
     recipes=SNAPSHOTS
     if args.receipts:
         fetched=json.loads(args.receipts.read_text(encoding="utf8"))["available"]
         recipes=[(r["id"],r["relation"],r["version"],r["sourceSha256"]) for r in fetched]
         assert len({r[0] for r in recipes})==len(recipes), "More than one relation for a site"
-        assert all(re.fullmatch(r"heritage-\d+",i) and int(n)>0 and int(v)>0 and                    re.fullmatch(r"[a-f0-9]{64}",sha) for i,n,v,sha in recipes)
+        assert all(
+            re.fullmatch(r"heritage-\d+", i) and int(n)>0 and int(v)>0 and
+            re.fullmatch(r"[a-f0-9]{64}", sha) for i,n,v,sha in recipes
+        )
     atlas={site["id"]:site for site in json.loads(args.catalogue.read_text(encoding="utf8"))["features"]}
     rows=[]
     held=[]
     for ident,relation_id,version,digest in recipes:
         try:
-            row=select_boundary(args.snapshot_directory,atlas[ident],relation_id,version,digest)
+            row=select_boundary(args.snapshot_directory,atlas[ident],relation_id,version,digest,args.refine)
             rows.append(row)
             print("OK",row["id"],row["name"],len(row["geometry"]["coordinates"]))
         except (AssertionError, KeyError, StopIteration, GEOSException) as exc:

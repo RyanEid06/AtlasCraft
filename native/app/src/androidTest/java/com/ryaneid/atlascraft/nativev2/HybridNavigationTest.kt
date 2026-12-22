@@ -70,9 +70,9 @@ class HybridNavigationTest {
         click(await("Learn", clickable = true))
         click(await("Study roadmaps", clickable = true))
         await("Choose a subject")
-        click(reveal("Countries"))
+        clickReady("Countries")
         await("Countries roadmap")
-        click(reveal("Europe"))
+        clickReady("Europe")
         await("Chapters", clickable = true)
         await("Locked · Finish the previous level", clickable = false)
         click(await("List view", clickable = true))
@@ -425,6 +425,20 @@ class HybridNavigationTest {
         val activity = instrumentation.startActivitySync(Intent(instrumentation.targetContext, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try { check() } finally { instrumentation.runOnMainSync { activity.finish() } }
+    }
+
+    private fun clickReady(label: String) {
+        // A Compose transition can invalidate the first clickable node snapshot.
+        // Reacquire the semantic button rather than substituting an unchecked screen tap.
+        reveal(label)
+        repeat(12) {
+            val node = automation.rootInActiveWindow?.find(label, clickable = true)
+            val target = generateSequence(node) { it.parent }.firstOrNull { it.isEnabled && it.isClickable }
+            if (target?.refresh() == true && target.isVisibleToUser &&
+                target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            SystemClock.sleep(150)
+        }
+        error("Could not activate the current accessibility button: " + label)
     }
 
     private fun click(node: AccessibilityNodeInfo) {
