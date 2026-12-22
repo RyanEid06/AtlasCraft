@@ -153,8 +153,58 @@ add(naturalEarth('ne_50m_lakes'), {}, {
   category: 'Lakes and reservoirs',
   metric: feature => ({ mappedAreaKm2: rounded(geoArea(feature) * 6371.0088 ** 2) }),
 })
+// Keep the map's official feature ID and generalized geometry. Only the outdated figure is revised.
+const reviewedPeakElevations = new Map([
+  ["1159106281", { elevationM: 4199, source: "https://www.usgs.gov/geology-and-ecology-of-national-parks/grand-teton-national-park" }],
+  ["1159106239", { elevationM: 3286, source: "https://www.usgs.gov/volcanoes/mount-baker/" }],
+  ["1159106313", { elevationM: 4421, source: "https://www.nps.gov/seki/planyourvisit/whitney.htm" }],
+  ["1159106277", { elevationM: 4317, source: "https://www.usgs.gov/volcanoes/mount-shasta" }],
+  ["1159105985", { elevationM: 4634, source: "https://www.sac-cas.ch/en/huts-and-tours/sac-route-portal/pointe-dufour-539/alpinism/" }],
+  ["1159105929", { elevationM: 4478, source: "https://www.sac-cas.ch/en/huts-and-tours/sac-route-portal/monte-cervino-1138/alpinism/" }],
+  ["1159106287", { elevationM: 3426, source: "https://www.usgs.gov/volcanoes/mount-hood/" }],
+  ["1159105299", { elevationM: 5109, source: "https://ugandawildlife.org/national-parks/rwenzori-mountains/" }],
+  ["1159105297", { elevationM: 5199, source: "https://kws.go.ke/park/mt-kenya-national-park/" }],
+  ["1159106339", { elevationM: 4392, source: "https://www.nps.gov/mora/faqs.htm" }],
+  ['1159106753', {
+    elevationM: 2228, // Geoscience Australia, highest mountain on the mainland.
+    source: "https://www.ga.gov.au/scientific-topics/national-location-information/geography/largest-longest-highest",
+  }],
+  ['1159107539', {
+    elevationM: 4884, // USGS glacier atlas for Irian Jaya / Indonesian New Guinea.
+    source: "https://pubs.usgs.gov/pp/p1386h/indonesia/indonesia.html",
+  }],
+  ['1159105953', {
+    elevationM: 5642, // Highest (west) summit referenced by NASA Earth Observatory in 2002.
+    source: "https://science.nasa.gov/earth/earth-observatory/mt-elbrus-caucasus-range-2941/",
+  }],
+  ['1159105413', {
+    elevationM: 4892, // 2004 GPS elevation published by Gildea and Splettstoesser (USGS, 2007).
+    source: "https://doi.org/10.3133/ofr20071047SRP069",
+  }],
+  ['1159105269', {
+    elevationM: 4167, // Morocco's forest agency, published regional geography (2024).
+    source: "https://anef.gov.ma/documents/publications/eies-padidzof-fev-2024-final.pdf#page=118",
+  }],
+  ['1159106297', {
+    elevationM: 6190, // USGS / NOAA 2015 GPS survey: 20,310 feet, converted to whole metres.
+    source: "https://www.usgs.gov/news/national-news-release/new-elevation-nations-highest-peak",
+  }],
+  ['1159105949', {
+    elevationM: 4807, // IGN’s 4,807.47 m measurement on 17 September 2026, rounded; snow/ice vary.
+    source: "https://geodesie.ign.fr/actualites/premiere-mesure-de-la-pesanteur-au-sommet-du-mont-blanc",
+  }],
+  ['1159108719', {
+    elevationM: 6961, // Official 6,960.8 m, rounded to the whole-metre catalog unit.
+    source: "https://www.ign.gob.ar/Novedades/NuevaAlturaAconcagua",
+  }],
+  ['1159107729', {
+    elevationM: 3724,
+    source: "https://www.otago.ac.nz/surveying/research/geodetic/aoraki2013-surveying-the-height-of-aoraki-mt-cook",
+  }],
+])
 add(naturalEarth('ne_10m_geography_regions_elevation_points'), { mountain: 'Mountain peaks' }, {
-  metric: ({ properties: p }) => Number.isFinite(p.elevation) && p.elevation > 0 ? { elevationM: p.elevation } : {},
+  metric: ({ properties: p }) => reviewedPeakElevations.get(String(p.ne_id)) ??
+    (Number.isFinite(p.elevation) && p.elevation > 0 ? { elevationM: p.elevation } : {}),
 })
 add(naturalEarth('ne_10m_geography_regions_polys'), {
   'range/mtn': 'Mountain ranges', island: 'Islands', 'island group': 'Islands',

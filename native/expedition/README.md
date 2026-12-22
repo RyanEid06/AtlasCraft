@@ -10,6 +10,24 @@ The asset pack is generated; do not commit cached imports, PCKs, AARs, APKs, or 
 
 ### Android launch boundary
 
+Once the engine loop starts, the Activity reapplies Godot's Android window
+policy to keep its surface clear of system bars and cutouts. It reuses the
+engine's inset handling instead of adding a nested listener. No authored scene
+coordinates or cameras change.
+
+For Android graphics QA, capture a full screenshot in portrait and landscape,
+with both gesture and three-button navigation. Check that the top controls and
+footer clear the bars and that dragging still tracks the finger. On the verified
+emulator serial, inspect the expedition SurfaceView layer in
+`dumpsys SurfaceFlinger` (active buffer and destination bounds) alongside
+`dumpsys window` (app bounds and insets). The `430×820` Godot design size is
+not the Android buffer size: `canvas_items` scales the design to the window.
+The Android buffer size alone does not prove the 3D subviewport's render size;
+that requires separate engine viewport telemetry or a GPU capture. For terrain
+fallback, repeat matching routes and orbits on the hardware and software GPU
+backends and record the actual GL renderer and visible geometry, not just FPS
+or successful Activity startup.
+
 The Android host checks that the renderer Activity resolves, then reads only the
 pack's four magic bytes when the player taps a 3D entry. A missing, unreadable,
 or wrong-format pack or a failed Activity launch leaves the player on the offline
@@ -50,3 +68,11 @@ node native/tools/audit-catalog.mjs
 The packed terrain SHA-256 is `f5105185e394781c0760e8cc44f6da313e1d572d88112f68a19af6501039df5d`.
 The factual volcano overlay is reference-only at closer zoom; it does not replace
 the featured quiz bank or imply a volcano's current activity.
+
+### Optional measured regional terrain
+
+Galápagos and Yellowstone use sampled NOAA ETOPO 2022 relief; Hawaiʻi Island uses sampled USGS 3DEP land elevation. The measured tiles reuse existing geographic feature IDs, with declared vertical exaggeration. Regional surface color uses the NASA Earth Observatory Blue Marble July 2004 composite, not live weather. Land-only Hawaiʻi deliberately keeps the bathymetric fallback for offshore volcanoes. All unrelated coordinates keep the shared offline terrain path. Hagia Sophia retains the existing source credit in SOURCES.md; the local asset repair removes overlapping fascia faces and consolidates constant material colors without replacing the landmark geometry.
+
+The measured tile land vertex colors received a bounded exposure adjustment for mobile readability. `python native/tools/grade-measured-relief.py path/to/original-tiles path/to/staging` reproduces it from ungraded assets. It preserves hue direction and does not alter geometry, coordinates, marker elevation, or sea-level/bathymetry colors. It is a presentation adjustment, not a change to the scientific source data.
+
+For bays and gulfs whose default region shows almost no coast, the renderer chooses the smallest of the bounded regional windows that shows a recognizable amount of real shoreline. Other sites keep their existing framing. Named pin labels use the existing location names. For the 113 negative-elevation volcano references derived from the bundled Smithsonian GVP snapshot, the regional preview shows the sampled ETOPO seafloor as a cutaway and labels it coarse terrain, not a surveyed cone. This does not state current activity. IDs, launch routes and measured land-tile selection stay unchanged.

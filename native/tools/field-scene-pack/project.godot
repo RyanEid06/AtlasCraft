@@ -1,0 +1,7 @@
+config_version=5
+
+[application]
+config/name="AtlasCraft field scene packer"
+
+[compression]
+formats/zstd/compression_level=19

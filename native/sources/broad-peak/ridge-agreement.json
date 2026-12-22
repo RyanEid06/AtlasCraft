@@ -1,0 +1,59 @@
+{
+  "south sector": {
+    "bounds": [
+      76.558,
+      35.81,
+      76.575,
+      35.816
+    ],
+    "NASA": {
+      "lon": 76.5658333,
+      "lat": 35.8136111,
+      "heightSampleM": 7998.0
+    },
+    "COP": {
+      "lon": 76.5655556,
+      "lat": 35.8130556,
+      "heightSampleM": 7987.6
+    },
+    "maxOffsetM": 67
+  },
+  "middle sector": {
+    "bounds": [
+      76.558,
+      35.818,
+      76.574,
+      35.823
+    ],
+    "NASA": {
+      "lon": 76.5647222,
+      "lat": 35.8205556,
+      "heightSampleM": 7889.0
+    },
+    "COP": {
+      "lon": 76.5644444,
+      "lat": 35.8205556,
+      "heightSampleM": 8050.5
+    },
+    "maxOffsetM": 25
+  },
+  "north sector": {
+    "bounds": [
+      76.556,
+      35.827,
+      76.574,
+      35.84
+    ],
+    "NASA": {
+      "lon": 76.5563889,
+      "lat": 35.8319444,
+      "heightSampleM": 7393.0
+    },
+    "COP": {
+      "lon": 76.5561111,
+      "lat": 35.8322222,
+      "heightSampleM": 7383.7
+    },
+    "maxOffsetM": 40
+  }
+}

@@ -1,11 +1,32 @@
 package com.ryaneid.atlascraft.nativev2.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapRenderDetailTest {
+    @Test fun mappedStudyTrailIsOnlyShownInItsFocusedField() {
+        val shape = GeographyShape(MapPoint(1f,1f), MapFrame(0f,0f,2f,2f), "M0,0L1,1",
+            sectionIsFrame = true, studyPoint = MapPoint(1f,1f), localTrailPath = "M0,1L1,1M1.1,1L2,1")
+        assertTrue(shape.usesLocalMappedTrail(true))
+        assertFalse(shape.usesLocalMappedTrail(false))
+        assertFalse(shape.copy(localTrailPath = null).usesLocalMappedTrail(true))
+        assertFalse(shape.copy(localTrailPath = " ").usesLocalMappedTrail(true))
+        assertFalse(shape.copy(sectionIsFrame = false).usesLocalMappedTrail(true))
+    }
+
+    @Test fun sourceBorderOnlyReplacesTheGeneralizedBaseInItsLocalField() {
+        val shape = GeographyShape(MapPoint(1f,1f), MapFrame(0f,0f,2f,2f), "M0,0L1,1",
+            sectionIsFrame = true, studyPoint = MapPoint(1f,1f), localBorderPath = "M0,1L2,1")
+        assertTrue(shape.usesLocalSourceBorder(true))
+        assertFalse(shape.usesLocalSourceBorder(false))
+        assertFalse(shape.copy(localBorderPath = null).usesLocalSourceBorder(true))
+        assertFalse(shape.copy(localBorderPath = " ").usesLocalSourceBorder(true))
+        assertFalse(shape.copy(sectionIsFrame = false).usesLocalSourceBorder(true))
+    }
+
     @Test fun picksOnlySubpixelDetailAndNeverSimplifiesDeepZoom() {
         assertEquals(0.25f, mapRenderTolerance(2.4f))
         assertEquals(0.12f, mapRenderTolerance(5f))

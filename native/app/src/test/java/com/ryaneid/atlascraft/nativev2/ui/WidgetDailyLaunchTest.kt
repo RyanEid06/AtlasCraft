@@ -14,9 +14,10 @@ class WidgetDailyLaunchTest {
         assertEquals(WidgetDailyLaunch.ShowDaily, widgetDailyLaunch(true, true, false, "old", null))
     }
 
-    @Test fun resumesAnExistingRoundWithoutStartingOrReplacingAnother() {
+    @Test fun resumesMatchingRoundWithoutOpeningOrReplacingAnother() {
         assertEquals(WidgetDailyLaunch.ResumeStored, widgetDailyLaunch(true, false, false, "puzzle", null))
-        assertEquals(WidgetDailyLaunch.ResumeActive, widgetDailyLaunch(true, false, false, "puzzle", "ordinary"))
-        assertEquals(WidgetDailyLaunch.ResumeActive, widgetDailyLaunch(false, false, false, null, "ordinary"))
+        assertEquals(WidgetDailyLaunch.ResumeActive, widgetDailyLaunch(true, false, false, "puzzle", "puzzle"))
+        assertEquals(WidgetDailyLaunch.ShowDaily, widgetDailyLaunch(true, false, false, "puzzle", "ordinary"))
+        assertEquals(WidgetDailyLaunch.Wait, widgetDailyLaunch(false, false, false, null, "ordinary"))
     }
 }

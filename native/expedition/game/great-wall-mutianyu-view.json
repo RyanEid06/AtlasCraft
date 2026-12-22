@@ -1,0 +1,49 @@
+{
+  "name": "Mutianyu: Towers 8\u201310",
+  "illustrative": true,
+  "source_terrain": {
+    "14/13496/6176.png": {
+      "url": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/13496/6176.png",
+      "sha256": "c38484456bd79c4661678a552c646bb1cc37d34e224fba0e02dc6659221e28a0"
+    },
+    "14/13497/6176.png": {
+      "url": "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/14/13497/6176.png",
+      "sha256": "08d124c00eb7ce67c2ab10cd639147a49e339fff3752e8fb3a33215e0ea78b87"
+    }
+  },
+  "bounds": [
+    116.5606535,
+    40.433199200000004,
+    116.5647341,
+    40.4373192
+  ],
+  "towers": [
+    {
+      "name": "Tower 8",
+      "position": [
+        0.78123,
+        1.16403,
+        1.14337
+      ],
+      "osmWay": 539306245
+    },
+    {
+      "name": "Tower 9",
+      "position": [
+        -0.20494,
+        1.24622,
+        0.31214
+      ],
+      "osmWay": 539306248
+    },
+    {
+      "name": "Tower 10",
+      "position": [
+        -0.66053,
+        1.74944,
+        -1.09936
+      ],
+      "osmWay": 539306257
+    }
+  ]
+}

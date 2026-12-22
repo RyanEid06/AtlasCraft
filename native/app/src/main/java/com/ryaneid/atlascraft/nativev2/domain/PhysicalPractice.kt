@@ -4,7 +4,30 @@ import kotlin.random.Random
 import kotlin.math.roundToLong
 import java.text.NumberFormat
 
-data class GeographyShape(val anchor: MapPoint, val frame: MapFrame, val path: String)
+data class GeographyShape(
+    val anchor: MapPoint,
+    val frame: MapFrame,
+    val path: String,
+    val sectionPath: String? = null,
+    val overview: GeographyShape? = null,
+    val studyPoint: MapPoint? = null,
+    val sectionIsFrame: Boolean = false,
+    val historicalIce: Boolean = false,
+    val mappedCliff: Boolean = false,
+    val massifContours: Boolean = false,
+    val datedIce: DatedIceOutlines? = null,
+    val localWaterPath: String? = null,
+    val localWaterIsIce: Boolean = false,
+    val localBorderPath: String? = null,
+    val localTrailPath: String? = null,
+) {
+    fun usesLocalSourceBorder(localGeometry: Boolean): Boolean =
+        localGeometry && localFieldOverlay && !localBorderPath.isNullOrBlank()
+    fun usesLocalMappedTrail(localGeometry: Boolean): Boolean =
+        localGeometry && sectionContours && !localTrailPath.isNullOrBlank()
+    val sectionContours: Boolean get() = sectionIsFrame && (studyPoint != null || massifContours) && !historicalIce && !mappedCliff
+    val localFieldOverlay: Boolean get() = historicalIce || sectionContours || mappedCliff
+}
 
 data class GeographyFeature(
     val id: String, val name: String, val category: String, val region: String?,
@@ -17,6 +40,26 @@ data class GeographyFeature(
     val coordinateSource: String? = null,
     val hasRegionalRelief: Boolean = false,
     val catalogOnly: Boolean = false,
+    val localMapCredit: String? = null,
+    val summitContoursMetres: List<Int> = emptyList(),
+    val summitContourCredit: String? = null,
+    val fieldSection: GeographyFieldSection? = null,
+)
+
+data class DatedIceOutlines(val earlierPath: String, val laterPath: String)
+
+data class FieldReference(val summary: String, val credit: String, val url: String, val label: String)
+
+data class GeographyFieldSection(
+    val title: String,
+    val localLegend: String,
+    val factsCaption: String,
+    val sourceLabel: String,
+    val source: String,
+    val credit: String,
+    val maps: List<GeographyShape>,
+    val supportingReference: FieldReference? = null,
+    val measuredGrid: Boolean = false,
 )
 
 data class PracticeLocation(val value: String, val label: String, val shape: GeographyShape)
@@ -39,6 +82,11 @@ val physicalModes = setOf(PracticeMode.FIND_RIVER, PracticeMode.FIND_LAKE, Pract
     PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER,
     PracticeMode.FIND_VOLCANO, PracticeMode.FIND_WATERFALL) + metricModes.keys
 
+// Four existing offline places, not a new or synthetic polar boundary source.
+internal val polarStudyIds = setOf(
+    "polar-regions-1159320335", "oceans-1159115017", "oceans-1159115037", "islands-1159104263",
+)
+
 fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMode? = when (attribute) {
     "identity" -> if (feature.category == "Wonders") PracticeMode.IDENTIFY_WONDER else PracticeMode.IDENTIFY_FEATURE
     "place" -> PracticeMode.WONDER_LOCATION
@@ -60,12 +108,8 @@ fun featureReviewMode(feature: GeographyFeature, attribute: String): PracticeMod
     else -> null
 }
 
-internal fun physicalQuestions(
-    matches: List<GeographyFeature>, config: PracticeConfig, random: Random, targetIds: Set<String> = emptySet(),
-    countries: List<Country> = emptyList(), eligibleSkills: Set<String>? = null, studied: StudiedFacts? = null,
-): List<PracticeQuestion> {
-    val metric = metricModes[config.mode]
-    val categories = if (metric != null) setOf(metric.category) else when (config.mode) {
+private fun physicalCategories(mode: PracticeMode, explicitBank: Boolean): Set<String> =
+    metricModes[mode]?.let { setOf(it.category) } ?: when (mode) {
         PracticeMode.FIND_RIVER -> setOf("Rivers")
         PracticeMode.FIND_LAKE -> setOf("Lakes and reservoirs")
         PracticeMode.FIND_PEAK -> setOf("Mountain peaks")
@@ -73,10 +117,39 @@ internal fun physicalQuestions(
         PracticeMode.FIND_VOLCANO -> setOf("Volcanoes")
         PracticeMode.FIND_WATERFALL -> setOf("Waterfalls")
         PracticeMode.WONDER_LOCATION, PracticeMode.IDENTIFY_WONDER -> setOf("Wonders")
-        else -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Mountain ranges", "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls")
+        PracticeMode.IDENTIFY_FEATURE -> setOf("Rivers", "Lakes and reservoirs", "Mountain peaks", "Mountain ranges",
+            "Islands", "Deserts", "Seas", "Volcanoes", "Waterfalls") +
+            if (explicitBank) setOf("Oceans", "Bays and gulfs", "Straits and channels", "Peninsulas and capes", "Polar regions")
+            else emptySet()
+        else -> emptySet()
     }
+
+private fun GeographyFeature.belongsToPractice(mode: PracticeMode, categories: Set<String>): Boolean =
+    !catalogOnly && category in categories &&
+        (mode != PracticeMode.RANK_ELEVATION || collection == "The 14 eight-thousanders")
+
+/** The custom item picker must not offer a place the selected modes cannot ask about. */
+internal fun practiceFeatureChoices(
+    features: List<GeographyFeature>, modes: Set<PracticeMode>, explicitBank: Boolean,
+): List<GeographyFeature> {
+    val categoriesByMode = modes.associateWith { physicalCategories(it, explicitBank) }
+    return features.filter { feature ->
+        categoriesByMode.any { (mode, categories) ->
+            feature.belongsToPractice(mode, categories) &&
+                (metricModes[mode]?.let { it.read(feature) != null } ?: true)
+        }
+    }
+}
+
+internal fun physicalQuestions(
+    matches: List<GeographyFeature>, config: PracticeConfig, random: Random, targetIds: Set<String> = emptySet(),
+    countries: List<Country> = emptyList(), eligibleSkills: Set<String>? = null, studied: StudiedFacts? = null,
+    coveredTargets: Set<String>? = null,
+): List<PracticeQuestion> {
+    val metric = metricModes[config.mode]
+    val categories = physicalCategories(config.mode, config.countryCodes.isNotEmpty() || targetIds.isNotEmpty())
     val bank = matches.filter {
-        !it.catalogOnly && it.category in categories && (config.mode != PracticeMode.RANK_ELEVATION || it.collection == "The 14 eight-thousanders")
+        it.belongsToPractice(config.mode, categories)
     }
     val count = config.questionCount ?: bank.size
     val identify = config.mode in setOf(PracticeMode.IDENTIFY_FEATURE, PracticeMode.IDENTIFY_WONDER)
@@ -86,15 +159,17 @@ internal fun physicalQuestions(
         PracticeMode.COMPARE_ELEVATION -> "elevationComparison"
         else -> metric?.attribute ?: if (identify) "identity" else "location"
     }
-    val regions = if (config.scopes.isEmpty()) null else buildSet<String> {
+    val regions = if (config.scopes.isEmpty() || coveredTargets != null) null else buildSet<String> {
         config.scopes.mapTo(this) { normalize(it.substringAfter(':').substringAfterLast('|')) }
         practicePool(countries, config.copy(countryCodes = emptySet())).mapTo(this) { normalize(it.name) }
     }
-    val metricPeers = if (studied == null || metric == null) bank
-        else bank.filter { "feature.${it.id}.${metric.attribute}" in studied }
+    val metricBank = if (coveredTargets == null) bank else bank.filter { it.id in coveredTargets }
+    val metricPeers = if (studied == null || metric == null) metricBank
+        else metricBank.filter { "feature.${it.id}.${metric.attribute}" in studied }
     return bank.filter {
         (studied == null || "feature.${it.id}.$attribute" in studied) &&
             (targetIds.isEmpty() || it.id in targetIds) &&
+            (coveredTargets == null || it.id in coveredTargets) &&
             (config.countryCodes.isEmpty() || it.id in config.countryCodes) &&
             (regions == null || listOfNotNull(it.region, it.continent).any { region -> normalize(region) in regions }) &&
             (eligibleSkills == null || "feature.${it.id}.$attribute" in eligibleSkills)
@@ -107,7 +182,11 @@ internal fun physicalQuestions(
             val choices = (alternatives + place).shuffled(random).map { PracticeChoice(it, it) }
             return@mapNotNull PracticeQuestion(config.mode, null, "Where is ${target.name}?", choices, place, place, skillId = id)
         }
-        val otherNames = bank.asSequence().filter { it.category == target.category && normalize(it.name) != normalize(target.name) }
+        val peers = if (identify && target.category == "Polar regions") {
+            bank.asSequence().filter { it.id in polarStudyIds }
+        } else bank.asSequence().filter { it.category == target.category }
+        val otherNames = peers.filter { normalize(it.name) != normalize(target.name) }
+            .sortedByDescending { coveredTargets == null || it.id in coveredTargets }
             .distinctBy { normalize(it.name) }.toList()
         val options = if (identify) otherNames.shuffled(random).take(config.difficulty.choices - 1) else {
             val anchor = target.maps.first().anchor

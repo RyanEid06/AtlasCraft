@@ -1,17 +1,39 @@
 # AtlasCraft for Android
 
-AtlasCraft 2.3.1 Hybrid uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
+New to the project? Start with the [native code map](CODE_MAP.md). The [review checklist](FOLLOW_THROUGH.md) and [verification ledger](VERIFICATION.md) distinguish tested features from open release gates.
+
+AtlasCraft's native Android app uses `com.ryaneid.atlascraft.nativev2` so it can be installed alongside the legacy app. Open this directory in Android Studio or run the existing Gradle wrapper from the repository root with JDK 21 and the installed Android SDK 36 and Build Tools 36.
 
 ```powershell
 .\android\gradlew.bat -p native :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest
 ```
 
-## Hybrid navigation
 
-- **Home** resumes learning and keeps the featured Daily Puzzle separate from optional practice.
-- **Atlas** has a map and searchable country and feature results. Use the map region control to change scope and **Map layers** for collections, **Geography directory** for the full catalog, or **3D expeditions** for authored scenes. Geography details and existing country guides still open the original renderer; mapped reference points may instead open regional terrain.
-- **Practice** keeps all 42 ordinary modes, with subject filters, saved sets, and paused rounds. **Progress** keeps mastery, review, preferences and backup/restore.
-- For UI QA, check day and night themes, portrait and landscape, and a compact display at 200% system font size. Follow the [Hybrid design and validation notes](HYBRID-UX-NOTES.md) for the distinction between source checks, desktop rendering, and Android interaction.
+### Featured places and focused summits
+
+Country profiles open a compact offline showcase rather than starting a generic terrain scene. The five editorial showcases have seven sourced locations each; other countries use up to seven verified catalog suggestions, not a popularity ranking. Byblos, Jeita Grotto, the Cedars of God, Tyre and Cappadocia have offline photographs with file-level credits in the asset notice. A site may have an authored model, a real photo, an Atlas map reference, or fact-only coverage; a regional relief is not a model of the place.
+
+**Mountain peaks → Seven highest peaks** lists the seven highest independent main summits worldwide, with K2 included. Each has a dedicated measured-terrain model; Everest additionally has labeled schematic Nepal and Tibet routes. Route diagrams and terrain exaggeration are for study, not climbing navigation. The 11 earlier authored destination keys and regional scene entry points remain supported.
+
+Run the static expedition and offline summit asset checks before packaging:
+```powershell
+node native/tools/audit-expedition-routes.mjs
+node native/tools/verify-summit-models.mjs
+node native/tools/audit-landmark-showcase.mjs
+node native/tools/audit-hybrid-contrast.mjs
+```
+
+## Navigation and subject rooms
+
+- **Dashboard** starts with **Learn countries** or the featured **Daily Puzzle**. Country study supports both map exploration and progressive rounds by continent or subregion. The Daily Puzzle has its own streak; the optional practice challenges do not affect it.
+- **Learn** and **Practice** show the same fourteen room names, not a global search screen. The rooms are Countries, Flags, Capitals, World Facts, Mountains, Rivers, Lakes, Waterfalls, Oceans & coasts, Deserts, Volcanoes, Polar regions, Wonders & landmarks, and Challenges. Search appears within a room where it helps find a lesson.
+- Choose a continent and then a subregion before opening a lesson. Practice entered from that lesson inherits the same scope. Country, flag, capital and statistics decks use the roster; feature lessons use sourced locations and mapped representative positions. Nearby seas are charted by map area rather than assigned to political boundaries. The Daily Puzzle is still one official activity each day.
+- The source roster treats South America as one subregion. The course adds two clearly labelled study chunks, Northern & western South America and Brazil & Southern Cone, without changing country data or accepted backup scopes. The map fits the actual countries for these chunks rather than falling back to a world view.
+- **Practice** preserves all 42 ordinary modes plus the five daily/review activities. **Round tools** keeps saved sets, paused rounds and the previous mode search. A question's correct answer and required comparison facts must have been studied first; a wrong multiple-choice option can be unfamiliar.
+- **Stats** and **Preferences** keep a stable presentation. Preferences still provides the complete offline **Map reference** utility, including the original geographic catalog and renderer launch routes.
+- Kotlin files under `ui/rooms/` define each syllabus, palette, art and room entry. The screens share quiz generation, study gates, answer grading, persistence, camera and renderer code. Only the Oceans, Deserts and Polar aliases intentionally share the feature identification mode with separate allowed banks.
+
+For UI QA, check day and night, portrait and landscape, and a compact display with 200% system text. See [Android verification](VERIFICATION.md) for the distinction between emulator, physical-device, and retention evidence.
 
 The app bundles a separate country roster and Natural Earth base map. To reproduce the roster from the pinned owner-supplied HTML reference (not its geometry):
 
@@ -29,7 +51,7 @@ The Phase 1 smoke script tests a fresh install in airplane mode on the existing 
 
 Country details use Unicode CLDR 48 language classifications and currencies in use on January 1, 2025, plus geographic time zone identifiers from IANA tzdb 2025b. `geography-NOTICE.txt` and the Unicode license ship with those assets.
 
-Antarctica appears on the World map and in Atlas > Geography directory > Polar regions. The country quiz roster stays at 197. The directory groups audited segments for the same geographic entity while keeping both projected shapes. The six-river learning collection uses rounded lengths from the 2024 World Factbook and keeps those reference values separate from generalized map paths. [World Factbook 2024 archive](https://www.thefactbook.org/fields/major-rivers-by-length-in-km/2024?order=az)
+Antarctica appears on the World map and in Learn > Polar regions. The country quiz roster stays at 197. The directory groups audited segments for the same geographic entity while keeping both projected shapes. The six-river learning collection uses rounded lengths from the 2024 World Factbook and keeps those reference values separate from generalized map paths. [World Factbook 2024 archive](https://www.thefactbook.org/fields/major-rivers-by-length-in-km/2024?order=az)
 
 The curated directory also includes the 14 classic eight-thousanders and 21 wonders in three named collections. Summit position and reference elevation follow the linked summit table. The three wonders collections stay separate. Large sites use representative map markers, including a marker at the traditional Babylon site for the uncertain Hanging Gardens. Rebuild the bundled curriculum with `node native/tools/import-curriculum.mjs`. [UIAA](https://www.theuiaa.org/uiaa-position-on-8000m-peaks/) [Summit data](https://8000ers.com/cms/en/8000ers-mainmenu-205.html) [New Seven Wonders](https://world.new7wonders.com/lisbon-on-07-07-2007/) [New7Wonders of Nature](https://nature.new7wonders.com/wonders/) [Ancient Wonders](https://education.nationalgeographic.org/resource/seven-wonders-ancient-world/)
 
@@ -41,7 +63,7 @@ Native CI runs catalog integrity checks, native JVM tests, Android lint, debug a
 
 ## Curated volcanoes and waterfalls
 
-The dedicated map-identification modes use curated examples. The Atlas also includes the 1,209 entries in the Smithsonian Holocene volcano snapshot: four featured examples and 1,205 catalog-only points revealed at closer zoom. Historical evidence and the last listed eruption are not live activity alerts; a missing year is not a dormant or extinct classification. They use the same World and Pacific projections and original map renderer; no background geography or flag assets are replaced. The project stores source URLs and factual reference points, not third-party pictures, descriptions or map tiles.
+The dedicated map-identification modes use curated examples. The Atlas also includes the 1,209 entries in the Smithsonian Holocene volcano snapshot: four featured examples and 1,205 catalog-only points revealed at closer zoom. Historical evidence and the last listed eruption are not live activity alerts; a missing year is not a dormant or extinct classification. These volcano records use the same World and Pacific projections. The Smithsonian extract bundles source links and factual reference points, not Smithsonian images or descriptions. The separately credited landmark photographs and offline terrain assets have their own source notices.
 
 | Feature | Reference |
 |---|---|

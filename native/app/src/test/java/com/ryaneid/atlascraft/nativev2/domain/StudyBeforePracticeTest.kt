@@ -35,6 +35,18 @@ class StudyBeforePracticeTest {
         assertTrue("Comparison must not rely on a second unstudied population", q.isEmpty())
     }
 
+    @Test fun comparisonDoesNotRepeatTheSameCountryPairInReverseOrder() {
+        val ref = PracticeReference(mapOf(
+            "FR" to CountryStatistics(66_000_000L, 550_000.0, emptyList()),
+            "DE" to CountryStatistics(83_000_000L, 350_000.0, emptyList()),
+        ))
+        val studied = StudiedFacts(setOf("country.FR.population", "country.DE.population"))
+        val q = practiceQuestions(countries, PracticeConfig(PracticeMode.POPULATION), Random(0), ref,
+            studied = studied).single()
+        assertEquals(setOf("FR", "DE"), q.choices.map { it.value }.toSet())
+        assertEquals("DE", q.answer)
+    }
+
     @Test fun aGuidedLessonStillTeachesBeforeTesting() {
         val lesson = dailyContent(DailyKind.LESSON, 501, 1, countries, emptySet(), emptyMap())
         assertEquals(1, lesson.introductions.size)

@@ -1,9 +1,11 @@
 extends Node3D
 
 ## Original, simplified daytime models. Heights from official site operators.
-const BRONZE := Color("#88694f")
+const BRONZE := Color("#665042")
+const IRON_BRACE := Color("#a77e5f")
+const STONE_TRIM := Color("#d9c39b")
 const GLINT := Color("#ba9773")
-const STONE := Color("#c0a681")
+const STONE := Color("#bda581")
 const GOLD := Color("#d4a452")
 const SHADE := Color("#3b3640")
 var surface := SurfaceTool.new()
@@ -69,8 +71,8 @@ func _eiffel() -> void:
             _beam(p,q,thickness,BRONZE)
             if i >= 3:
                 _beam(q,v,thickness*.68,BRONZE)
-                _beam(p,v,thickness*.37,GLINT)
-                _beam(u,q,thickness*.37,BRONZE)
+                _beam(p,v,thickness*.37,IRON_BRACE)
+                _beam(u,q,thickness*.37,IRON_BRACE.darkened(.16))
     for k in 4:
         var a := corners[k]
         var b := corners[(k+1)%4]
@@ -85,6 +87,8 @@ func _eiffel() -> void:
         var span := radii[i]*2.43
         _box(Vector3(0,y[i],0),Vector3(span,.044,span),BRONZE)
         _box(Vector3(0,y[i]+.026,0),Vector3(span*1.025,.011,span*1.025),GLINT)
+        # Diagrammatic platform band: a dark inset makes the three levels countable.
+        _box(Vector3(0,y[i]-.031,0),Vector3(span*.94,.019,span*.94),SHADE)
     _box(Vector3(0,3.02,0),Vector3(.11,.105,.11),BRONZE)
     _beam(Vector3(0,3.06,0),Vector3(0,3.30,0),.019,GLINT)
     _box(Vector3(0,-.044,0),Vector3(2.24,.085,1.85),Color("#87916d"))
@@ -94,26 +98,36 @@ func _elizabeth() -> void:
     var metre := 1.0 / 30.0
     _box(Vector3(0,32.5*metre,0),Vector3(12,65,12)*metre,STONE)
     for y in [8,16,35,51,60,67,75]:
-        _box(Vector3(0,float(y)*metre,0),Vector3(13.2,.8,13.2)*metre,GLINT)
+        _box(Vector3(0,float(y)*metre,0),Vector3(13.2,.8,13.2)*metre,STONE_TRIM)
     _box(Vector3(0,67.8*metre,0),Vector3(11.8,11.1,11.8)*metre,SHADE)
     for x in [-5.5,5.5]:
         for z in [-5.5,5.5]:
-            _box(Vector3(x,36,z)*metre,Vector3(1.1,72,1.1)*metre,GLINT)
+            _box(Vector3(x,36,z)*metre,Vector3(1.1,72,1.1)*metre,STONE_TRIM)
             _cone(Vector3(x,76,z)*metre,7*metre,.97*metre,0,GOLD)
     for i in 4:
         var angle := i * PI * .5
         var face := Basis(Vector3.UP,angle)
+        # Recessed-looking Gothic panel rhythm; proportions are illustrative.
+        for tier in [23.0, 42.0]:
+            for lane in [-2.4, .0, 2.4]:
+                var panel := face * (Vector3(lane,tier,6.01)*metre)
+                _box(panel, Vector3(1.22,4.8,.14)*metre, STONE.darkened(.24),face)
+                var point := panel + Vector3.UP * (2.4 * metre)
+                _beam(point + face * Vector3(-.024,0,.008), point + Vector3.UP * .027, .008, STONE_TRIM)
+                _beam(point + face * Vector3(.024,0,.008), point + Vector3.UP * .027, .008, STONE_TRIM)
         var dial := face * (Vector3(0,61.8,6.34)*metre)
         var disk := face * Basis(Vector3.RIGHT,PI*.5)
         _cone(dial,.55*metre,3.77*metre,3.77*metre,GOLD,36,disk)
-        _cone(dial+face*Vector3(0,0,.014),.45*metre,3.45*metre,3.45*metre,Color("#eee2b4"),36,disk)
+        # Graphic dial border, not a reproduction of the individual tracery.
+        _cone(dial+face*Vector3(0,0,.013),.49*metre,3.56*metre,3.56*metre,SHADE,36,disk)
+        _cone(dial+face*Vector3(0,0,.020),.36*metre,3.29*metre,3.29*metre,Color("#fff4d1"),36,disk)
         for k in 12:
             var a := k*TAU/12.0
-            var p := dial + face * Vector3(sin(a)*.099,cos(a)*.099,.028)
+            var p := dial + face * Vector3(sin(a)*.092,cos(a)*.092,.028)
             _box(p,Vector3(.009,.018,.004),SHADE,face*Basis(Vector3(0,0,1),-a))
         var center := dial + face*Vector3(0,0,.032)
-        _beam(center,center+face*Vector3(-.053,.034,0),.009,SHADE)
-        _beam(center,center+face*Vector3(.074,.047,0),.007,SHADE)
+        _beam(center,center+face*Vector3(-.053,.034,0),.012,SHADE)
+        _beam(center,center+face*Vector3(.074,.047,0),.009,SHADE)
         for k in [-1,1]:
             var p := face * (Vector3(float(k)*2.7,70.8,6.03)*metre)
             _box(p,Vector3(1.02,5.9,.51)*metre,GOLD,face)

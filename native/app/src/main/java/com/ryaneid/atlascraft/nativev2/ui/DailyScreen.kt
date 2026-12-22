@@ -74,13 +74,13 @@ fun DailyScreen(
                 OutlinedButton(onClick = { replay(id) }, enabled = !busy && run?.done != false,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Review this round") }
             }
-            openExtras?.let { TextButton(onClick = it) { Text("Practice challenges") } }
+            openExtras?.let { OutlinedButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) { Text("Practice challenges") } }
             return@Column
         }
         if (run?.done == false && run.row.id != assignment.sessionId) {
             DailyCard { Text("You have a round in progress.") }
             DailyAction("Resume practice", onClick = { resume(null) })
-            TextButton(onClick = shelve, enabled = !busy) { Text("Save it for later") }
+            OutlinedButton(onClick = shelve, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Save it for later") }
             return@Column
         }
         if (assignment.sessionId != null) {
@@ -176,7 +176,7 @@ fun DailyScreen(
                 DailyKind.EXTRAS -> "Start practice"
                 DailyKind.LESSON -> "Start recall"
             }, enabled = !busy, onClick = { start(assignment) })
-            openExtras?.let { TextButton(onClick = it) { Text("Practice challenges") } }
+            openExtras?.let { OutlinedButton(onClick = it, modifier = Modifier.heightIn(min = 48.dp)) { Text("Practice challenges") } }
         }
     }
 }

@@ -1,0 +1,5 @@
+# Aoraki / Mount Cook summit lesson
+
+- Existing peak feature `mountain-peaks-1159107729`, quiz anchor and corrected 3,724 m [University of Otago survey reference](https://www.otago.ac.nz/surveying/research/geodetic/aoraki2013-surveying-the-height-of-aoraki-mt-cook) remain unchanged. The separate regional Southern Alps row and historic Haupapa/Tasman Glacier visit retain their original title, opening camera, controls and measured terrain.
+- The local summit position is the [official NZ Gazetteer feature reference](https://gazetteer.linz.govt.nz/place/7297), not the generalized quiz anchor. Contours 2,600/3,000/3,400 m are closed loops computed from the exact 123,504 shared model triangles. Source mesh, elevation transformation and [LINZ/RGI attribution](SOURCE.md) are identical. The 3D opening uses a different viewing angle and the first marker is labelled to help the learner identify the summit.
+- 2000 ice is historical, while the sampled terrain is a more recent teaching model. Neither the shoreline nor the ice shading is current; the DEM grid height is not a survey measurement.

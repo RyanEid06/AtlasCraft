@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.ryaneid.atlascraft.nativev2.data.GeographyData
 import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.StudiedFacts
+import com.ryaneid.atlascraft.nativev2.ui.rooms.worldfacts.CountryMeasure
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 
@@ -78,10 +79,10 @@ internal fun FocusedStudyScreen(
                     "flag" -> country?.let { "Flag of ${it.name}" }
                     "continent" -> country?.continent?.takeIf(String::isNotBlank)?.let { "Continent: $it" }
                     "subregion" -> country?.subregion?.takeIf(String::isNotBlank)?.let { "Subregion: $it" }
-                    "population" -> stat?.population?.let { "Population: ${formatter.format(it)} (${geography?.year})" }
-                    "area" -> stat?.landKm2?.let { "Land area: ${formatter.format(it)} km² (${geography?.year})" }
-                    "density" -> stat?.landKm2?.takeIf { it > 0 }?.let { area ->
-                        stat.population?.let { "Population density: ${formatter.format(it / area)} people per km² (${geography?.year})" }
+                    "population", "area", "density" -> CountryMeasure.entries.firstOrNull { it.skill == attribute }?.let { topic ->
+                        topic.read(stat)?.let { value ->
+                            topic.label + ": " + formatter.format(value) + " " + topic.unit + " (" + geography?.year + ")"
+                        }
                     }
                     "neighbors" -> stat?.neighbors?.let { codes ->
                         val names = countries.filter { it.code in codes }.map(Country::name)
@@ -96,6 +97,9 @@ internal fun FocusedStudyScreen(
                 }
                 if (name != null) Text(name, style = MaterialTheme.typography.headlineSmall)
                 Text(fact ?: "This fact is not available in the local study view.")
+                if (fact != null && CountryMeasure.entries.any { it.skill == attribute }) {
+                    Text("World Bank, World Development Indicators", style = MaterialTheme.typography.bodySmall)
+                }
                 if (attribute == "flag" && country != null) CountryFlag(country.code, Modifier.size(104.dp, 64.dp), fact)
                 val geometry = map.geometry
                 val needsMap = attribute == "location" || attribute == "identity"

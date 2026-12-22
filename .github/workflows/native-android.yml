@@ -3,7 +3,7 @@ name: AtlasCraft Native Android
 on:
   workflow_dispatch:
   push:
-    branches: [main, native-v2]
+    branches: [main, native-v2, "release-review-*"]
   pull_request:
     paths:
       - native/**
@@ -34,10 +34,15 @@ jobs:
         run: node native/tools/audit-catalog.mjs
       - name: Check Hybrid theme contrast tokens
         run: node native/tools/audit-hybrid-contrast.mjs
+      - name: Verify expedition route and summit asset contracts
+        run: |
+          node native/tools/audit-expedition-routes.mjs
+          node native/tools/verify-summit-models.mjs
+          node native/tools/audit-landmark-showcase.mjs
       - name: Prepare pinned native game renderer
         run: bash native/tools/ci-expedition-runtime.sh
       - name: Build the x86-64 game and offline QA APK
-        run: bash native/tools/ci-gradle.sh -PatlasExpedition=true -PatlasExpeditionAbi=x86_64 :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+        run: bash native/tools/ci-gradle.sh -PatlasExpedition=true -PatlasExpeditionAbi=x86_64 :app:testDebugUnitTest :expedition:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Build the unsigned ARM64 game and check release lint
         run: bash native/tools/ci-gradle.sh -PatlasExpedition=true -PatlasExpeditionAbi=arm64-v8a :app:lintRelease :app:assembleRelease
       - name: Verify the bundled game pack offline
@@ -47,6 +52,35 @@ jobs:
           (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --fixed-fps 60 --quit-after 450 -- --qa) 2>&1 | tee "$RUNNER_TEMP/expedition-smoke.txt"
           if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/expedition-smoke.txt"; then exit 1; fi
           grep -q '^PASS: native game routes' "$RUNNER_TEMP/expedition-smoke.txt"
+      - name: Verify the measured regional terrain and ordinary fallbacks
+        run: |
+          set -euo pipefail
+          pack="$PWD/native/expedition/build/generated/expedition-assets/expedition.pck"
+          script="$PWD/native/tools/verify-measured-relief.gd"
+          (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --script "$script") 2>&1 | tee "$RUNNER_TEMP/measured-relief-smoke.txt"
+          if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/measured-relief-smoke.txt"; then exit 1; fi
+          test "$(grep -c '^PASS measured relief:' "$RUNNER_TEMP/measured-relief-smoke.txt")" -eq 3
+          grep -q '^PASS Offshore and ordinary terrain fallbacks' "$RUNNER_TEMP/measured-relief-smoke.txt"
+      - name: Check named regional views, bays, and submerged terrain
+        run: |
+          set -euo pipefail
+          pack="$PWD/native/expedition/build/generated/expedition-assets/expedition.pck"
+          for check in verify-regional-marker-name verify-bay-context verify-offshore-section verify-dense-regional verify-regional-storage; do
+            script="$PWD/native/tools/$check.gd"
+            (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --script "$script") 2>&1 | tee "$RUNNER_TEMP/$check.log"
+            if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/$check.log"; then exit 1; fi
+          done
+      - name: Verify registered compact measured fields
+        run: |
+          set -euo pipefail
+          pack="$PWD/native/expedition/build/generated/expedition-assets/expedition.pck"
+          script="$PWD/native/tools/verify-measured-grid.gd"
+          (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --script "$script") 2>&1 | tee "$RUNNER_TEMP/measured-grid-smoke.txt"
+          if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/measured-grid-smoke.txt"; then exit 1; fi
+          script="$PWD/native/tools/verify-mapped-trail.gd"
+          (cd "$RUNNER_TEMP"; "$ATLAS_GODOT_4_8" --headless --main-pack "$pack" --script "$script") 2>&1 | tee "$RUNNER_TEMP/mapped-trail-smoke.txt"
+          if grep -Eq 'SCRIPT ERROR|Assertion failed|^ERROR:' "$RUNNER_TEMP/mapped-trail-smoke.txt"; then exit 1; fi
+          grep -q '^PASS Whitney route:' "$RUNNER_TEMP/mapped-trail-smoke.txt"
       - name: Check manifest, package, and debug signature
         run: |
           set -euo pipefail
@@ -55,7 +89,20 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify "$debug"
           for apk in "$debug" "$release"; do
-            test "$(stat -c %s "$apk")" -le 70000000
+            # Keep the owner-approved 150 MB ARM64 cap separate from warnings
+            # and the larger budget for emulator-only x86_64 debug packages.
+            limit=165000000
+            target=85000000
+            if [[ "$apk" == "$release" ]]; then
+              limit=150000000
+              target=70000000
+            fi
+            actual="$(stat -c %s "$apk")"
+            echo "$apk: $actual bytes (preferred target $target, cap $limit)"
+            if [[ "$actual" -gt "$target" ]]; then
+              echo "::notice::$apk exceeds the preferred size target; verify the asset tradeoff."
+            fi
+            test "$actual" -le "$limit"
             unzip -Z1 "$apk" > "$RUNNER_TEMP/atlas-apk-contents"
             grep -Fx assets/expedition.pck "$RUNNER_TEMP/atlas-apk-contents"
             permissions="$("$tools/aapt" dump permissions "$apk")"

@@ -49,9 +49,9 @@ class HybridNavigationTest {
     fun atlasSearchSurvivesReturningThroughHome() = launched {
         setAtlasQuery("Lebanon")
         await("1 country")
-        click(await("Home", clickable = true))
+        click(await("Dashboard", clickable = true))
         await("AtlasCraft")
-        click(await("Atlas", clickable = true))
+        openMapReference()
         await("1 country")
         await("Beirut")
     }
@@ -74,7 +74,7 @@ class HybridNavigationTest {
         if (continueLearning != null) {
             click(continueLearning)
         } else {
-            click(await("Progress", clickable = true))
+            click(await("Stats", clickable = true))
             click(await("Learning paths", clickable = true))
         }
         await("Learning track: World")
@@ -101,7 +101,8 @@ class HybridNavigationTest {
             assertNull("The private renderer is unavailable during this case", packageManager.resolveActivity(launchRenderer, 0))
             setAtlasQuery("Baalbek")
             click(await("Landmarks · Lebanon", excludeEditable = true))
-            await("Back to Geography")
+            await("Back", clickable = true)
+            await("Site details", clickable = true)
             await("Baalbek", excludeEditable = true)
             assertNull(automation.rootInActiveWindow?.find("Explore in 3D"))
             assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
@@ -122,7 +123,223 @@ class HybridNavigationTest {
         await("Search practice")
     }
 
+    @Test
+    fun homeStartsNewCountryStudyInChosenSubregion() = launched {
+        click(await("Learn countries", clickable = true))
+        click(await("Choose continent", clickable = true))
+        click(await("Europe", clickable = true))
+        click(await("Choose subregion", clickable = true))
+        click(await("Northern Europe", clickable = true))
+        reveal("10 countries", clickable = false)
+        click(reveal("Start study round"))
+        await("1 of 10")
+        click(await("Skip", clickable = true))
+        await("2 of 10")
+        click(await("Stop study round", clickable = true))
+        reveal("10 countries", clickable = false)
+        click(reveal("Choose a country"))
+        click(await("Denmark", clickable = true))
+        await("Copenhagen")
+        await("Mark studied", clickable = true)
+    }
+
+    @Test
+    fun explicitCountryPracticeDoesNotSearchRivers() = launched {
+        click(await("Practice", clickable = true))
+        click(await("Countries"))
+        await("Practice countries")
+        await("Find country on map", clickable = true)
+        click(await("More country modes", clickable = true))
+        await("Name highlighted country", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Search practice"))
+        assertNull(automation.rootInActiveWindow?.find("Estimate river length", excludeEditable = true))
+        assertNull(automation.rootInActiveWindow?.find("Capital match", excludeEditable = true))
+    }
+
+    @Test
+    fun lebanonProfileOpensItsShowcaseBeforeTheGenericTerrain() = launched {
+        setAtlasQuery("Lebanon")
+        click(await("Lebanon", excludeEditable = true))
+        click(await("Featured places"))
+        await("7 places")
+        click(await("Byblos"))
+        await("Byblos")
+        await("Stone tower ruins at the entrance to Byblos port, photographed from the waterfront")
+        assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
+    }
+
+    @Test
+    fun lebanonJeitaShowsAnOfflineCavePhotoWithoutGenericTerrain() = launched {
+        setAtlasQuery("Lebanon")
+        click(await("Lebanon", excludeEditable = true))
+        click(await("Featured places"))
+        click(await("Jeita Grotto", clickable = true))
+        await("Illuminated limestone columns and flowstone inside Jeita Grotto")
+        assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
+    }
+
+    @Test
+    fun housesTheHighestPeaksInAnOptInStudySequence() = launched {
+        await("Learn countries", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Seven highest peaks"))
+        click(reveal("Other topics"))
+        click(reveal("Seven highest peaks"))
+        click(reveal("1. Mount Everest"))
+        await("Peak 1 of 7 · 8,848.86 m")
+        if (automation.rootInActiveWindow?.find("Next peak") == null) {
+            click(await("Mark studied", clickable = true))
+        }
+        click(await("Next peak", clickable = true))
+        await("K2")
+        assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+        await("1. Mount Everest")
+        click(await("1. Mount Everest", clickable = true))
+        await("Next peak", clickable = true)
+    }
+
+    @Test
+    fun mountainLearnAndPracticeRoomsStayInTheirSubject() = launched {
+        click(await("Learn", clickable = true))
+        click(await("Mountains", clickable = true))
+        await("Learn mountains")
+        click(await("Explore mountain ranges", clickable = true))
+        await("Back to mountains", clickable = true)
+        click(await("Mountain ranges", clickable = true))
+        await("Seven highest peaks", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Rivers"))
+        assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))
+        click(await("Back to mountains", clickable = true))
+        click(await("Practice mountains", clickable = true))
+        await("Find a mountain peak", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Search practice"))
+        click(await("Find a mountain range", clickable = true))
+        await("Study these mountains", clickable = true)
+        click(reveal("Round options"))
+        // FilterChip exposes its label as a child of the clickable button.
+        click(await("Estimate peak elevation"))
+        assertNull(automation.rootInActiveWindow?.find("Find a river"))
+        assertNull(automation.rootInActiveWindow?.find("Capital match"))
+    }
+
+    @Test
+    fun practiceHubFindsSubjectRoomsWithoutAnAppWideSearch() = launched {
+        click(await("Practice", clickable = true))
+        await("Countries", clickable = true)
+        await("Flags", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Search practice"))
+        click(reveal("Oceans & coasts"))
+        await("Practice oceans & coasts")
+        await("Identify oceans and coasts", clickable = true)
+        assertNull(automation.rootInActiveWindow?.find("Find a river"))
+    }
+
+    @Test
+    fun flagDeckOpensFromLearnAndKeepsItsRegionInPractice() = launched {
+        verifyDeckRoom("Flags", "East Asia", "Show country", "Practice these flags", "Flag to country")
+    }
+
+    @Test
+    fun capitalDeckOpensFromLearnAndKeepsItsRegionInPractice() = launched {
+        verifyDeckRoom("Capitals", "South Asia", "Show capital", "Practice these capitals", "Capital match")
+    }
+
+    private fun verifyDeckRoom(room: String, subregion: String, revealAnswer: String, practice: String, mode: String) {
+        click(await("Learn", clickable = true))
+        click(await(room, clickable = true))
+        click(await("Region: World", clickable = true))
+        click(reveal("Asia"))
+        click(await("Choose subregion", clickable = true))
+        click(reveal(subregion))
+        click(reveal(revealAnswer))
+        click(reveal(practice))
+        click(reveal(mode))
+        await("Region: $subregion")
+        assertNull(automation.rootInActiveWindow?.find("Find a river"))
+    }
+
+    @Test
+    fun riverRoundOptionsFindRiversButNotMountains() = launched {
+        click(await("Practice", clickable = true))
+        click(reveal("Rivers"))
+        click(reveal("Find a river"))
+        assertNull(automation.rootInActiveWindow?.find("Mistake notebook"))
+        click(reveal("Round options"))
+        await("Hide round options", clickable = true)
+        reveal("Search items to include")
+        fun search(query: String) {
+            val args = Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query)
+            }
+            repeat(12) {
+                val root = automation.rootInActiveWindow
+                val label = root?.find("Search items to include")
+                val input = generateSequence(label) { it.parent }.firstOrNull { it.isEditable }
+                    ?: root?.visibleEditables()?.singleOrNull()
+                if (input?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true) {
+                    // Verify the query on a freshly resolved editable node:
+                    // an accessibility label or merged hint is not its value.
+                    repeat(5) {
+                        SystemClock.sleep(160)
+                        val updatedRoot = automation.rootInActiveWindow
+                        val updatedLabel = updatedRoot?.find("Search items to include")
+                        val updatedInput = generateSequence(updatedLabel) { it.parent }.firstOrNull { it.isEditable }
+                            ?: updatedRoot?.visibleEditables()?.singleOrNull()
+                        if (updatedInput?.text?.toString()?.contains(query) == true) return
+                        if (updatedInput == null) {
+                            updatedRoot?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                        }
+                    }
+                }
+                // Results can recompose or scroll the original node out of view.
+                // Resolve a fresh editable node rather than retaining a stale handle.
+                if (input == null) {
+                    root?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                }
+                SystemClock.sleep(300)
+            }
+            error("Could not enter the river item query: $query")
+        }
+        // Check exclusion while the editable field is on screen; checking a
+        // valid result first can scroll that field out of the virtual tree.
+        search("Everest")
+        assertNull(automation.rootInActiveWindow?.find("Mount Everest", excludeEditable = true))
+        search("Nile")
+        // Item results are below the field, and the initial scroll position
+        // can put the result offscreen while its query field is visible.
+        repeat(6) {
+            val root = automation.rootInActiveWindow
+            if (root?.find("Nile", excludeEditable = true) == null) {
+                root?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                SystemClock.sleep(350)
+            }
+        }
+        await("Nile", excludeEditable = true)
+    }
+
+    private fun openMapReference() {
+        click(await("Preferences", clickable = true))
+        click(await("Map reference", clickable = true))
+    }
+
+    private fun reveal(label: String, clickable: Boolean = true): AccessibilityNodeInfo {
+        repeat(7) {
+            val root = automation.rootInActiveWindow
+            root?.find(label, clickable = clickable)?.let { return it }
+            val scroll = root?.firstScrollable()
+            if (scroll?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) return await(label, clickable = clickable)
+            SystemClock.sleep(400)
+        }
+        return await(label, clickable = clickable)
+    }
+
+    private fun AccessibilityNodeInfo.firstScrollable(): AccessibilityNodeInfo? {
+        if (isVisibleToUser && isScrollable) return this
+        for (index in 0 until childCount) getChild(index)?.firstScrollable()?.let { return it }
+        return null
+    }
+
     private fun enterPracticeSearch(query: String) {
+        if (automation.rootInActiveWindow?.find("Search practice") == null) click(reveal("Round tools"))
         val label = await("Search practice")
         val search = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
             ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
@@ -133,8 +350,10 @@ class HybridNavigationTest {
     }
 
     private fun setAtlasQuery(query: String) {
-        click(await("Atlas"))
-        await("World country map")
+        openMapReference()
+        // A restored query intentionally replaces the large country map with
+        // its search results. The editable field remains the stable entry;
+        // requiring an empty-map state makes these flows order-dependent.
         val label = await("Search countries, capitals or regions")
         val search = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
             ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()

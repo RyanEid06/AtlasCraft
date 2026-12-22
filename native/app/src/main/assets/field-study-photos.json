@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 1,
+  "places": [
+    {
+      "id": "mountain-ranges-1159103881",
+      "name": "The Drakensberg Amphitheatre",
+      "description": "See the curved cliff from the upper Tugela River in Royal Natal National Park. The photograph and the terrain model show the same landform from different angles.",
+      "sourceName": "UNESCO: Maloti-Drakensberg Park",
+      "sourceUrl": "https://whc.unesco.org/en/list/985/",
+      "latitude": -28.7540308,
+      "longitude": 28.9291688,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/drakensberg-amphitheatre.webp",
+        "alt": "The broad, curving Amphitheatre cliff rises behind the rocky Tugela River.",
+        "author": "Bothar",
+        "license": "Public domain",
+        "licenseUrl": "https://commons.wikimedia.org/wiki/File:Amphitheatre_Drakensberg.jpg#Licensing",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amphitheatre_Drakensberg.jpg",
+        "changes": "Original frame resized and converted to WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-manaslu",
+      "name": "Manaslu in 2006",
+      "description": "Compare the summit ridge and long snow gullies with the measured 3D terrain.",
+      "sourceName": "Nepal Tourism Board: Mount Manaslu",
+      "sourceUrl": "https://ntb.gov.np/en/mount-manaslu",
+      "latitude": 28.549444444444447,
+      "longitude": 84.56194444444444,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/manaslu-ben-tubby.jpg",
+        "alt": "A bright, snow-covered Manaslu summit rises above shadowed foothills.",
+        "author": "Ben Tubby",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Manaslu,_from_base_camp_trip.jpg",
+        "changes": "Original 2006 photograph, unchanged."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106753",
+      "name": "Kosciuszko and its alpine tarn in 2016",
+      "description": "See the rounded alpine summit rising above Lake Cootapatamba and compare it with the measured terrain.",
+      "sourceName": "Geoscience Australia: highest mainland mountain",
+      "sourceUrl": "https://www.ga.gov.au/scientific-topics/national-location-information/geography/largest-longest-highest",
+      "latitude": -36.45603125,
+      "longitude": 148.2636117,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/kosciuszko-cootapatamba-xyang.jpg",
+        "alt": "Lake Cootapatamba lies below the rounded profile of Mount Kosciuszko, with an alpine path in front.",
+        "author": "Ché Lydia Xyang",
+        "license": "CC BY-SA 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lake_Cootapatamba_and_Mt_Kosciuszko_-_panoramio.jpg",
+        "changes": "2016 panorama, resized to 1,280 pixels across."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106339",
+      "name": "Mount Rainier from the Emmons side",
+      "description": "Find the white summit and the long northeastern glacier, then compare the dated 1970 outlines in the map. This photo is undated.",
+      "sourceName": "National Park Service: Emmons Glacier",
+      "sourceUrl": "https://www.nps.gov/places/emmons-glacier.htm",
+      "latitude": 46.8529736328125,
+      "longitude": -121.760439453125,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/rainier-emmons-nps.webp",
+        "alt": "A full view of snowy Mount Rainier above the crevassed Emmons Glacier and dark forested ridges.",
+        "author": "National Park Service",
+        "license": "Public domain (U.S.)",
+        "licenseUrl": "https://www.nps.gov/aboutus/disclaimer.htm",
+        "sourceUrl": "https://www.nps.gov/places/emmons-glacier.htm",
+        "changes": "NPS photograph, date not stated. Resized to 1,440 pixels."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159105297",
+      "name": "Mount Kenya in December 2008",
+      "description": "From left to right: Point Lenana, Nelion and Batian. The two rocky towers are only a short distance apart. Compare the 2008 photograph with the measured summit terrain.",
+      "sourceName": "Kenya Wildlife Service: Mt Kenya National Park",
+      "sourceUrl": "https://kws.go.ke/park/mt-kenya-national-park/",
+      "latitude": -0.15240697674418605,
+      "longitude": 37.30878125,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-kenya-pecchio.webp",
+        "alt": "Three rocky peaks of Mount Kenya above alpine grass and rocks.",
+        "author": "Franco Pecchio",
+        "license": "CC BY 2.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mount_Kenya_Lenana_Nelion_Batian.jpg",
+        "changes": "Photograph dated 31 December 2008. Resized to 1440 pixels and encoded as WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159105299",
+      "name": "Mount Stanley in December 2021",
+      "description": "Alexandra Peak is at left and Margherita Peak is at right, with East Stanley Glacier in the foreground. This December 2021 photograph shows terrain and ice near the equator.",
+      "sourceName": "Uganda Wildlife Authority: Rwenzori Mountains",
+      "sourceUrl": "https://ugandawildlife.org/national-parks/rwenzori-mountains/",
+      "latitude": 0.38555556,
+      "longitude": 29.8725,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-stanley-kozubek.webp",
+        "alt": "Two rocky summits above the East Stanley Glacier and small pools.",
+        "author": "Rafał Kozubek",
+        "license": "CC BY-SA 4.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stanley_Plateau_glacier_Alexandra_Margherita.jpg",
+        "changes": "Photograph dated 12 December 2021. Full frame resized to 1440 pixels and encoded as WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106287",
+      "name": "Mount Hood from Lost Lake",
+      "description": "Mount Hood rises above forest and Lost Lake from the northwest. Compare its recognizable western ridge in the photo with the measured relief. The photo date is not stated.",
+      "sourceName": "U.S. Geological Survey: Mount Hood",
+      "sourceUrl": "https://www.usgs.gov/volcanoes/mount-hood/",
+      "latitude": 45.37353515625,
+      "longitude": -121.6959130859375,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-hood-lost-lake.webp",
+        "alt": "Golden-hour Mount Hood from Lost Lake, above a dark evergreen forest.",
+        "author": "Darryl Lloyd / USGS",
+        "license": "Public domain",
+        "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+        "sourceUrl": "https://www.usgs.gov/media/images/mount-hood-or-viewed-nw-lost-lake",
+        "changes": "USGS public-domain photo, date not stated. Full frame resized to 1440 pixels and encoded as WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106277",
+      "name": "Mount Shasta and Shastina from the southwest",
+      "description": "The principal summit (Hotlum cone) is at right and Shastina at left in this low-snow aerial photograph. Compare their shapes in the measured relief. The photo date is not stated.",
+      "sourceName": "U.S. Geological Survey: Mount Shasta",
+      "sourceUrl": "https://www.usgs.gov/volcanoes/mount-shasta",
+      "latitude": 41.40904296875,
+      "longitude": -122.194921875,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-shasta-usgs.webp",
+        "alt": "Aerial view of the two rocky cones of Mount Shasta, with patches of snow above green forest.",
+        "author": "John Scurlock / USGS",
+        "license": "Public domain",
+        "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+        "sourceUrl": "https://www.usgs.gov/media/images/mount-shasta-ca",
+        "changes": "Public-domain USGS photo posted August 29, 2007, date taken not stated. Removed the surrounding title and old descriptive graphic (photo itself not cropped), encoded WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106313",
+      "name": "Mount Whitney from Whitney Portal",
+      "description": "Mount Whitney is the summit on the right, with Keeler Needle and Crooks Peak to the left. Seen from near Whitney Portal.",
+      "sourceName": "NPS: Mount Whitney",
+      "sourceUrl": "https://www.nps.gov/seki/planyourvisit/whitney.htm",
+      "latitude": 36.578583984375,
+      "longitude": -118.29205517578126,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-whitney-cullen328.webp",
+        "alt": "Mount Whitney's sunlit pale granite east face above a forested valley, with its summit on the right.",
+        "author": "Cullen328 (Wikimedia Commons)",
+        "license": "CC BY 3.0",
+        "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Mount_Whitney_September_2009.JPG",
+        "changes": "Photograph from 8 September 2009. Author's original version, full frame resized to 1440 pixels and encoded WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106239",
+      "name": "Mount Baker: Sherman Crater and summit",
+      "description": "The crater lies left of the true summit in this historical aerial view to the northwest. Compare the snow-covered summit and nearby crater with the measured 3D terrain. The photograph date is not stated.",
+      "sourceName": "U.S. Geological Survey: Mount Baker",
+      "sourceUrl": "https://www.usgs.gov/volcanoes/mount-baker/",
+      "latitude": 48.77672119140625,
+      "longitude": -121.81459716796876,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/mount-baker-usgs.webp",
+        "alt": "Historical aerial photograph of Mount Baker, with Sherman Crater to the left of the snowy true summit.",
+        "author": "Ken McGee / USGS",
+        "license": "Public domain",
+        "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+        "sourceUrl": "https://www.usgs.gov/media/images/sherman-crater-left-true-summit-mount-baker-wa",
+        "changes": "USGS public-domain photograph posted March 21, 2001; capture date not stated. Full photograph resized to 1,440 pixels and encoded WebP."
+      }
+    },
+    {
+      "id": "mountain-peaks-1159106281",
+      "name": "Grand Teton rising over Jackson Hole",
+      "description": "Grand Teton is the prominent pyramidal summit in this historic USGS photograph. The lower ridges and sagebrush valley show how steeply the Tetons rise above Jackson Hole.",
+      "sourceName": "U.S. Geological Survey: Grand Teton National Park",
+      "sourceUrl": "https://www.usgs.gov/geology-and-ecology-of-national-parks/grand-teton-national-park",
+      "latitude": 43.7412109375,
+      "longitude": -110.8024267578125,
+      "presentation": "AUTHORED_3D",
+      "photo": {
+        "asset": "landmark-photos/grand-teton-usgs.webp",
+        "alt": "Grand Teton mountain and snowy neighboring peaks rising above the sagebrush valley of Jackson Hole.",
+        "author": "Phil Stoffer / USGS",
+        "license": "Public domain",
+        "licenseUrl": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
+        "sourceUrl": "https://www.usgs.gov/media/images/grand-tetons-national-park-19",
+        "changes": "USGS public-domain photograph, date listed approximately 2003. Full original 1,200 by 900 pixel frame encoded WebP."
+      }
+    }
+  ]
+}

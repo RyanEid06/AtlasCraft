@@ -14,6 +14,20 @@ class RiverMapTest {
         assertNull(hitRiver(features, MapPoint(15f, 0f), 1f))
     }
 
+    @Test fun atlasRoutesAppearOnlyAtReadableZoomUnlessLayerIsSelected() {
+        assertFalse(showAtlasTraces(false, 850f, 1000f))
+        assertFalse(showAtlasTraces(false, 400f, 1000f))
+        assertTrue(showAtlasTraces(false, 350f, 1000f))
+        assertTrue(showAtlasTraces(true, 1000f, 1000f))
+    }
+
+    @Test fun atlasCanSelectInsideAGeographicAreaAwayFromItsAnchor() {
+        val lake = RiverTrace("lake", "M0,0L12,0L12,12L0,12Z", MapPoint(0f, 0f))
+        assertEquals("lake", hitRiver(listOf(lake), MapPoint(6f, 6f), 0.5f))
+        assertNull(hitRiver(listOf(lake), MapPoint(15f, 6f), 0.5f))
+        assertNull(hitRiver(listOf(lake), MapPoint(6f, 6f), 0.5f, includeArea = false))
+        assertEquals("lake", hitRiver(listOf(lake), MapPoint(-0.2f, 6f), 0.5f, includeArea = false))
+    }
     @Test fun supportsMissingAndDegenerateGeometryWithoutInventingLines() {
         val features = listOf(
             RiverTrace("point", "", MapPoint(3f, 4f)),

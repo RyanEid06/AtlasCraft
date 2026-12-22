@@ -1,0 +1,62 @@
+{
+  "name": "GEBCO_2026 Grid, resampled to five arc-minutes",
+  "attribution": "GEBCO Bathymetric Compilation Group 2026 (2026). The GEBCO_2026 Grid - a continuous terrain model for oceans and land at 15 arc-second intervals.",
+  "doi": "10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa",
+  "terms": "https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use",
+  "intended_use": "Educational generalized relief; not for navigation",
+  "sample_arc_minutes": 5,
+  "width": 4320,
+  "height": 2160,
+  "bytes": 18662424,
+  "sha256": "2944263f0ae96a2dc0c3c86deaad1810a30af459be0a1f49646c3604be5d4a90",
+  "bands": [
+    {
+      "band": 0,
+      "sha256": "ea4bb9b96246f3bbf28987870e790a26db1db5c74fb001be0ad21b3b97e8544d",
+      "min_m": -4990,
+      "max_m": 4568
+    },
+    {
+      "band": 1,
+      "sha256": "f9f54700a4960904ce81449fab1bdbaac13adafc69091d72efea463c26dbd26c",
+      "min_m": -8214,
+      "max_m": 3169
+    },
+    {
+      "band": 2,
+      "sha256": "8cc752f6a95e9bdd1e3606af4ac1cd2717f7d36a86a9b59e070ddb8edef08afa",
+      "min_m": -10591,
+      "max_m": 6427
+    },
+    {
+      "band": 3,
+      "sha256": "8b0e261a58f874145da59bce6bf30be808c755b4e1bbcb48234b6d6177b52b7a",
+      "min_m": -9835,
+      "max_m": 5978
+    },
+    {
+      "band": 4,
+      "sha256": "c89ba92c690c849656be46358101e25e8afc251a4b1a669aaf522edf83a2ef3e",
+      "min_m": -10856,
+      "max_m": 4799
+    },
+    {
+      "band": 5,
+      "sha256": "8d9b8d709fe516fd6d068fe8fc1bb1bb5b73f7f734faf8d0449c8fc5d513a3e2",
+      "min_m": -9838,
+      "max_m": 7767
+    },
+    {
+      "band": 6,
+      "sha256": "0f889c09c533839e9ada9a0a2a54a6da312e21d0718fb7cb8b5bc2ac2de1e95a",
+      "min_m": -9556,
+      "max_m": 5069
+    },
+    {
+      "band": 7,
+      "sha256": "e8ef8df93272a4ba2130ca7ea2a1f9d2bcefcd1dc20a9ace93e47e2084395df5",
+      "min_m": -5542,
+      "max_m": 3301
+    }
+  ]
+}

@@ -7,11 +7,15 @@ var terrain_mesh: ArrayMesh
 var river_mode := false
 var water_material: ShaderMaterial
 var biome := ""
+var elevation_origin := 0.0
+var volcano_height_factor := .00029
 
 func build(data: Dictionary, wide: bool, river: bool = false) -> void:
     samples = data
     river_mode = river
     biome = data.get("biome", "")
+    elevation_origin = float(data.get("elevationOrigin", 0.0))
+    volcano_height_factor = float(data.get("verticalFactor", .00028 if biome == "kilauea" else .00029))
     markers = data["peaks"]
     var n: int = data["n"]
     var heights: Array = data["grid"]
@@ -38,13 +42,11 @@ func build(data: Dictionary, wide: bool, river: bool = false) -> void:
                 shade = Color("#b7a17b").lerp(Color("#75846e"), clampf((h - 50.0) / 3500.0, 0.0, 1.0))
                 shade = shade.darkened(0.22 * (1.0 - sun))
                 if h < -8.0: shade = Color("#8ebdd3")
-            elif biome == "kilauea":
-                shade = Color("#618354").lerp(Color("#575550"), smoothstep(360.0, 1150.0, h))
-                if h <= 0.0: shade = Color("#467e9e")
-                else: shade = shade.darkened(.24 * (1.0 - sun))
-            elif biome == "rainier":
-                shade = Color("#536b51").lerp(Color("#e9f3f7"), smoothstep(1750.0, 3200.0, h))
-                shade = shade.darkened(.24 * (1.0 - sun))
+            elif not biome.is_empty():
+                # Finite differences scale with sample spacing, not the grid resolution.
+                var ratio := 0.0038 * (n - 1) / 44.0 * (volcano_height_factor / .00029)
+                var surface_normal := Vector3((left - right) * ratio, 1.0, (near - far) * ratio).normalized()
+                shade = _volcano_color(h, surface_normal)
             var edge := float(mini(mini(x,z), mini(n-1-x,n-1-z))) / (n-1)
             colors[index] = Color("#b5d2e8").lerp(shade, smoothstep(0.0, 0.07, edge))
             if x < n - 1 and z < n - 1:
@@ -66,11 +68,25 @@ func build(data: Dictionary, wide: bool, river: bool = false) -> void:
     add_child(display)
     if river_mode: _drape_rivers(data["paths"], wide)
 
+func _volcano_color(height: float, surface_normal: Vector3) -> Color:
+    var daylight := clampf(surface_normal.dot(Vector3(-.62, .68, .36)), 0.0, 1.0)
+    var slope := 1.0 - surface_normal.y
+    if biome == "kilauea":
+        if height <= 0.0:
+            return Color("#356d8b").lerp(Color("#62a1a7"), smoothstep(-450.0, 0.0, height))
+        var lowland := Color("#758859").lerp(Color("#96866c"), smoothstep(350.0, 1050.0, height))
+        var basalt := Color("#65605d").lerp(Color("#887769"), smoothstep(1350.0, 2700.0, height))
+        return lowland.lerp(basalt, minf(1.0, smoothstep(650.0, 1550.0, height) + .18 * slope)).darkened(.38 * (1.0 - daylight))
+    var rock := Color("#48604c").lerp(Color("#979187"), smoothstep(1100.0, 2850.0, height))
+    var ice := Color("#809aad").lerp(Color("#f6f9fc"), daylight)
+    var snow := smoothstep(2150.0 + 700.0 * slope, 3150.0 + 660.0 * slope, height)
+    return rock.darkened(.38 * (1.0 - daylight)).lerp(ice, snow)
+
 func position_on_grid(u: float, v: float, h: float, wide: bool) -> Vector3:
     if river_mode:
         return Vector3((u - 0.5) * 3.2, maxf(0, h) * 0.00019, (v - 0.5) * 5.2)
     if not biome.is_empty():
-        return Vector3((u - .5) * 3.7, maxf(0, h) * (.00028 if biome == "kilauea" else .00029), (v - .5) * 3.55)
+        return Vector3((u - .5) * 3.7, maxf(0.0, h - elevation_origin) * volcano_height_factor, (v - .5) * 3.55)
     return Vector3((u - 0.5) * 3.5, h * (0.000095 if wide else 0.00015), (v - 0.5) * (1.7 if wide else 2.4))
 
 func _sample(u: float, v: float) -> float:
@@ -99,31 +115,53 @@ func _drape_rivers(paths: Array, wide: bool) -> void:
     var tool := SurfaceTool.new()
     tool.begin(Mesh.PRIMITIVE_TRIANGLES)
     for river: Array in paths:
-        var points: Array = river[1]
-        var col := Color("#057a9c") if river[0] == "Blue Nile" else Color("#086486")
+        var source: Array = river[1]
+        var name: String = river[0]
+        var col := Color("#168ec3") if name == "Blue Nile" else (
+            Color("#0a7976") if name == "Nile" else Color("#477caa"))
+        var points := PackedVector3Array()
+        # Densify only on the source polyline, then sample measured land beneath it.
+        for index in range(1, source.size()):
+            var a := Vector2(float(source[index-1][0]), float(source[index-1][1]))
+            var b := Vector2(float(source[index][0]), float(source[index][1]))
+            var steps := maxi(1, ceili(a.distance_to(b) * 220))
+            for j in range(steps + 1):
+                var uv := a.lerp(b, float(j) / steps)
+                var point := position_on_grid(uv.x, uv.y, _sample(uv.x, uv.y), wide) + Vector3(0, .027, 0)
+                if points.is_empty() or not points[-1].is_equal_approx(point):
+                    points.append(point)
+        if points.size() < 2: continue
         var along := 0.0
-        for index in range(1, points.size()):
-            var a := Vector2(float(points[index-1][0]),float(points[index-1][1]))
-            var b := Vector2(float(points[index][0]),float(points[index][1]))
-            var steps := maxi(1, ceili(a.distance_to(b) * 140))
-            for j in steps:
-                var start := a.lerp(b, float(j) / steps)
-                var end := a.lerp(b, float(j+1) / steps)
-                var p := position_on_grid(start.x,start.y,_sample(start.x,start.y),wide) + Vector3(0,0.027,0)
-                var q := position_on_grid(end.x,end.y,_sample(end.x,end.y),wide) + Vector3(0,0.027,0)
-                var lateral := Vector3(p.z-q.z,0,q.x-p.x).normalized() * 0.021
-                var close := along + p.distance_to(q)
+        var half_width := .030 if name == "Nile" else .026
+        var last_left := Vector3.ZERO
+        var last_right := Vector3.ZERO
+        for k in points.size():
+            var point := points[k]
+            var incoming := _river_bank(points[maxi(0, k - 1)], point) if k > 0 else _river_bank(point, points[k + 1])
+            var outgoing := _river_bank(point, points[k + 1]) if k + 1 < points.size() else incoming
+            var bisector := (incoming + outgoing).normalized()
+            if bisector.length_squared() < .5: bisector = outgoing
+            var offset := bisector * half_width / maxf(.63, absf(bisector.dot(outgoing)))
+            var left := point + offset
+            var right := point - offset
+            if k > 0:
+                var close := along + points[k - 1].distance_to(point)
                 var coords := [Vector2(1,along),Vector2(0,along),Vector2(1,close),
                     Vector2(0,along),Vector2(0,close),Vector2(1,close)]
-                var vertices := [p+lateral,p-lateral,q+lateral,p-lateral,q-lateral,q+lateral]
-                for k in vertices.size():
-                    tool.set_uv(coords[k])
+                var vertices := [last_left,last_right,left,last_right,right,left]
+                for t in vertices.size():
+                    tool.set_uv(coords[t])
                     tool.set_color(col)
-                    tool.add_vertex(vertices[k])
+                    tool.add_vertex(vertices[t])
                 along = close
+            last_left = left
+            last_right = right
     water_material = ShaderMaterial.new()
     water_material.shader = preload("res://river-glint.gdshader")
     var layer := MeshInstance3D.new()
     layer.mesh = tool.commit()
     layer.material_override = water_material
     add_child(layer)
+
+func _river_bank(a: Vector3, b: Vector3) -> Vector3:
+    return Vector3(a.z - b.z, 0, b.x - a.x).normalized()

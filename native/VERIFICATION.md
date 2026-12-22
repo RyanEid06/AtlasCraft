@@ -1,5 +1,96 @@
 # AtlasCraft verification
 
+## 9.5+ quality plan: baseline handoff
+
+The release baseline is the published source commit a47e7a5 and the private signed
+2.3.1 ARM64 APK (versionCode 7, SHA-256 41A2BC72FDB3DBF39835CF079A0F8DFB143ECCDE30DF2B3E1645D304246BFEC2).
+No later private candidate should be scored as if it were this baseline.
+The signed 2.3 -> 2.3.1 install path succeeded in airplane mode on an API 37 AVD
+with ARM64 translation. It did not measure state retention on a seeded profile
+or real phone performance. The signed baseline reproduced the initial Practice
+search placement and locked-puzzle return gaps.
+
+| Gate | Status | Current evidence or remaining requirement |
+| --- | --- | --- |
+| Signed baseline identity | PASS | APK digest, package, ABI, manifest and v2/v3 signing certificate verified. |
+| Signed physical upgrade | NOT RUN | Historical signed upgrade passed install and retained seeded results; current exact candidate and a physical spare test profile still need verification. |
+| Original base-map redistribution | BLOCKED | Exact HTML import identified; permission for the inherited path payload is unverified. Licensed overlays do not clear it. |
+| First-session participant check | NOT RUN | Independent uncoached route tests; report sample and failures. |
+| Physical TalkBack and launcher/reminders | NOT RUN | Verify complete no-vision task, real launcher delivery and cancellation. |
+| 2D/3D two-GPU performance | NOT RUN | Earlier AVD data is not a physical-phone baseline or sustained thermal measurement. |
+| Delay and transfer learning outcomes | NOT RUN | Predefined seven-day matched assessment required; immediate results are flow checks. |
+| Public candidate and rating | NOT RUN | No push, publication, or category reassessment. |
+
+
+
+### Scorecard coverage, not new scores
+
+Status applies to the complete acceptance gate, not individual passing checks. Physical runs are outside the authorized emulator-only scope. Retention requires actual held-out participant data; exact-candidate verification depends on these gates.
+
+| Category | Gate status | Evidence so far | Open before reassessment |
+| --- | --- | --- | --- |
+| Usability | NOT RUN (full gate) | Ranked mode search and full Africa river route on AVD | Uncoached new-player completion sample |
+| UX | NOT RUN (full gate) | Same setup and puzzle after study; ordinary blocked rounds recover through a tested focused route | Rotation, process-death, multi-batch/saved-set and midnight recovery matrix |
+| UI | NOT RUN (full gate) | 320 dp/200% matrix captured five routes in light/dark and portrait/landscape; four landscape cases lacked expected hints. Separate Practice IME and Atlas expansion smokes. | Full theme, font, orientation and inset matrix |
+| Product design | NOT RUN (full gate) | Shared ranked next action on Home and Progress; results favor retry or the next action | Widget/recommendation consistency and uncoached participants |
+| Accessibility | BLOCKED | Neutral map-position chooser with persistent five-guess state, search semantics and contrast tokens | Experienced TalkBack users, flag/silhouette equivalence, target and focus audit |
+| Ease of learning | NOT RUN (full gate) | Scoped lock leads to exact missing fact and a playable question | Uncoached lock explanation and task completion |
+| Progression | NOT RUN (full gate) | Persisted study unlocks scoped practice and Daily Puzzle | Every progression state, delayed evidence and recovery |
+| Learning depth | BLOCKED | Four offline worked examples and unhinted checks; Nile UI graded 3/3 | Independent content QA, transfer integration and seven-day outcomes |
+| Reuse of learning | BLOCKED | Only studied correct facts; ranking and decoy JVM coverage | Due/review assistance rules and alternate-format retention |
+| System design | NOT RUN (full gate) | Existing Nav/Room/renderer boundaries retained; v10 adds isolated legacy archive tables | Start/write races, process death and renderer failure coverage |
+| Data portability | NOT RUN (full gate) | Room-backed ZIP, redaction, legacy archive confirmation and lossless fixture round trip | Legacy import confirmed with a synthetic archive, restart and incremental replay; protected backup, cross-device restore and spreadsheet acceptance open |
+| Privacy and safety | NOT RUN (full gate) | Offline baseline manifest, explicit export notices, non-exported renderer | Protected backups/provider revocation and final manifest checks |
+| Geographic quality | NOT RUN (full gate) | Pinned Natural Earth base, 211 hit fixtures, Tarawa fix and named river/summit/WDI references | Signed package and remaining data-source/metric review |
+| 2D map performance | BLOCKED | Matched World and Pacific diagnostics on software-rendered AVD; Pacific regressed and the backdrop experiment was not adopted | Matched cool and sustained traces on two physical GPU families |
+| 3D runtime/performance | BLOCKED | All 13 routes rendered and returned on the latest local x86/host-GL build; defensive native launch wrapper | SwiftShader black terrain, runtime failure recovery and sustained physical runs |
+| Verification | BLOCKED | Exact local APK/test hashes, JVM/local Android and legacy checks | Exact signed physical upgrade, candidate CI, retention and release approval |
+
+### December 20 exact local x86 checkpoint
+
+- PASS: 39 normal Android regression tests on the offline API 37 QA AVD, excluding launcher pinning. Includes saved-round recovery after explicit study, direct Learning paths discovery and v10 persistence fixtures. APK 404B061FF7900C0B24B15500DDDD891843450C68BCD40E78C11012407A78B6E6; test APK 5416FE0C6143473E878D710A3C4B83C07EEC9BA8B36459A79E6271DED092014C. Log: build/quality-checkpoint2/saved-round-paths-resumed-instrumentation.log.
+- PASS: Current map and provenance regenerated byte-for-byte. Independent headless-browser hit test: 197 World / 14 Pacific; no missing anchor or different generated fixture. Catalog audit, 63 theme-token contrast pairs (minimum 4.78:1), 14 legacy tests, TypeScript lint and web packaging also passed. This is not a legal determination for the inherited map or a physical performance test.
+- PASS (staging inspection): ARM64 unsigned APK 6C98102856DA25B0D71BD1A413CFD7AE9621744F29C8BC8C00EFDC588E7C6EBC; 104 JVM tests and release lint. Packaged map, provenance and notice match the audited files; frozen Godot pack and all four ARM64 libraries are byte-identical to the signed 2.3.1 baseline. Godot pack headless QA passed. No network or exact-alarm permissions; non-debuggable; runtime min API 24; platform backup disabled with cloud/transfer exclusions. Not signed or installed.
+- NOT RUN (full UI gate; partial local sample): 20 compact 320 dp/200% portrait/landscape light/dark captures; 16 met the script's route expectations, and four Atlas samples showed map/search/Full screen but not the lower requested controls. The landscape images demonstrate limited content height; no claim of compact search with IME, full insets, or TalkBack based on these images. Display settings were restored. Evidence: build/quality-checkpoint2/dec20-compact-theme/report.json.
+- PASS (follow-up exact local APKs): x86 EB2D90766F89D6467554D28533D992148A576B91D4269FA632B9BCE05D1AA4C4, test D02E5AB3CC3EC5F65D037FB67DF4927905D714EF209D4C519B023E62BC4FF5CE; 40 normal offline Android tests, 104 JVM tests and debug lint. The numeric legacy fixture failed at the unavailable-source note before the fix, and then verified the note, unchanged snapshot and unchanged score. Unsigned ARM64 package DF576A3A2249045FB4C798195998A9C98B771E61210998F212596972CBAD6825 (46,237,497 bytes) passed release lint and repeated the exact manifest, backup rules, map and frozen-payload checks. Neither artifact qualifies as the final signed upgrade.
+- PASS (latest compact landscape slice): exact x86 853D43E1B32AA5C5553E08B309F5FE4C4D97ADF98B7A95F2080F260B8CA7C185, same test APK as above, 104 JVM / 40 offline Android / debug lint. In both themes at 320 dp/200%, Home and Practice content height went from 120 to 152 dp, and the four non-overlapping Practice tabs measured 134 x 48 dp. Final Progress label stays on one line. Ten landscape captures, with one light Home script expectation manually resolved against the actual due-review card. Intermediate portrait build reached the river-length setup through a scroll with the IME still enabled. Full inset/keyboard/platform matrix not claimed. Latest unsigned ARM64 4B775F7F0AF4099C73575A47334DD52877D8EA2A09ECB70F048B507FEB1008D3 passed release lint and manifest and frozen-payload inspection.
+- PASS (exact x86 host-GPU route replay): 13/13 intended scenes, including both regional terrain routes, visually checked on Intel UHD OpenGL ES translator. Orbit and Android Back worked for all 13. APK 853D43E1B32AA5C5553E08B309F5FE4C4D97ADF98B7A95F2080F260B8CA7C185. The largest and smallest cropped orbit deltas were 75% and 7%, not performance metrics. See build/quality-checkpoint2/dec20-exact-renderer-matrix. Software backend and phone performance remain open.
+- PASS (widget lesson slice): verified a bound staging widget and one clickable Start learning card on the QA launcher. The staging process was absent before tapping, and a real launcher tap opened the guided step. Evidence: build/quality-checkpoint2/dec20-widget-qa-pin.log and build/quality-checkpoint2/dec20-widget-cold/. No exact-candidate cold puzzle/resizing/reminder or physical launcher qualification claimed.
+- BLOCKED (complete scorecard): No physical checks under the current emulator-only scope, no independent participants or day-seven outcomes, no exact-SHA CI. Do not infer a final score or deliver a public candidate from local x86 evidence.
+
+### First local candidate (not public)
+
+Renderer-enabled x86_64 QA APK SHA-256 58C791032DF0390A9F97FCD14FF8C0BB71F640340427018342C6091277300D90.
+On the disposable offline API 37 AVD, started from river-length search, selected Africa, studied Congo, returned to Africa setup with 1 of 2 ready, and began the Congo question. The blank-profile Daily Puzzle returned directly after neutral location study from Home and the cold widget deep link. Warm widget deep link kept the displayed prompt and guess budget. No physical pinned launcher, TalkBack, midnight or session identity assertions for this new route.
+75 JVM tests, 27 normal Android tests, debug lint, catalog, contrast audit, 14 legacy tests, type check, web build and packaged Godot headless smoke passed. The follow-up compact QA APK (SHA-256 C1A29CFEB74AABC65ECFFAB34EE26C1BAA9E824F2C59F659BC4A96E213D79533) repeated 75 JVM and 27 Android tests, the Congo and widget flows, and showed the first matching Practice result at 320 dp and 200% font with IME open. The original base map, Godot library and expedition pack stayed byte-identical to the first QA candidate. Debug x86 results are not signed ARM64 approval.
+
+### Integrated local quality checkpoint (emulator only)
+- First integrated x86 candidate hash BB6268799F2FECAC7371412B40F64266BC24007D84739845C65F22BCBA458C62 passed 85 JVM tests, debug lint and 28 Android tests offline. UI smoke demonstrated the alternate map inputs consuming the regular puzzle budget and preserving the wrong guess after a cold widget restart, a correct unhinted Nile relationship check, and a real Android picker export. The exported ZIP had a non-restorable atlas-progress-v1 manifest and five CSV tables; the seeded Room test exercised private-field opt-in and default redaction.
+- Follow-up x86 QA hash 716BFF10DC661C41140143F9122C02F5CDA9A585D1B3A41BEDDE526C1ED8ED64; test hash D4E3F6EE83C1C48751BC101F4C6B887638BA28FC5F99C49537E2A88FDD2531E8. 90 JVM tests, 28 offline Android tests and debug lint passed. Real clean-profile Home and Progress offered the same next action and opened the learning track. The neutral map picker and widget guess-budget smoke passed again.
+- Unsigned ARM64 package hash CB7442FFC6662117BCC83FB33D04EF087D63329B0DA877B0BECF67B97654960D; release build and release lint passed. Verified only arm64-v8a, non-debuggable, API 24 minimum, no network/exact-alarm permission. New map and provenance are inside this package, with Godot pack SHA-256 D67ACFF86F7BC12BCB06F86F31C90D37A2C380C6F31554EE28F15BF0D567C304 unchanged. This is an unsigned staging package, not a version upgrade or candidate delivered to the owner. Both follow-up APKs predate the automatic-backup grant handoff.
+- Map audit: 197 World and 14 Pacific hit fixtures passed independent browser selection, retained 28 frames, and moved only the Kiribati marker in the Tarawa follow-up. See MAP-PROVENANCE.md for named inputs/notices; the retired original remains unverified and no prior package is recertified by this work.
+- Explicit emulator-only scope: physical ARM64 seeded upgrade, two-GPU sustained performance, physical launcher/TalkBack/notification evidence, independent review, and seven-day retention remain NOT RUN. No push/publication or Desktop APK replacement.
+
+- Follow-up with legacy preview in Preferences: renderer-enabled x86_64 QA APK SHA-256 786567D89ED83EDF2367F0CCF7849C350E0731303BDE92F0DEC40F775800CC38; 96 JVM and 30 offline Android tests passed, debug lint 0 errors. The launcher-pinning test was not included. The real Preferences picker accepted a 53,248-byte synthetic database generated from the original TypeScript SQL. It displayed one round, one answer, one study mark, one historic badge, and zero skips. Dismissing the preview left the source SHA-256 unchanged. The private signed ARM64 Desktop build was not replaced.
+
+- Final compact local QA: renderer-enabled x86_64 APK SHA-256 1924EB58159F2FDE725DC5D65CA42CD45BA811FEE8BBF49DEBF9B9F53F4494C2. 96 JVM and 30 offline Android tests passed (no launcher-pinning), including both the Rivers and Mountain Ranges routes. The first map-first iteration failed those two standard-font shortcut checks, so map-first placement is now limited to high text scale. Debug lint: 0 errors. At 320 dp/200%, the expansion action was directly accessible in both orientations, opening the World map and returning without scroll. The unselected viewport measured at least 470 px in portrait and 320 px in landscape; the landscape capture shows the map and full zoom controls instead of a clipped strip. Native map and seven Godot-related APK entries exactly match the earlier backup QA build. Compact selected-state, full palette and inset matrix, and physical smoothness remain open. Stopped only the disposable QA AVD.
+
+- Integrated Android checkpoint (selection, v10 storage, expedition preflight): x86 QA APK SHA-256 D4BCC6FB194701A490AF420895740E1AA5A6CF20E24AB99117212DEBBC7928B9; instrumentation APK SHA-256 5A9C5DECF150E71B1DF1EB55BC483DFAF48E2C3CFCB617C4C52424C594671105. 98 JVM tests, debug lint and 34 Android tests passed in airplane mode. Brazil selected-state map height rose from 162 px to 358 px at compact 200% landscape. The visible country-details action opened the existing profile and returned to the same selected map. Legacy v9 migration preserved seeded native rows; v10 fixture covered exact replay, deltas and conflicts, rollback and full backup/restore. This artifact has no confirm/import UI. No physical or signing checks.
+
+- User-facing legacy confirmation build EAD1B4F1BB9A32135749F72A41A1E5CB212D731CA93FD0F43FBE10E376A2FCE0 (x86 QA) passed 98 JVM tests and debug lint. On the real offline emulator surface: picked original synthetic export, canceled, confirmed its archive, restarted/reopened, refused exact replay, and applied only new rows from a later version while skipping a conflicting old answer. Stale-review transaction test passed; the full suite was 34/35 because one immediate river screenshot sampled 0 blue pixels. The isolated test passed on the exact same APK and the actual Rivers flow rendered 5,439 blue pixels consistently in five captures. The test now waits for the same qualifying pixels instead of assuming a composed node is already presented; no production drawing change. Everest reached the scene heading and terrain and returned to its Atlas entry in the same emulator build; the initial screenshot captured the introductory flight, so that particular pixel difference does not establish orbit behavior.
+
+- Integrated named geography source records and the presented-frame Rivers assertion. Exact local x86 QA APK SHA-256 FCF83DC336B127C70860451C6343E342A9B02DB05E896C36CE06ED2CDC2083BF; test APK SHA-256 C2934A26D94E349E33BAF8097909D843D3DAE0D79568D01D1F8543B0BF15FF3A. 101 JVM tests and 35 regular offline Android tests passed; debug lint 0 errors (35 warnings, 8 hints). The launcher pin test is excluded. Six CIA Major Rivers values and 14 selected heights have named references; World Bank historical indicators distinguish year and metric. No saved questions or scoring changed. Per-operand provenance in frozen snapshots and full accuracy review are open.
+- Protected full backup option remains open. Cached libraries and installed API 37 image do not include the Android-compatible OpenPGP dependency or API 24 image needed for the proposed RFC 9580 two-way interoperability check. No dependency/image downloads, keys, or real backup files used.
+
+- Graphics backend comparison: the software API 37 AVD displayed a black Everest mesh after the introductory flight. The Intel UHD OpenGL ES translator on the same AVD rendered the expected Everest scene with snow and shaded terrain, visibly changed the camera on drag after the scene had settled, and returned to the source feature. Host-graphics candidate was FCF83DC336B127C70860451C6343E342A9B02DB05E896C36CE06ED2CDC2083BF. The unchanged map, pack and Godot files matched the previous artifact. This is emulator graphics compatibility evidence, not a phone FPS, thermals, or full renderer readiness pass.
+
+- Exact FCF83DC3 x86 host-GPU matrix: visually reviewed 11 authored scenes plus Galapagos and Yellowstone colored terrain on Intel UHD OpenGL ES Translator. All 13 rendered the intended heading/content, changed after gestures, and returned to the expected feature or country-guide place. Eleven entry/return body crops were pixel-identical; two country-guide crops (Baalbek and Hagia Sophia) differed, but both returned to the original place section. No claim of pixel-identical return for those two, physical rendering parity, thermal performance or renderer readiness watchdog. Software SwiftShader still renders Everest terrain black after the flight.
+
+- Progress now shows a due count or next review date from the same study-gated schedule as its recommendation, plus an explanation of overdue priority and why hints/skips do not advance it. Skill history labels distinguish studied, recalled and delayed recall evidence without changing interval or XP logic. Exact x86 QA APK SHA-256 C66B0C68FDF177F008C20B8D714B7FE5170B60018FF3737587AD24D2A0FA2CCD; test APK SHA-256 F76AFA0DDF4EC3B0408BD1E7C315C71EB30C59B09122C47DE59CB59BE8F83D7B. 103 JVM tests and 36 regular offline Android tests passed; releaseQA-only seeded on-screen review test opened the explanation and restored its original synthetic profile afterward. Debug lint passed. Full 3D route matrix evidence is from the prior FCF83DC3 artifact; no renderer sources changed afterward, and no phone device was used. The disposable QA AVD was stopped. No push, publish, new production signing, or Desktop APK replacement.
+
+- Historical signed 2.3 -> 2.3.1 seeded QA upgrade: the exact same-signer ARM64 APK, running through translation in offline API 37, preserved a completed 5/5, 650-point world-map learning round and an unfinished Level 2 flag round. The 2.3.1 gate held the unfinished round in Paused rounds until the required flags were studied, but did not offer direct guidance. This is baseline retention evidence, not the matching-signer v10 upgrade or physical-device gate.
+- Real numeric feedback: on x86 APK 46AC797F419E5B22010239009F6A1B6771AB53D341E1C75C943031142B7DEE4A, studied Congo, correctly estimated 4,700 km and saw the frozen 2024 CIA Major Rivers source only after answering. The result action remains above the reference text. Large map gestures can consume center-screen vertical scrolling; the numeric input was reached using the page gutter. This is not a compact UI or full map-accessibility pass.
+
 ## 2.3.1 Study before practice
 
 Correct answers are drawn from explicit study records. Unfamiliar wrong
@@ -237,3 +328,43 @@ Use `node native/tools/audit-catalog.mjs`, the Android workflow, and the serial-
   test. Real TalkBack, physical upgrade and notifications still require acceptance.
 - Keep original release signing identity on the owner’s Windows machine. Only
   sign the exact green GitHub revision. Public map redistribution remains unresolved.
+
+## December 21 integrated 2.4.0 review candidate
+
+- Host: Windows SDK 36 and a dedicated host-GPU Android API 37 emulator in airplane mode. No physical phone was used. A fresh synthetic profile passed all 51 Android instrumentation cases in 109 seconds. Offline Gradle ran 138 JVM tests, debug and release lint, and x86_64 plus ARM64 assembly.
+- Signed personal review package: 2.4.0/code 9, arm64-v8a, 68,622,245 bytes, SHA-256 `c5a74f43b7a05c3df5dda8944c2bfab9e92fb8f32eb51387f7a8b48d0a2a3e59`. The immutable v1.0.0 to review upgrade preserved a Lebanon study record in place. The signed APK contains identical tested renderer and photo payloads and the reviewed [Natural Earth base map](MAP-PROVENANCE.md). It is not a public release.
+- All eleven bundled GLBs imported into Blender. The Windows Godot export verified selected tiles at Galapagos, Yellowstone and Hawaii Volcanoes and rejected the land-only tiles for unrelated and offshore coordinates. These checks do not establish mobile art quality or sustained frame rate. See [the follow-through checklist](FOLLOW_THROUGH.md) for Android walkthroughs and remaining gates.
+
+### Sixteen-category evidence ledger
+
+The baseline scores are from the 2.3.1 quality plan. A PASS refers only to the named evidence, not a new score or a pass of that category. The candidate is 2.4.0/code 9; Android evidence is API 37 offline unless otherwise stated.
+
+| Area | 2.3.1 | Evidence observed | Remaining acceptance |
+| --- | ---: | --- | --- |
+| Usability | 6.5 | PASS, scoped Practice discovery and River-only item search in the offline suite. | NOT RUN: 10 new players, two-tap discovery and first-session completion. |
+| UX | 6.5 | PASS, exact frozen flag round recovery after its prerequisite; scoped Learn/Practice and retained Atlas search. | NOT RUN: full widget, midnight and recreation matrix on the signed package. |
+| UI | 8 | PASS, 574 defined theme pairs (minimum 5.08:1); exact compact walkthrough tracked separately. | NOT RUN: all viewport, font, theme and IME pairings on signed build. |
+| Product design | 7.5 | PASS, clean Home and subject-room routes; four top-level destination roles. | NOT RUN: uncoached user test of the next-action hierarchy. |
+| Accessibility | 5 | PASS, map answer-picker and accessibility-node flows covered by the emulator suite. | NOT RUN: independently completed TalkBack runs and physical reach/target checks. |
+| Ease of learning | 6.5 | PASS, fresh country study starts in the chosen subregion; practiced answers stay scoped. | NOT RUN: independent first-session completion and understanding. |
+| Progression | 6.5 | PASS, exact round recovery, stored progress and review-schedule UI. | NOT RUN: all restart, day rollover, preference and launcher combinations. |
+| Learning depth | 7.5 | PASS, the graded answer and required facts must have been studied; unfamiliar distractors remain allowed. | NOT RUN: independent content review and blinded day-seven outcome. |
+| Reuse | 8 | PASS, saved-set and differentiated review-credit paths have automated coverage. | NOT RUN: alternate-format day-seven recall. |
+| System design | 8 | PASS, isolated code cleanup, offline execution and same-signer synthetic upgrade. | NOT RUN: all interruption, low-memory and parallel-start cases on device. |
+| Data portability | 7.5 | PASS, offline backup/import and signed app upgrade on the emulator. | NOT RUN: complete protected portable export and cross-tool import matrix. |
+| Privacy and safety | 8.5 | PASS, signed manifest has no Internet, network-state or exact-alarm permission. | NOT RUN: live provider, reminders and protected backup coverage. |
+| Geography data | 7 | PASS, exact replacement map/provenance match, 197 country entries and 6,071 terrain references. | OPEN: all numeric source definitions, asset-rights review and 192 curated country showcases. |
+| 2D map performance | 5.5 | PASS, Android gestures and navigation behavior, not a benchmark result. | NOT RUN: matched two-device cool and sustained frame/latency traces. |
+| 3D runtime and performance | 6 | PASS, 20 Android route/orbit/return checks plus Everest re-entry; eleven Blender imports. | NOT RUN: physical/sustained ARM64 results and other GPU backends. |
+| Verification | 8 | PASS, 138 JVM, both lint variants, 51 offline Android tests and signed emulator upgrade. | OPEN: exact-SHA hosted CI, phone/TalkBack/reminder review and independent rating. |
+
+### Local packaging cross-checks
+
+- The signed 68.62 MB file contains 27.32 MB of offline 3D pack and 23.92 MB of native libraries (compressed ZIP entry sizes). The other classes, catalogs, photos, flags and packaging account for the remainder. It remains below the unchanged 70 MB ARM64 limit.
+- Legacy compatibility: all 14 local JavaScript/SQLite tests passed, TypeScript lint passed, and Vite built into a scratch output directory. Vite size and future config-loader warnings remain; the legacy wrapper is not the signed native APK.
+
+### Exact Android renderer matrix
+
+All 20 distinct routes and a second Everest launch passed on the API 37 host-GPU emulator. For each, Android opened the real Compose Atlas destination, Godot reported a rendered scene, a swipe visibly changed the viewport, and Back returned to the feature. The test captured frames before and after input. It did not establish orbit direction or frame rate. Galapagos, Yellowstone, and Hawaii Volcanoes returned actual terrain and near-black center-crop fractions of 0.3%, 0.1%, and 0.0%, respectively. The 1008-by-1137 example render buffers for Nile and Hagia matched the displayed viewport. No result is claimed for a physical GPU or software renderer.
+
+The owner set the delivered signed ARM64 ceiling to **150,000,000 bytes** on December 21. About 70 MB remains the preferred target, not the hard cap. CI warns above the preference and rejects ARM64 release packaging over the ceiling; the final exact signed APK must be checked separately. The latest built tone revision is 68,642,725 bytes; audit screenshots are not shipped.

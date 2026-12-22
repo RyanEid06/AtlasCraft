@@ -28,15 +28,15 @@ class MapGestureTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            click(awaitNode("Atlas"))
-            awaitNode("World country map")
+            openMapReference()
+            awaitNode("Atlas map. Use the linked list to select a feature.")
             // Exercise the same renderer in its non-scrolling, fully visible map viewport.
             click(awaitNode("Full screen"))
             awaitNode("Exit full screen")
             // During navigation both the clipped directory map and the full-screen map
             // can expose the same description. Wait for the actual gesture viewport.
             val minHeight = instrumentation.targetContext.resources.displayMetrics.heightPixels * 0.45f
-            val map = awaitNode("World country map") { node ->
+            val map = awaitNode("Atlas map. Use the linked list to select a feature.") { node ->
                 Rect().also(node::getBoundsInScreen).height() >= minHeight
             }
             val frame = Rect().also(map::getBoundsInScreen)
@@ -84,7 +84,7 @@ class MapGestureTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            click(awaitNode("Atlas"))
+            openMapReference()
             click(awaitNode("Rivers"))
             val label = "River map. Use the linked list to select a river."
             awaitNode(label)
@@ -125,10 +125,11 @@ class MapGestureTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            click(awaitNode("Atlas"))
-            awaitNode("World country map")
+            openMapReference()
+            awaitNode("Atlas map. Use the linked list to select a feature.")
             enterSearch("Search countries, capitals or regions", "Lebanon")
             awaitNode("1 country")
+            assertNull(automation.rootInActiveWindow?.find("Atlas map. Use the linked list to select a feature."))
             assertNull(automation.rootInActiveWindow?.find("World country map"))
             click(awaitNode("Lebanon", excludeEditable = true))
             awaitNode("Beirut", excludeEditable = true)
@@ -143,7 +144,7 @@ class MapGestureTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val activity = instrumentation.startActivitySync(intent)
         try {
-            click(awaitNode("Atlas"))
+            openMapReference()
             click(awaitNode("Mountain ranges"))
             enterSearch("Search geographic features", "Himalayas")
             awaitNode("1 feature")
@@ -152,13 +153,26 @@ class MapGestureTest {
             val frame = Rect().also(node::getBoundsInScreen)
             val displayHeight = instrumentation.targetContext.resources.displayMetrics.heightPixels
             assertTrue("Focused mountains map should use at least 45% of the viewport", frame.height() > displayHeight * 0.45f)
-            click(awaitNode("Full world"))
+            click(awaitNode("Zoom out"))
             click(awaitNode("Fit map to region"))
-            click(awaitNode("Facts & practice"))
-            awaitNode("Practice this item")
+            assertNull(automation.rootInActiveWindow?.find("Pacific projection"))
+            assertNull(automation.rootInActiveWindow?.find("Practice this item"))
+            click(awaitNode("Facts"))
+            awaitNode("Source: Natural Earth")
+            assertNull(automation.rootInActiveWindow?.find("Pacific projection"))
+            assertNull(automation.rootInActiveWindow?.find("Practice this item"))
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }
+    }
+
+    private fun openMapReference() {
+        click(awaitNode("Preferences"))
+        click(awaitNode("Map reference"))
+        // A map-gesture test needs the blank directory view. The app preserves
+        // prior searches legitimately, so explicitly clear this test's query.
+        awaitNode("Search countries, capitals or regions")
+        automation.rootInActiveWindow?.find("Clear")?.let(::click)
     }
 
     private fun enterSearch(label: String, query: String) {

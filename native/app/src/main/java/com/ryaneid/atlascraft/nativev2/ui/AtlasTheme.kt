@@ -19,46 +19,43 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.ryaneid.atlascraft.nativev2.data.ThemeChoice
 
-internal val hybridForest = Color(0xFF28654D)
-internal val hybridGold = Color(0xFFE9B657)
-internal val hybridGoldOnForest = Color(0xFFFFDA92)
-internal val hybridInk = Color(0xFF20352B)
-internal val hybridOcean = Color(0xFFD7ECF4)
+private val hybridAccent = Color(0xFF263746)
+private val hybridInk = Color(0xFF202831)
 
 private val day = lightColorScheme(
-    primary = hybridForest, onPrimary = Color.White,
-    primaryContainer = Color(0xFFDCECDD), onPrimaryContainer = hybridInk,
-    secondary = Color(0xFF506958), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE4EDDF), onSecondaryContainer = hybridInk,
+    primary = hybridAccent, onPrimary = Color.White,
+    primaryContainer = Color(0xFFE1E8EE), onPrimaryContainer = hybridInk,
+    secondary = Color(0xFF555F68), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE9EDF0), onSecondaryContainer = hybridInk,
     tertiary = Color(0xFF775314), onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF9EDC9), onTertiaryContainer = Color(0xFF3A2B12),
-    background = Color(0xFFF7F5EE), onBackground = hybridInk,
-    surface = Color(0xFFFFFDF9), onSurface = hybridInk,
-    surfaceVariant = Color(0xFFEBEEE5), onSurfaceVariant = Color(0xFF4F6558),
-    outline = Color(0xFF687A6F), outlineVariant = Color(0xFFD8DED2),
+    background = Color(0xFFF5F6F8), onBackground = hybridInk,
+    surface = Color(0xFFFFFFFF), onSurface = hybridInk,
+    surfaceVariant = Color(0xFFEAEDF1), onSurfaceVariant = Color(0xFF4C5968),
+    outline = Color(0xFF687483), outlineVariant = Color(0xFFD8DDE4),
     error = Color(0xFFAC302A), onError = Color.White,
     errorContainer = Color(0xFFF9DBD5), onErrorContainer = Color(0xFF6F241D),
 )
 
 private val night = darkColorScheme(
-    primary = Color(0xFFA3D8B7), onPrimary = Color(0xFF153A2C),
-    primaryContainer = Color(0xFF28503F), onPrimaryContainer = Color(0xFFE4F3E6),
-    secondary = Color(0xFFB9CDBD), onSecondary = Color(0xFF24392C),
-    secondaryContainer = Color(0xFF30483A), onSecondaryContainer = Color(0xFFE3EFE2),
+    primary = Color(0xFFCCD9E6), onPrimary = Color(0xFF263746),
+    primaryContainer = Color(0xFF334557), onPrimaryContainer = Color(0xFFE7EEF5),
+    secondary = Color(0xFFBEC8D0), onSecondary = Color(0xFF292F35),
+    secondaryContainer = Color(0xFF37424D), onSecondaryContainer = Color(0xFFE8EDF3),
     tertiary = Color(0xFFF2C97E), onTertiary = Color(0xFF402E14),
     tertiaryContainer = Color(0xFF493820), onTertiaryContainer = Color(0xFFFFE8B2),
-    background = Color(0xFF14221D), onBackground = Color(0xFFE7EEE4),
-    surface = Color(0xFF1D2E26), onSurface = Color(0xFFE7EEE4),
-    surfaceVariant = Color(0xFF2A3B32), onSurfaceVariant = Color(0xFFBDCBBF),
-    outline = Color(0xFF93A899), outlineVariant = Color(0xFF42564A),
+    background = Color(0xFF14191F), onBackground = Color(0xFFE8EDF3),
+    surface = Color(0xFF1D242C), onSurface = Color(0xFFE8EDF3),
+    surfaceVariant = Color(0xFF2B3440), onSurfaceVariant = Color(0xFFC0CBD8),
+    outline = Color(0xFF97A5B4), outlineVariant = Color(0xFF435160),
     error = Color(0xFFFFB4A9), onError = Color(0xFF552019),
     errorContainer = Color(0xFF5B2B27), onErrorContainer = Color(0xFFFFDAD4),
 )
 
 private val baseline = Typography()
 private val typography = Typography(
-    headlineMedium = baseline.headlineMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black),
-    titleLarge = baseline.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+    headlineMedium = baseline.headlineMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold),
+    titleLarge = baseline.titleLarge.copy(fontWeight = FontWeight.SemiBold),
     titleMedium = baseline.titleMedium.copy(fontWeight = FontWeight.Bold),
     labelLarge = baseline.labelLarge.copy(fontWeight = FontWeight.Bold),
 )
@@ -74,7 +71,7 @@ internal fun subjectSurface(label: String): Color {
         "Mountain ranges", "Mountain peaks", "Deserts" -> 0xFFE9DFD1 to 0xFF4B3C2F
         "Volcanoes" -> 0xFFFBE0CD to 0xFF513829
         "Wonders", "Daily challenge" -> 0xFFF9EDC9 to 0xFF4B4027
-        else -> 0xFFE7EBDB to 0xFF344539
+        else -> 0xFFE9EDF0 to 0xFF35414D
     }
     return Color(if (dark) pair.second else pair.first)
 }

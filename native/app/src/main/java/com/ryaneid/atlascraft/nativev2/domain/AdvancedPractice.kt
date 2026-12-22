@@ -42,7 +42,7 @@ val referenceModes = setOf(
 
 internal fun advancedQuestion(
     mode: PracticeMode, country: Country, pool: List<Country>, world: List<Country>,
-    reference: PracticeReference, random: Random, studied: StudiedFacts? = null,
+    reference: PracticeReference, random: Random, studied: StudiedFacts? = null, boundedPeers: Boolean = false,
 ): PracticeQuestion? {
     val populations = reference.statistics
     fun choices(countries: List<Country>) = countries.map { PracticeChoice(it.code, it.name) }
@@ -59,7 +59,8 @@ internal fun advancedQuestion(
         PracticeMode.MATCH_CAPITALS -> "capital"
         else -> null
     }
-    val others = (pool.shuffled(random) + world.shuffled(random)).distinctBy { it.code }.filter {
+    val candidates = if (boundedPeers && peerFact != null) pool.shuffled(random) else pool.shuffled(random) + world.shuffled(random)
+    val others = candidates.distinctBy { it.code }.filter {
         it.code != country.code && (studied == null || peerFact == null || "country.${it.code}.$peerFact" in studied)
     }
     val comparable = if (mode == PracticeMode.AREA) "land area" else "population"

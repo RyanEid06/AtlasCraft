@@ -1,0 +1,4 @@
+
+### Global regional overview grid
+
+GEBCO Bathymetric Compilation Group 2026 (2026), *The GEBCO_2026 Grid: a continuous terrain model for oceans and land at 15 arc-second intervals*, [DOI: 10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa](https://doi.org/10.5285/4f68d5c7-45eb-f999-e063-7086abc036fa). The shipped overview samples the ice-surface product at five arc-minutes from public CEDA OPeNDAP data; the source and band hashes are in `regional-gebco-five-minute.json`. The [GEBCO terms](https://www.gebco.net/data-products/gridded-bathymetry/terms-of-use) permit adaptation and redistribution with acknowledgement. The preview is generalized and vertically exaggerated, not a survey or navigation aid. GEBCO, IHO and IOC do not endorse AtlasCraft. Separate authored and measured tiles retain their own sources.

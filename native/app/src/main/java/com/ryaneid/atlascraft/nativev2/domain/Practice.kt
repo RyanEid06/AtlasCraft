@@ -127,12 +127,14 @@ fun resolveCountryName(value: String, countries: List<Country>): Country? {
         .distinctBy { it.code }.singleOrNull()
 }
 
-fun practicePool(countries: List<Country>, config: PracticeConfig): List<Country> = countries.filter { country ->
-    val matchesScope = config.scopes.isEmpty() || "c:${country.continent}" in config.scopes ||
-        "r:${country.continent}|${country.subregion}" in config.scopes
-    val matchesCode = config.countryCodes.isEmpty() || country.code in config.countryCodes
-    matchesScope && matchesCode
-}.distinctBy { it.code }
+fun practicePool(countries: List<Country>, config: PracticeConfig): List<Country> {
+    val scopes = config.scopes.mapNotNull(StudyRegion::fromKey)
+    return countries.filter { country ->
+        val matchesScope = config.scopes.isEmpty() || scopes.any { it.contains(country) }
+        val matchesCode = config.countryCodes.isEmpty() || country.code in config.countryCodes
+        matchesScope && matchesCode
+    }.distinctBy { it.code }
+}
 
 internal fun practiceQuestions(
     countries: List<Country>,
@@ -155,15 +157,21 @@ internal fun practiceQuestions(
     val mixed = config.mode in setOf(PracticeMode.MIXED_EXAM, PracticeMode.TIMED, PracticeMode.SURVIVAL)
     val modes = listOf(PracticeMode.FIND_COUNTRY, PracticeMode.CAPITAL_MATCH, PracticeMode.FLAG_TO_COUNTRY,
         PracticeMode.CAPITAL_TO_COUNTRY, PracticeMode.IDENTIFY_REGION)
-    return pool.shuffled(random).asSequence().mapIndexedNotNull { index, country ->
+    val questions = pool.shuffled(random).asSequence().mapIndexedNotNull { index, country ->
         val candidates = if (mixed) List(modes.size) { modes[(index + it) % modes.size] } else listOf(config.mode)
         candidates.firstNotNullOfOrNull { mode ->
-            val question = if (mode in referenceModes) advancedQuestion(mode, country, pool, countries, reference, random, studied)
+            val question = if (mode in referenceModes) advancedQuestion(mode, country, pool, countries, reference, random, studied, boundedPeers = config.scopes.isNotEmpty())
             else makeQuestion(countries, pool, config.copy(mode = mode), country, random)
             question?.takeIf { (eligibleSkills == null || it.skillId in eligibleSkills) && studied?.allows(it) != false }
                 ?.adjustDifficulty(config.difficulty, random)
         }
-    }.take(count.coerceIn(0, pool.size)).toList()
+    }
+    // A pair in reversed display order is still the same comparison.
+    val unique = if (config.mode in setOf(PracticeMode.POPULATION, PracticeMode.AREA,
+            PracticeMode.RANK_POPULATION, PracticeMode.RANK_AREA, PracticeMode.RANK_DENSITY)) {
+        questions.distinctBy { question -> question.choices.map(PracticeChoice::value).sorted() }
+    } else questions
+    return unique.take(count.coerceIn(0, pool.size)).toList()
 }
 
 fun practiceQuestion(

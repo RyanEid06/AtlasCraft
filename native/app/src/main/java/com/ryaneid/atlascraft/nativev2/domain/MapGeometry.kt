@@ -18,8 +18,8 @@ data class MapFrame(val x: Float, val y: Float, val width: Float, val height: Fl
         return MapFrame(x - (wide - width) / 2, y - (tall - height) / 2, wide, tall)
     }
 
-    fun zoom(factor: Float, anchorX: Float, anchorY: Float): MapFrame {
-        val wide = (width * factor).coerceIn(6f, 2400f)
+    fun zoom(factor: Float, anchorX: Float, anchorY: Float, minimumWidth: Float = 6f): MapFrame {
+        val wide = (width * factor).coerceIn(minimumWidth, 2400f)
         val tall = height * (wide / width)
         return MapFrame(x + (width - wide) * anchorX, y + (height - tall) * anchorY, wide, tall)
     }
@@ -155,8 +155,12 @@ data class AtlasGeometry(val world: MapScene, val pacific: MapScene, val frames:
     fun scene(scopes: Set<String>) = if (usesPacific(scopes)) pacific else world
 
     fun frameWithRegionalTargets(scopes: Set<String>, allowed: Set<String>): MapFrame {
-        val approved = frame(scopes)
-        if (scopes.isEmpty() || approved == frame(emptySet())) return approved
+        val source = frame(scopes)
+        val worldFrame = frame(emptySet())
+        val approved = if (scopes.size == 1 && source == worldFrame) {
+            scene(scopes).focusedFrame(allowed) ?: source
+        } else source
+        if (scopes.isEmpty() || approved == worldFrame) return approved
         // The approved Europe crop contains European Russia. Its world anchor lies in Asia,
         // so the full-world control, not a zoomed-out Europe, exposes the whole transcontinental shape.
         val europeOnly = scopes.all { it == "c:Europe" || it.startsWith("r:Europe|") }
@@ -186,3 +190,8 @@ data class AtlasGeometry(val world: MapScene, val pacific: MapScene, val frames:
         )
     }
 }
+
+/** A locator represents a tiny field extent without inflating its mapped rectangle. */
+internal fun showFieldSectionLocator(widthPx: Float, heightPx: Float, cutoffPx: Float): Boolean =
+    widthPx.isFinite() && heightPx.isFinite() && cutoffPx.isFinite() &&
+        widthPx > 0f && heightPx > 0f && maxOf(widthPx, heightPx) < cutoffPx

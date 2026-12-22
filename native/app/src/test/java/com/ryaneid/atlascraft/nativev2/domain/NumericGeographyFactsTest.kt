@@ -8,6 +8,207 @@ import org.junit.Test
 
 class NumericGeographyFactsTest {
     @Test
+    fun grandTetonRetainsTheUsGsHeightReference() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159106281", "Grand Teton",
+            "Mountain peaks", "North America", 4199, null, listOf(shape))
+        val question = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("4199", question.answer)
+        assertEquals("grand-teton-usgs", question.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("4,199 m"))
+        assertEquals("natural-earth-elevation-5.1.2", feature.copy(elevationM = 4198).knownElevationSource?.id)
+    }
+
+    @Test
+    fun mountBakerKeepsHeightAndUsesOfficialReference() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159106239", "Mount Baker",
+            "Mountain peaks", "North America", 3286, null, listOf(shape))
+        val question = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("3286", question.answer)
+        assertEquals("baker-usgs", question.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("3,286 m"))
+        assertEquals("natural-earth-elevation-5.1.2", feature.copy(elevationM = 3287).knownElevationSource?.id)
+    }
+
+    @Test
+    fun mountWhitneyKeepsItsExistingAnswerAndNamedDatum() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159106313", "Mount Whitney",
+            "Mountain peaks", "North America", 4421, null, listOf(shape))
+        val q = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("4421", q.answer)
+        assertEquals("whitney-nps", q.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("NAVD88"))
+    }
+
+    @Test
+    fun mountShastaUsesTheUsGsReferenceWithoutRegradingOldSnapshots() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val old = GeographyFeature("mountain-peaks-1159106277", "Mount Shasta",
+            "Mountain peaks", "North America", 4322, null, listOf(shape))
+        val updated = old.copy(elevationM = 4317)
+        val config = PracticeConfig(PracticeMode.ESTIMATE_ELEVATION)
+        val previous = physicalQuestions(listOf(old), config, Random(3)).single()
+        val question = physicalQuestions(listOf(updated), config, Random(3)).single()
+        assertEquals("4322", previous.answer)
+        assertEquals("4317", question.answer)
+        assertEquals(previous.skillId, question.skillId)
+        assertEquals(previous.locations, question.locations)
+        assertEquals("shasta-usgs", question.numericFacts.single().source.id)
+        assertTrue(updated.elevationSource.contains("4,317 m"))
+        assertEquals("natural-earth-elevation-5.1.2", old.knownElevationSource?.id)
+    }
+
+    @Test
+    fun monteRosaUsesTheHighestSummitWithoutChangingTheExistingAnswer() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159105985", "Monte Rosa Massif",
+            "Mountain peaks", "Europe", 4634, null, listOf(shape))
+        val question = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("4634", question.answer)
+        assertEquals("monte-rosa-sac", question.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("Dufourspitze"))
+        assertEquals("natural-earth-elevation-5.1.2", feature.copy(elevationM = 4635).knownElevationSource?.id)
+    }
+
+    @Test
+    fun matterhornUsesTheSwissSummitWithoutChangingTheAnswer() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159105929", "Matterhorn",
+            "Mountain peaks", "Europe", 4478, null, listOf(shape))
+        val question = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("4478", question.answer)
+        assertEquals("matterhorn-sac", question.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("Swiss summit"))
+    }
+
+    @Test
+    fun mountHoodRetainsItsExistingHeightAndSkill() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159106287", "Mount Hood",
+            "Mountain peaks", "North America", 3426, null, listOf(shape))
+        val question = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION), Random(3)).single()
+        assertEquals("3426", question.answer)
+        assertEquals("hood-usgs", question.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("3,426 m"))
+    }
+
+    @Test
+    fun stanleyUsesMargheritaHeightWithoutRewritingAnOldQuestion() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val old = GeographyFeature("mountain-peaks-1159105299", "Mount Stanley",
+            "Mountain peaks", "Africa", 4979, null, listOf(shape))
+        val current = old.copy(elevationM = 5109)
+        val config = PracticeConfig(PracticeMode.ESTIMATE_ELEVATION)
+        val previous = physicalQuestions(listOf(old), config, Random(3)).single()
+        val question = physicalQuestions(listOf(current), config, Random(3)).single()
+        assertEquals("4979", previous.answer)
+        assertEquals("5109", question.answer)
+        assertEquals(previous.skillId, question.skillId)
+        assertEquals(previous.locations, question.locations)
+        assertEquals("stanley-uwa", question.numericFacts.single().source.id)
+        assertTrue(current.elevationSource.contains("Margherita"))
+        assertEquals("natural-earth-elevation-5.1.2", old.knownElevationSource?.id)
+    }
+
+    @Test
+    fun mountElbrusRetainsTheWesternSummitAnswer() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val feature = GeographyFeature("mountain-peaks-1159105953", "Mount Elbrus",
+            "Mountain peaks", "Europe", 5642, null, listOf(shape))
+        val q = physicalQuestions(listOf(feature), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION),
+            Random(3)).single()
+        assertEquals("5642", q.answer)
+        assertEquals("elbrus-nasa-2002", q.numericFacts.single().source.id)
+        assertTrue(feature.elevationSource.contains("west summit"))
+    }
+
+    @Test
+    fun vinsonKeeps4892WithTheDatedGpsReport() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val peak = GeographyFeature("mountain-peaks-1159105413", "Vinson Massif",
+            "Mountain peaks", "Antarctica", 4892, null, listOf(shape))
+        val question = physicalQuestions(listOf(peak), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION),
+            Random(3)).single()
+        assertEquals("4892", question.answer)
+        assertEquals("vinson-gps-2004", question.numericFacts.single().source.id)
+        assertTrue(peak.elevationSource.contains("2004"))
+    }
+
+    @Test
+    fun toubkalUsesMoroccanPublishedHeightWithoutChangingTheHistoricalSnapshot() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val old = GeographyFeature("mountain-peaks-1159105269", "Jbel Toubkal",
+            "Mountain peaks", "Africa", 4165, null, listOf(shape))
+        val current = old.copy(elevationM = 4167)
+        val question = physicalQuestions(listOf(current), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION),
+            Random(3)).single()
+        assertEquals("4167", question.answer)
+        assertEquals("toubkal-anef-2024", question.numericFacts.single().source.id)
+        assertTrue(current.elevationSource.contains("2024"))
+        assertEquals("natural-earth-elevation-5.1.2", old.knownElevationSource?.id)
+    }
+
+    @Test
+    fun denaliUses2015SummitSurveyWithoutReclassifyingAnOldHeight() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val old = GeographyFeature("mountain-peaks-1159106297", "Denali",
+            "Mountain peaks", "North America", 6194, null, listOf(shape))
+        val surveyed = old.copy(elevationM = 6190)
+        val question = physicalQuestions(listOf(surveyed), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION),
+            Random(3)).single()
+        assertEquals("6190", question.answer)
+        assertEquals("denali-usgs-noaa-2015", question.numericFacts.single().source.id)
+        assertTrue(surveyed.elevationSource.contains("20,310 ft"))
+        assertEquals("natural-earth-elevation-5.1.2", old.knownElevationSource?.id)
+    }
+
+    @Test
+    fun montBlancRetains4807WithADatedSurveyRatherThanAFixedSnowCap() {
+        val shape = GeographyShape(MapPoint(4f, 3f), MapFrame(0f, 0f, 9f, 8f), "")
+        val peak = GeographyFeature("mountain-peaks-1159105949", "Mont Blanc",
+            "Mountain peaks", "Europe", 4807, null, listOf(shape))
+        val question = physicalQuestions(listOf(peak), PracticeConfig(PracticeMode.ESTIMATE_ELEVATION),
+            Random(3)).single()
+        assertEquals("4807", question.answer)
+        assertEquals("mont-blanc-ign-2026", question.numericFacts.single().source.id)
+        assertTrue(peak.elevationSource.contains("17 September 2026"))
+    }
+
+    @Test
+    fun aconcaguaUsesIgnHeightWithoutChangingTheExistingLocationQuestion() {
+        val shape = GeographyShape(MapPoint(3f, 4f), MapFrame(0f, 0f, 9f, 8f), "")
+        val old = GeographyFeature("mountain-peaks-1159108719", "Aconcagua",
+            "Mountain peaks", "South America", 6959, null, listOf(shape))
+        val config = PracticeConfig(PracticeMode.ESTIMATE_ELEVATION)
+        val previous = physicalQuestions(listOf(old), config, Random(8)).single()
+        val updated = physicalQuestions(listOf(old.copy(elevationM = 6961)), config, Random(8)).single()
+        assertEquals("6959", previous.answer)
+        assertEquals("6961", updated.answer)
+        assertEquals(previous.skillId, updated.skillId)
+        assertEquals(previous.locations, updated.locations)
+        assertEquals("aconcagua-ign-2011-2012", updated.numericFacts.single().source.id)
+    }
+
+    @Test
+    fun aorakiUsesTheSurveyedHeightForNewQuestionsWithoutChangingTheLocationSkill() {
+        val point = MapPoint(3f, 4f)
+        val shape = GeographyShape(point, MapFrame(0f, 0f, 10f, 10f), "")
+        val oldPeak = GeographyFeature("mountain-peaks-1159107729", "Aoraki / Mount Cook",
+            "Mountain peaks", "Oceania", 3754, null, listOf(shape))
+        val current = oldPeak.copy(elevationM = 3724)
+        val setup = PracticeConfig(PracticeMode.ESTIMATE_ELEVATION)
+        val oldRound = physicalQuestions(listOf(oldPeak), setup, Random(8)).single()
+        val newRound = physicalQuestions(listOf(current), setup, Random(8)).single()
+        assertEquals("3754", oldRound.answer)
+        assertEquals("3724", newRound.answer)
+        assertEquals(oldRound.skillId, newRound.skillId)
+        assertEquals(oldRound.locations, newRound.locations)
+        assertEquals("aoraki-survey-2013", newRound.numericFacts.single().source.id)
+    }
+
+    @Test
     fun densityRankingRequiresThreeDifferentDisplayedValues() {
         val countries = listOf("AA", "BB", "CC", "DD").map {
             Country(it, it, "Capital $it", "Europe", "Europe", "", emptyList())

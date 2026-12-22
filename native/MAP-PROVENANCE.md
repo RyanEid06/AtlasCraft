@@ -27,3 +27,7 @@ The first command refuses inputs not matching the pinned digests. To regenerate 
 - The old HTML importer can still reproduce the separate country roster, not the base map. The legacy web map imports the separate world-atlas dependency rather than the old native JSON. Historical commits, older personal APKs, and untracked user collateral are not altered by this change.
 
 Before public release, verify the exact signed APK contains these reviewed assets, not merely this working tree. Record the owner rights decision, audit everything else packaged or redistributed, and finish signed-device acceptance. Old artifacts must not be included in release collateral.
+
+## December 21, 2026: signed review package
+
+The extracted files match the checked-in reviewed assets: `reference-map.json` SHA-256 `ace8b699fa4f9a85207eca82af759580c651c7db8decb1272db64772cab97543` and `reference-map-provenance.json` SHA-256 `10b17c0b7a1ab3553aaf67859c010201dee943dcfcdd2c14c223491df4c5f727`. The [upstream terms](https://www.naturalearthdata.com/about/terms-of-use/) describe the Natural Earth raster and vector data as public domain and explicitly permit modification and electronic distribution. This clears the provenance question for the replacement base polygons and their marker inputs, not for unrelated visual assets or historical copies of the Country Trainer HTML.

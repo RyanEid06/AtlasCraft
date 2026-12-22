@@ -1,0 +1,65 @@
+Country landmark showcase provenance and reuse
+
+Five profiles currently have seven editorial highlights: Lebanon, Türkiye, France, the United Kingdom, and the United Arab Emirates. These are not popularity rankings. The other countries use reviewed Atlas and UNESCO suggestions. Each description is an original paraphrase. Factual references in the app are distinct from image licenses. Each attached photograph is licensed individually as listed here.
+
+The approximate Jeita representative point (33.944 N, 35.644 E; GeoNames 273293) is not an entrance survey. UNESCO map entries use existing Atlas coordinates and feature IDs. The Baalbek, Hagia Sophia, and Elizabeth Tower display aliases do not change their underlying 3D routes; broader UNESCO entries remain in the directory. The Eiffel Tower is not equated with the entire Banks of the Seine site. No right to reuse an architectural work is inferred from the license to a photograph of it.
+
+landmark-photos/byblos-port.webp
+Title: Byblos-109933.jpg (ruined tower at entrance to Byblos port)
+Author / rights credit: Véronique Dauge / UNESCO; Wikimedia Commons GLAM-Wiki partnership
+Original file page: https://commons.wikimedia.org/wiki/File:Byblos-109933.jpg
+Original file URL: https://upload.wikimedia.org/wikipedia/commons/3/33/Byblos-109933.jpg
+License: Creative Commons Attribution-ShareAlike 3.0 IGO
+License URL: https://creativecommons.org/licenses/by-sa/3.0/igo/
+Changes: Resized from 2048 × 1536 to 1120 × 840 and converted to WebP; uncropped. The derivative is supplied under the same license. No endorsement implied.
+Original SHA-256: 8893d9cc948229c0d8462230b64ed1265b88ad6f652261e467e74156b1ae82bb
+
+UAE reference-only coordinates:
+- Grand Mosque: Sheikh Zayed Grand Mosque Centre, published DMS coordinate, converted and rounded; https://www.szgmc.gov.ae/en/worshippers/en-w-getting-to-the-mosque ; architecture facts from Centre home.
+- Louvre Abu Dhabi: location rounded to 0.001 degrees, supported by on-site Commons geotag https://commons.wikimedia.org/wiki/File:LouvreAD_tree.jpg and Wikidata Q3176133 / OSM-derived Mapcarta 35900998; museum operator verifies Saadiyat Island and the dome. Point is the museum area, not an entrance survey.
+- Jebel Jais Viewing Deck Park: operator publishes 25.937837, 56.131012; https://visitjebeljais.com/blog/hiking-trails-jebel-jais . Not a summit marker or claim about which side of the border bears the summit.
+- Reference cards have no map or 3D route unless later added to the actual Atlas catalog. No building photographs of the modern UAE buildings were embedded.
+
+landmark-photos/cappadocia-goreme.webp
+Credit: Niels Elgaard Larsen
+License (including packaged derivative): CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+File page: https://commons.wikimedia.org/wiki/File:GoremeFairyChimneys.jpg
+Original file: https://upload.wikimedia.org/wikipedia/commons/4/47/GoremeFairyChimneys.jpg
+Changes: Resized to 1120 × 840 and converted to WebP; no crop.
+Original SHA-256: 22f21d0c5f614af36d4b8d1fa926518b78e904b31d73d2ea3866fb63c40db9f1
+Packaged SHA-256: 7840697516b1f0346fd98d36d117ade62e498ff0fc25c15ba953be28d46cd18d
+Packaged bytes: 226158
+
+landmark-photos/jeita-grotto.webp
+Title: Jeita Grotto ITH044.jpg
+Author: Dennis Chanter
+Original file page: https://commons.wikimedia.org/wiki/File:Jeita_Grotto_ITH044.jpg
+Original file URL: https://upload.wikimedia.org/wikipedia/commons/4/4b/Jeita_Grotto_ITH044.jpg
+License: CC BY 4.0
+License URL: https://creativecommons.org/licenses/by/4.0/
+Changes: Resized from 2400 x 1600 to 1600 x 1067 and converted to WebP; no crop.
+Original SHA-256: 3f6d2b8fa332d5bb1884a0c5cabd465a8d192bb1332e91312c98430891fd8ba3
+Packaged SHA-256: b062e6051ababcaf177171f2af4755acf596e7a71d327fed5032f248a0163a83
+Packaged bytes: 173026
+
+landmark-photos/cedars-of-god.webp
+Title: Cedars of God reserve.jpg
+Author: Sleimanjoe7
+Original file page: https://commons.wikimedia.org/wiki/File:Cedars_of_God_reserve.jpg
+Original file URL: https://upload.wikimedia.org/wikipedia/commons/c/cc/Cedars_of_God_reserve.jpg
+License: CC BY-SA 4.0
+License URL: https://creativecommons.org/licenses/by-sa/4.0/
+Changes: Resized from 4032 x 2268 to 1600 x 900 and converted to WebP; no crop.
+Original SHA-256: d0fec99a50682c6a2cdfcc6a3da510b34221029469832ca60efb36826e5f8824
+Packaged SHA-256: 4798e04c3c0d218b85339b534d753dc96a549ea162ab535612dbd1426746f84d
+Packaged bytes: 598928
+
+landmark-photos/tyre-roman-necropolis.webp
+Credit: Véronique Dauge / UNESCO
+License (including packaged derivative): CC BY-SA 3.0 IGO https://creativecommons.org/licenses/by-sa/3.0/igo/
+File page: https://commons.wikimedia.org/wiki/File:Tyre-109955.jpg
+Original file: https://upload.wikimedia.org/wikipedia/commons/0/00/Tyre-109955.jpg
+Changes: Resized to 1280 x 960 and converted to WebP; no crop.
+Original SHA-256: 7135316630253debb88126539c4111565ead878dd1e63381aefaa80334cb4347
+Packaged SHA-256: e745d88baef63ad1085667a159f506987162a551409da1525724341111e1043d
+Packaged bytes: 300344

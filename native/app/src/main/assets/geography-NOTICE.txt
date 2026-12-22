@@ -28,3 +28,40 @@ https://www.iana.org/time-zones
 The imported zone1970.tab file is in the public domain.
 
 See geography-sources.json for input snapshots, locations and checksums.
+
+Denali, Mount Elbrus, Manaslu, Puncak Jaya, Mount Kosciuszko, Mount Kenya and Mount Stanley summit models and contours:
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.
+The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
+https://s3.waw3-1.cloudferro.com/swift/v1/portal_uploads_prod/CSCDA_ESA_Mission-specific_Annex_31_Oct_22_latest.pdf#page=21
+
+Puncak Jaya glacier outlines (2018 and 2024):
+Ibel, David; Mölg, Thomas; Sommer, Christian (2025): Surveying tropical glacier change on Puncak Jaya (Irian Jaya/West Papua, Indonesia) in recent years using multispectral high-resolution satellite imagery, publishing updated map of change 1850-2024 [dataset]. PANGAEA, https://doi.org/10.1594/PANGAEA.979847.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/.
+Original corrected-version vectors reprojected for the Atlas and placed on the measured 3D terrain; no third-party satellite imagery is included.
+
+Lake Cootapatamba shoreline, TopoID 504987958: NSW Spatial Services Hydrography, Creative Commons Attribution.
+https://www.data.nsw.gov.au/data/dataset/nsw-hydrography/resource/0b34ab45-b4f5-4d34-ad92-84a018cc4605
+Original mapped shoreline projected onto the 2D atlas and illustrated on the measured terrain; not a live water level.
+
+Mount Rainier focused summit study: USGS 3DEP, public domain, https://www.usgs.gov/3d-elevation-program.
+Selected Emmons and Nisqually historical outlines: RGI 7.0 Consortium (2023), NSIDC, CC BY 4.0;
+https://doi.org/10.5067/f6jmovy5navz. Mapped September 9, 1970; outlines projected and rasterized for study.
+The separate Volcanoes visit retains its original sourced terrain.
+
+Mount Stanley, primary January 2022 mapped ice: Hinzmann, Anne; Moelg, Thomas; Braun, Matthias Holger; Cullen, Nicolas J; Hardy, Douglas R; Kaser, Georg; Prinz, Rainer (2024). Manual detection of glacier extents on Kilimanjaro, Mount Kenya, and in the Rwenzori Range in 2021/2022 [dataset]. PANGAEA, https://doi.org/10.1594/PANGAEA.963210. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/.
+Selected 46 Mount Stanley source records, reprojected and rasterized as historical outlines, not current ice limits.
+
+Mount Hood measured summit relief: USGS 3DEP, public domain, https://www.usgs.gov/3d-elevation-program.
+Historical Coe and Eliot glacier limits mapped September 9, 1956: RGI 7.0 Consortium (2023), NSIDC, CC BY 4.0, https://doi.org/10.5067/f6jmovy5navz. Selected original rings projected and rasterized; not present ice conditions.
+
+Matterhorn: 2024 swissALTI3D 2 m source terrain, 2023 SWISSIMAGE 2 m orthophoto, SwissNames3D summit and hut locations, ©swisstopo. Processed to a 10 m grid with a resized, gently exposure-adjusted orthophoto; historic imagery, not live conditions. Source terms https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices.
+
+Monte Rosa: 2024 swissALTI3D 2 m source terrain, 2023 SWISSIMAGE 2 m orthophoto, SwissNames3D summit and hut locations and legal national border, ©swisstopo. Processed to a 16 m grid with a resized, gently exposure-adjusted orthophoto; historic imagery, not live conditions. Source terms https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices.
+
+Mount Shasta measured summit relief: USGS 3DEP public domain, https://www.usgs.gov/3d-elevation-program; actual USDA/USGS NAIP July 15–16 2022 imagery, public domain, https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/. Photo by John Scurlock, USGS public domain, https://www.usgs.gov/media/images/mount-shasta-ca. Historic imagery, not current snow.
+
+Mount Whitney: USGS 3DEP public-domain terrain; USDA NAIP 2020 via California Department of Fish and Wildlife (Creative Commons Attribution, https://publish.data.ca.gov/dataset/naip-2020-60cm-california), resampled and exposure-adjusted. Named educational route from USDA Forest Service and USGS National Transportation Dataset/NPS trail centerlines (separate segments, not navigation). Photo Cullen328, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Mount_Whitney_September_2009.JPG.
+
+Mount Baker: USGS 3DEP public-domain measured elevation, https://www.usgs.gov/3d-elevation-program; actual USDA NAIP September 27, 2017 public-domain imagery, https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/. GNIS Sherman Crater ID 1525671, https://edits.nationalmap.gov/apps/gaz-domestic/public/search/names/1525671. Ken McGee USGS public-domain historical reference photo, https://www.usgs.gov/media/images/sherman-crater-left-true-summit-mount-baker-wa. Imagery is historical, not current conditions.
+
+Grand Teton: USGS 3DEP public-domain measured elevation, https://www.usgs.gov/3d-elevation-program; matched broad and finer July 19, 2022 USDA NAIP public-domain imagery, https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/. GNIS Middle Teton named summit 1601431, https://edits.nationalmap.gov/apps/gaz-domestic/public/search/names/1601431. Phil Stoffer USGS public-domain historic view, https://www.usgs.gov/media/images/grand-tetons-national-park-19. Historical imagery, not current conditions.

@@ -1,0 +1,4 @@
+# Kotlin tokens are identical across platforms; keep line offsets stable for lint.
+native/**/*.kt text eol=lf
+native/**/*.kts text eol=lf
+native/expedition/game/regional-gebco-five-minute.bin binary

@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 1,
+  "countries": {
+    "LB": [
+      {
+        "id": "place-baalbek",
+        "aliases": [
+          "heritage-294"
+        ],
+        "name": "Baalbek",
+        "description": "The Roman sanctuary includes the monumental Temple of Jupiter, with six standing columns.",
+        "latitude": 34.00667,
+        "longitude": 36.20417,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/294/",
+        "presentation": "AUTHORED_3D"
+      },
+      {
+        "id": "heritage-295",
+        "name": "Byblos",
+        "description": "Inscriptions found in this port document the spread of the Phoenician alphabet.",
+        "latitude": 34.11917,
+        "longitude": 35.64556,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/295/",
+        "presentation": "MAP",
+        "photo": {
+          "asset": "landmark-photos/byblos-port.webp",
+          "alt": "Stone tower ruins at the entrance to Byblos port, photographed from the waterfront",
+          "author": "Véronique Dauge / UNESCO",
+          "license": "CC BY-SA 3.0 IGO",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/igo/",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Byblos-109933.jpg",
+          "changes": "Resized to 1120 × 840 and converted to WebP; no crop."
+        }
+      },
+      {
+        "id": "landmark-lb-jeita",
+        "name": "Jeita Grotto",
+        "description": "In the Nahr el-Kalb valley, the upper and lower cave levels show how water shapes limestone.",
+        "latitude": 33.944,
+        "longitude": 35.644,
+        "sourceName": "German Federal Institute for Geosciences and Natural Resources",
+        "sourceUrl": "https://www.bgr.bund.de/EN/Themen/Wasser/Projekte/abgeschlossen/TZ/Libanon/techn_rep_7.pdf",
+        "presentation": "REFERENCE",
+        "photo": {
+          "asset": "landmark-photos/jeita-grotto.webp",
+          "alt": "Illuminated limestone columns and flowstone inside Jeita Grotto",
+          "author": "Dennis Chanter",
+          "license": "CC BY 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jeita_Grotto_ITH044.jpg",
+          "changes": "Resized from 2400 x 1600 to 1600 x 1067 and converted to WebP; no crop."
+        }
+      },
+      {
+        "id": "heritage-850",
+        "name": "Qadisha Valley and the Cedars of God",
+        "description": "The rugged valley shelters early Christian monasteries; the nearby forest preserves old Lebanon cedars.",
+        "latitude": 34.25389,
+        "longitude": 35.95111,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/850/",
+        "presentation": "MAP",
+        "photo": {
+          "asset": "landmark-photos/cedars-of-god.webp",
+          "alt": "A walking path under mature Lebanon cedars at the Cedars of God reserve in Bsharri",
+          "author": "Sleimanjoe7",
+          "license": "CC BY-SA 4.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cedars_of_God_reserve.jpg",
+          "changes": "Resized from 4032 x 2268 to 1600 x 900 and converted to WebP; no crop."
+        }
+      },
+      {
+        "id": "heritage-299",
+        "name": "Tyre",
+        "description": "A major Phoenician seaport, Tyre also preserves an extensive Roman archaeological site.",
+        "latitude": 33.26917,
+        "longitude": 35.19583,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/299/",
+        "presentation": "MAP",
+        "photo": {
+          "asset": "landmark-photos/tyre-roman-necropolis.webp",
+          "alt": "Carved stone sarcophagus beneath a palm at the archaeological site of Tyre",
+          "author": "Véronique Dauge / UNESCO",
+          "license": "CC BY-SA 3.0 IGO",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/igo/",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:Tyre-109955.jpg",
+          "changes": "Resized to 1280 x 960 and converted to WebP; no crop."
+        }
+      },
+      {
+        "id": "heritage-293",
+        "name": "Anjar",
+        "description": "Its ruins preserve the layout of an early eighth-century Umayyad city.",
+        "latitude": 33.73194,
+        "longitude": 35.93333,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/293/",
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-1702",
+        "name": "Rachid Karami International Fair",
+        "description": "Oscar Niemeyer designed this modernist fairground between central Tripoli and the port of Al Mina.",
+        "latitude": 34.43778,
+        "longitude": 35.82417,
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1702/",
+        "presentation": "MAP"
+      }
+    ],
+    "TR": [
+      {
+        "id": "place-hagia",
+        "name": "Hagia Sophia",
+        "description": "Istanbul’s domed landmark is part of the Historic Areas of Istanbul.",
+        "sourceName": "GoTürkiye",
+        "sourceUrl": "https://goturkiye.com/faith/the-divine-masterpieces-of-istanbul",
+        "latitude": 41.008333,
+        "longitude": 28.98,
+        "presentation": "AUTHORED_3D",
+        "aliases": [
+          "heritage-356"
+        ]
+      },
+      {
+        "id": "heritage-357",
+        "name": "Cappadocia: Göreme",
+        "description": "Erosion carved volcanic rock into pinnacles called fairy chimneys. People cut homes and churches into the rock.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/357/",
+        "latitude": 38.5947222222,
+        "longitude": 34.9988055556,
+        "presentation": "MAP",
+        "photo": {
+          "asset": "landmark-photos/cappadocia-goreme.webp",
+          "alt": "Clusters of eroded rock pinnacles called fairy chimneys in Göreme",
+          "author": "Niels Elgaard Larsen",
+          "license": "CC BY-SA 3.0",
+          "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+          "sourceUrl": "https://commons.wikimedia.org/wiki/File:GoremeFairyChimneys.jpg",
+          "changes": "Resized to 1120 × 840 and converted to WebP; no crop."
+        }
+      },
+      {
+        "id": "heritage-1018",
+        "name": "Ephesus",
+        "description": "This ancient city near Selçuk once stood near the mouth of the Kaystros River and held a major sanctuary of Artemis.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1018/",
+        "latitude": 37.9291666667,
+        "longitude": 27.3594444444,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-485",
+        "name": "Pamukkale and Hierapolis",
+        "description": "Mineral springs formed white terraces beside the ruins of the ancient city of Hierapolis.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/485/",
+        "latitude": 37.92389,
+        "longitude": 29.12333,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-1572",
+        "name": "Göbekli Tepe",
+        "description": "Early Neolithic communities raised monumental T-shaped stone pillars here.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1572/",
+        "latitude": 37.2232419444,
+        "longitude": 38.9223638889,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-849",
+        "name": "Ancient Troy",
+        "description": "Layers of settlement at this archaeological mound document a city rebuilt many times.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/849/",
+        "latitude": 39.95644,
+        "longitude": 26.239,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-448",
+        "name": "Mount Nemrut",
+        "description": "Colossal statues surround a summit tomb built for King Antiochos I of Commagene.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/448/",
+        "latitude": 37.9807939663,
+        "longitude": 38.7409837493,
+        "presentation": "MAP"
+      }
+    ],
+    "FR": [
+      {
+        "id": "place-paris",
+        "name": "Eiffel Tower",
+        "description": "The iron tower rises to 330 m with its antenna.",
+        "sourceName": "Eiffel Tower operator",
+        "sourceUrl": "https://www.toureiffel.paris/en/news/history-and-culture/15-essential-things-know-about-eiffel-tower",
+        "latitude": 48.858297,
+        "longitude": 2.294478,
+        "presentation": "AUTHORED_3D"
+      },
+      {
+        "id": "heritage-80",
+        "name": "Mont-Saint-Michel",
+        "description": "A medieval abbey rises above a tidal island in the bay between Normandy and Brittany.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/80/",
+        "latitude": 48.58525,
+        "longitude": -1.5061388889,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-83",
+        "name": "Palace of Versailles",
+        "description": "Louis XIV developed Versailles as a royal residence, with formal gardens designed at a monumental scale.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/83/",
+        "latitude": 48.805,
+        "longitude": 2.119444444,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-345",
+        "name": "Carcassonne",
+        "description": "Two circuits of fortified walls defend this medieval city above the River Aude.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/345/",
+        "latitude": 43.2070631,
+        "longitude": 2.3636562,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-344",
+        "name": "Pont du Gard",
+        "description": "This three-tier Roman aqueduct bridge carried water across the Gardon on its way to Nîmes.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/344/",
+        "latitude": 43.94722222,
+        "longitude": 4.535277778,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-258",
+        "name": "Gulf of Porto",
+        "description": "Corsica’s western coast here includes the rocky Calanche of Piana and the protected Scandola peninsula.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/258/",
+        "latitude": 42.32519444,
+        "longitude": 8.628833333,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-933",
+        "name": "Loire Valley",
+        "description": "Historic towns and châteaux line this stretch of the Loire, where the river shaped settlement and farming.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/933/",
+        "latitude": 47.39889,
+        "longitude": 0.70278,
+        "presentation": "MAP"
+      }
+    ],
+    "GB": [
+      {
+        "id": "place-london",
+        "name": "Elizabeth Tower",
+        "description": "The Westminster tower is 96.3 m tall. Big Ben is the great bell inside, not the tower itself.",
+        "sourceName": "UK Parliament",
+        "sourceUrl": "https://www.parliament.uk/about/living-heritage/building/palace/architecture/palacestructure/towers-of-parliament/",
+        "latitude": 51.500669,
+        "longitude": -0.124569,
+        "presentation": "AUTHORED_3D",
+        "aliases": [
+          "heritage-426"
+        ]
+      },
+      {
+        "id": "heritage-373",
+        "name": "Stonehenge and Avebury",
+        "description": "Stonehenge and the nearby Avebury complex are major prehistoric ceremonial landscapes; this marker is for the property, not a single stone.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/373/",
+        "latitude": 51.4286666667,
+        "longitude": -1.8539166667,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-369",
+        "name": "Giant’s Causeway",
+        "description": "Cooling lava formed the closely packed basalt columns on this Northern Ireland coast.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/369/",
+        "latitude": 55.2408333333,
+        "longitude": -6.5116666667,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-728",
+        "name": "Old and New Towns of Edinburgh",
+        "description": "Edinburgh’s medieval Old Town contrasts with the planned Georgian streets of its New Town.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/728/",
+        "latitude": 55.95,
+        "longitude": -3.216666667,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-1303",
+        "name": "Pontcysyllte Aqueduct",
+        "description": "This Welsh canal aqueduct carries boats across the Dee Valley in an iron trough supported by masonry piers.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1303/",
+        "latitude": 52.9702777778,
+        "longitude": -3.0877777778,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-422",
+        "name": "English Lake District",
+        "description": "Lakes and glacial valleys shape a landscape long influenced by farming and admired by poets and artists.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/422/",
+        "latitude": 54.4766111111,
+        "longitude": -3.0824166667,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-488",
+        "name": "Tower of London",
+        "description": "The fortress grew around William the Conqueror’s White Tower on the River Thames.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/488/",
+        "latitude": 51.50805556,
+        "longitude": -0.076111111,
+        "presentation": "MAP"
+      }
+    ],
+    "AE": [
+      {
+        "id": "place-dubai",
+        "name": "Burj Khalifa",
+        "description": "At 828 m, the tower rises above the surrounding Dubai skyline.",
+        "sourceName": "Skidmore, Owings & Merrill",
+        "sourceUrl": "https://www.som.com/projects/burj-khalifa/",
+        "latitude": 25.1972,
+        "longitude": 55.27417,
+        "presentation": "AUTHORED_3D"
+      },
+      {
+        "id": "heritage-1343",
+        "name": "Cultural Sites of Al Ain",
+        "description": "Tombs, settlements and oases preserve evidence of how communities adapted to this desert landscape.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1343/",
+        "latitude": 24.290984,
+        "longitude": 55.77942,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-1735",
+        "name": "Faya Palaeolandscape",
+        "description": "Archaeological sites in Sharjah preserve evidence of prehistoric human occupation in Arabia.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1735/",
+        "latitude": 25.0828055556,
+        "longitude": 55.8065833333,
+        "presentation": "MAP"
+      },
+      {
+        "id": "heritage-1724",
+        "name": "Wadi Wurayah",
+        "description": "This protected valley in the Hajar foothills supports a distinctive mix of plants and wildlife.",
+        "sourceName": "UNESCO World Heritage Centre",
+        "sourceUrl": "https://whc.unesco.org/en/list/1724/",
+        "latitude": 25.4823305556,
+        "longitude": 56.2657916667,
+        "presentation": "MAP"
+      },
+      {
+        "id": "landmark-ae-grand-mosque",
+        "name": "Sheikh Zayed Grand Mosque",
+        "description": "The mosque complex in Abu Dhabi has 82 domes of different sizes.",
+        "sourceName": "Sheikh Zayed Grand Mosque Centre",
+        "sourceUrl": "https://www.szgmc.gov.ae/en/home",
+        "latitude": 24.40982,
+        "longitude": 54.47681,
+        "presentation": "REFERENCE"
+      },
+      {
+        "id": "landmark-ae-louvre",
+        "name": "Louvre Abu Dhabi",
+        "description": "Jean Nouvel designed a vast patterned dome that shades the museum buildings on Saadiyat Island.",
+        "sourceName": "Louvre Abu Dhabi",
+        "sourceUrl": "https://www.louvreabudhabi.ae/en/about-us/architecture",
+        "latitude": 24.534,
+        "longitude": 54.399,
+        "presentation": "REFERENCE"
+      },
+      {
+        "id": "landmark-ae-jais-viewing-deck",
+        "name": "Jebel Jais Viewing Deck Park",
+        "description": "This viewpoint looks across the Hajar Mountains in Ras Al Khaimah. The reference marks the viewing park, not a summit.",
+        "sourceName": "Visit Jebel Jais",
+        "sourceUrl": "https://visitjebeljais.com/blog/hiking-trails-jebel-jais",
+        "latitude": 25.937837,
+        "longitude": 56.131012,
+        "presentation": "REFERENCE"
+      }
+    ]
+  }
+}

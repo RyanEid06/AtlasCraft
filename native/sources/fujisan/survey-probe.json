@@ -1,0 +1,22 @@
+{
+  "target": "mountain-peaks-1159105623",
+  "summitSurveyCoordinate": [
+    138.7275,
+    35.36083333333333
+  ],
+  "legacyContext": [
+    138.72146,
+    35.37312
+  ],
+  "legacyDistanceM": 1472,
+  "sampledAtLegacyM": 3131.07,
+  "sampledAtSurveyM": 3748.0,
+  "highCellM": 3756,
+  "highCellDistanceM": 25,
+  "highCell": [
+    138.72722222222222,
+    35.36083333333333
+  ],
+  "source": "https://doi.org/10.5067/MEaSUREs/NASADEM/NASADEM_HGT.001",
+  "warning": "DEM samples are not summit survey elevations."
+}

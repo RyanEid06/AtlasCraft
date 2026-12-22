@@ -2,6 +2,7 @@ package com.ryaneid.atlascraft.nativev2.widget
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -38,8 +39,12 @@ import com.ryaneid.atlascraft.nativev2.AtlasApplication
 import com.ryaneid.atlascraft.nativev2.MainActivity
 import com.ryaneid.atlascraft.nativev2.R
 import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
-import com.ryaneid.atlascraft.nativev2.domain.DailyKind
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.first
 
 private val compact = DpSize(110.dp, 110.dp)
@@ -58,19 +63,31 @@ class AtlasWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as AtlasApplication
-        val prompts = combine(app.practice.assignments(), app.practice.rewards()) { assignments, rewards ->
-            val now = ActivityTime.now()
-            val today = maxOf(now.day, assignments.firstOrNull { it.endedAt != null }?.day ?: now.day,
-                rewards.firstOrNull()?.day ?: now.day)
-            val lesson = assignments.firstOrNull { it.day == today && it.kind == DailyKind.LESSON }
-            val puzzle = assignments.firstOrNull { it.day == today && it.kind == DailyKind.PUZZLE }
-            widgetPrompt(
-                lessonDone = lesson?.endedAt != null,
-                lessonStarted = lesson?.sessionId != null || (lesson?.guidedCount ?: 0) > 0,
-                puzzleDone = puzzle?.endedAt != null,
-                puzzleStarted = puzzle?.sessionId != null,
+        scheduleWidgetRefresh(context)
+        val day = flow {
+            while (true) {
+                val now = ActivityTime.now()
+                emit(now.day)
+                // A live Glance session needs a clock update even with no new Room rows.
+                delay((nextWidgetRefresh(now.instant) - now.instant).coerceIn(250L, 30_000L))
+            }
+        }.distinctUntilChanged()
+        val resumable = combine(app.practice.resumableSessionId(), countryStudyRegion(context), ::Pair)
+        val prompts = combine(
+            app.practice.assignments(), app.practice.rewards(), app.learning.introductions(), day, resumable,
+        ) { assignments, rewards, introduced, localDay, (sessionId, studyRegion) ->
+            resolveWidgetPrompt(
+                localDay,
+                assignments.map {
+                    WidgetDailyActivity(it.day, it.kind, it.sessionId != null || it.guidedCount > 0,
+                        it.endedAt != null, it.sessionId)
+                },
+                rewards.firstOrNull()?.day,
+                introduced.size,
+                sessionId,
+                studyRegion,
             )
-        }
+        }.distinctUntilChanged()
         val initial = prompts.first()
         provideContent {
             val prompt by prompts.collectAsState(initial)
@@ -78,6 +95,23 @@ class AtlasWidget : GlanceAppWidget() {
         }
     }
 }
+
+internal const val countryStudyViewPreferences = "country-study-view"
+
+internal fun readWidgetCountryStudyRegion(prefs: SharedPreferences): String? = widgetCountryStudyRegion(
+    prefs.getInt("position", -1), prefs.getString("continent", "").orEmpty(),
+    prefs.getString("subregion", "").orEmpty(),
+)
+
+private fun countryStudyRegion(context: Context) = callbackFlow {
+    val prefs = context.getSharedPreferences(countryStudyViewPreferences, Context.MODE_PRIVATE)
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, _ ->
+        trySend(readWidgetCountryStudyRegion(changed))
+    }
+    prefs.registerOnSharedPreferenceChangeListener(listener)
+    trySend(readWidgetCountryStudyRegion(prefs))
+    awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+}.distinctUntilChanged()
 
 @Composable
 private fun AtlasWidgetContent(prompt: WidgetPrompt) {
@@ -110,6 +144,7 @@ private fun WidgetCompass(dimension: Int) {
 private fun WidgetLabel(prompt: WidgetPrompt, small: Boolean) {
     Text(prompt.context, maxLines = 1, style = TextStyle(color = accent, fontSize = if (small) 10.sp else 13.sp))
     Text(prompt.action, maxLines = 2, style = TextStyle(color = ink, fontSize = if (small) 14.sp else 23.sp, fontWeight = FontWeight.Bold))
+    prompt.progress?.let { Text(it, maxLines = 1, style = TextStyle(color = accent, fontSize = if (small) 10.sp else 13.sp)) }
 }
 
 internal fun widgetIntent(context: Context, route: WidgetRoute) = Intent(context, MainActivity::class.java)

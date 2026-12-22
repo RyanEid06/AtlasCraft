@@ -1,0 +1,5 @@
+# Jbel Toubkal summit lesson
+
+- Existing study feature `mountain-peaks-1159105269` and its regional map pin are preserved. The original High Atlas visit `mountain-ranges-1159103879` still has its own field section and opening camera. The new selected summit contours open the matching focused lesson, not a replacement mountain range.
+- Uses exactly the original [measured High Atlas terrain](SOURCE.md) and [source contour lines](measured-contours.json) from NASADEM, with no duplicate model. The point is a local sample/summit-area teaching reference, not a surveyed summit position or climbing route. Keep the 1.26x relief disclosure and illustrative slope colours.
+- The reference elevation for newly created questions is 4,167 m as separately reported by [Morocco’s National Agency for Water and Forests in 2024](https://anef.gov.ma/documents/publications/eies-padidzof-fev-2024-final.pdf#page=118) and the [Moroccan National Tourist Office](https://www.visitmorocco.com/en/discover-morocco/geography-morocco). The source describes regional geography, not a new measurement campaign. Existing saved question records are not rewritten.

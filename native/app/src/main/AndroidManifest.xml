@@ -28,5 +28,11 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/atlas_widget" />
         </receiver>
+        <receiver android:name=".widget.WidgetClockReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

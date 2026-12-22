@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const theme = readFileSync(new URL('../app/src/main/java/com/ryaneid/atlascraft/nativev2/ui/AtlasTheme.kt', import.meta.url), 'utf8');
 const constants = Object.fromEntries([...theme.matchAll(/val (hybrid\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)/g)]
@@ -8,8 +8,9 @@ const roles = [
   ['onPrimary', 'primary'], ['onPrimaryContainer', 'primaryContainer'], ['onSecondary', 'secondary'],
   ['onSecondaryContainer', 'secondaryContainer'], ['onTertiary', 'tertiary'],
   ['onTertiaryContainer', 'tertiaryContainer'], ['onBackground', 'background'], ['onSurface', 'surface'],
-  ['onSurfaceVariant', 'surfaceVariant'], ['onSurfaceVariant', 'surface'], ['onError', 'error'],
+  ['onSurfaceVariant', 'primaryContainer'], ['onSurfaceVariant', 'surfaceVariant'], ['onSurfaceVariant', 'surface'], ['onError', 'error'],
   ['onErrorContainer', 'errorContainer'], ['primary', 'background'], ['primary', 'surface'],
+  ['primary', 'surfaceVariant'], ['secondary', 'background'],
 ];
 
 function resolve(raw) {
@@ -48,8 +49,37 @@ for (const [index, kind] of ['light', 'dark'].entries()) {
     check(`${kind} body on topic tint ${tile + 1}`, palette.onSurfaceVariant, row[index + 1]);
   }
 }
-check('Hero white on forest', 'FFFFFF', constants.hybridForest);
-check('Hero gold eyebrow on forest', constants.hybridGoldOnForest, constants.hybridForest);
-check('Hero button forest on ivory', constants.hybridForest, 'F7F5EE');
+const roomRoot = new URL('../app/src/main/java/com/ryaneid/atlascraft/nativev2/ui/rooms/', import.meta.url);
+const controls = readFileSync(new URL('RoomControls.kt', roomRoot), 'utf8');
+const opacity = Number(controls.match(/\.size\(104\.dp\)\.alpha\((\.[0-9]+)f\)/)?.[1]);
+assert.ok(opacity > 0 && opacity < 1, 'Shared illustration opacity is audited');
+function blend(base, art) {
+  return base.match(/.{2}/g).map((hex, i) => Math.round(parseInt(hex, 16) * (1 - opacity)
+    + parseInt(art.slice(i * 2, i * 2 + 2), 16) * opacity).toString(16).padStart(2, '0')).join('');
+}
+const roomFiles = readdirSync(roomRoot, { recursive: true }).filter(path => /Room\.kt$/.test(path));
+assert.ok(roomFiles.length >= 2, 'Subject themes missing from audit');
+for (const path of roomFiles) {
+  const room = readFileSync(new URL(path.replaceAll('\\', '/'), roomRoot), 'utf8');
+  const artName = room.match(/R\.drawable\.(art_\w+)/)?.[1];
+  assert.ok(artName, 'Missing artwork for ' + path);
+  const artwork = readFileSync(new URL('../app/src/main/res/drawable/' + artName + '.xml', import.meta.url), 'utf8');
+  const artTints = [...artwork.matchAll(/(?:fillColor|strokeColor)="#([0-9a-f]{6})"/gi)].map(row => row[1]);
+  assert.ok(artTints.length > 0, 'Missing solid illustration colors for ' + path);
+  const palettes = [...room.matchAll(/(?:dark|light)\s*=\s*RoomColors\(([\s\S]*?)\n\s*\)/g)];
+  assert.equal(palettes.length, 2, 'Missing light/dark tokens for ' + path);
+  for (const [index, [, body]] of palettes.entries()) {
+    const color = {};
+    for (const [, role, background, ink] of body.matchAll(/(\w+) = tone\(0xFF([0-9a-f]{6}), 0xFF([0-9a-f]{6})\)/gi)) {
+      color[role] = background;
+      color['on' + role.charAt(0).toUpperCase() + role.slice(1)] = ink;
+    }
+    assert.equal(Object.keys(color).length, 14, 'Incomplete palette: ' + path);
+    for (const [fg, bg] of roles) if (color[fg] && color[bg]) check(path + ' ' + index + ' ' + fg + ' on ' + bg, color[fg], color[bg]);
+    for (const ink of artTints) {
+      check(path + ' ' + index + ' hero text over ' + ink, color.onPrimaryContainer, blend(color.primaryContainer, ink));
+    }
+  }
+}
 const minimum = records.reduce((lower, next) => Math.min(lower, next.ratio), Number.POSITIVE_INFINITY);
 console.log(`PASS: ${records.length} defined foreground/background pairs, minimum ${minimum.toFixed(2)}:1. Token verification, not an on-device accessibility audit.`);

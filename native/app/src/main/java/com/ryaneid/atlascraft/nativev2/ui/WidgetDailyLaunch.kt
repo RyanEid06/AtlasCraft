@@ -9,9 +9,10 @@ internal fun widgetDailyLaunch(
     assignmentSessionId: String?,
     activeSessionId: String?,
 ): WidgetDailyLaunch = when {
-    activeSessionId != null -> WidgetDailyLaunch.ResumeActive
     !assignmentReady -> WidgetDailyLaunch.Wait
     completed -> WidgetDailyLaunch.ShowDaily
+    activeSessionId != null -> if (activeSessionId == assignmentSessionId) WidgetDailyLaunch.ResumeActive
+        else WidgetDailyLaunch.ShowDaily
     assignmentSessionId != null -> WidgetDailyLaunch.ResumeStored
     hasGuidedSteps -> WidgetDailyLaunch.ShowDaily
     else -> WidgetDailyLaunch.Start

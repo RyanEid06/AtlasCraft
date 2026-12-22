@@ -145,6 +145,9 @@ abstract class PracticeDao {
     @Query("SELECT * FROM practice_session WHERE endedAt IS NULL AND shelved = 0 ORDER BY startedAt DESC LIMIT 1")
     abstract suspend fun resumable(): PracticeSessionRow?
 
+    @Query("SELECT id FROM practice_session WHERE endedAt IS NULL AND shelved = 0 ORDER BY startedAt DESC LIMIT 1")
+    abstract fun resumableSessionId(): Flow<String?>
+
     @Query("""
         SELECT id, mode, setName, position, total FROM practice_session
         WHERE endedAt IS NULL AND shelved = 1 ORDER BY startedAt DESC

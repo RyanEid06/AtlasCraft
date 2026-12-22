@@ -45,7 +45,7 @@ class ProgressReviewEvidenceTest {
             }
             activity = instrumentation.startActivitySync(Intent(app, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-            click("Progress")
+            click("Stats")
             await { it.startsWith("Due for review: ") && it.substringAfterLast(' ').toIntOrNull()?.let { n -> n > 0 } == true }
             click("Why this review?")
             await { it.startsWith("Reviews start with studied skills") }

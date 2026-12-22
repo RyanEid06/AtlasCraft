@@ -1,5 +1,6 @@
 .godot/
 engine-screenshots/
 generated/
+packed-data/
 hagia-sophia_*.png
 hagia-sophia_*.png.import

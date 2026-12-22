@@ -17,6 +17,9 @@ ACTIVITY = PACKAGE + "/com.ryaneid.atlascraft.nativev2.MainActivity"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--adb", default=os.environ.get("ADB", "adb"))
+    parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL", SERIAL))
+    parser.add_argument("--adb-port", default=os.environ.get("ANDROID_ADB_SERVER_PORT"))
+    parser.add_argument("--expected-sha", help="Optional exact staging APK SHA-256")
     args = parser.parse_args()
     assets = Path(__file__).resolve().parents[1] / "app/src/main/assets"
     data = json.loads((assets / "reference-map.json").read_text(encoding="utf-8"))
@@ -24,8 +27,13 @@ def main():
     antarctica = json.loads((assets / "antarctica-context.json").read_text(encoding="utf-8"))
     anchors = {row[0]: (row[2], row[3]) for row in data["projections"][0]["countries"]}
 
+    command = [args.adb]
+    if args.adb_port:
+        command += ["-P", args.adb_port]
+    command += ["-s", args.serial]
+
     def adb(*parts):
-        return subprocess.check_output([args.adb, "-s", SERIAL, *parts], timeout=30)
+        return subprocess.check_output([*command, *parts], timeout=30)
 
     def nodes():
         raw = adb("exec-out", "uiautomator", "dump", "/dev/tty")
@@ -56,8 +64,10 @@ def main():
         adb("shell", "input", "tap", str((l+r)//2), str((t+b)//2))
 
     def map_pick(tree, code):
-        click(tree, "Expand practice map")
-        tree = find(lambda items: "Close expanded map" in items and "World country map" in items)
+        # A daily round may already contain the full inline map.
+        if "Expand practice map" in words(tree):
+            click(tree, "Expand practice map")
+            tree = find(lambda items: "Close expanded map" in items and "World country map" in items)
         view = next(n for n in tree if n.get("content-desc") == "World country map")
         l, t, r, b = map(int, re.findall(r"\d+", view.get("bounds")))
         x, y, w, h = data["frames"][""]
@@ -83,9 +93,16 @@ def main():
         adb("shell", "am", "start", "-W", "-f", "0x24000000", "-a", "android.intent.action.VIEW",
             "-d", "atlascraft://widget/puzzle", "-n", ACTIVITY)
 
+    assert adb("shell", "getprop", "ro.kernel.qemu").strip() == b"1"
+    assert adb("shell", "getprop", "ro.boot.qemu.avd_name").strip() == b"steadfast-qa-api37"
     assert adb("emu", "avd", "name").splitlines()[0].strip() == b"steadfast-qa-api37"
     assert adb("shell", "settings", "get", "global", "airplane_mode_on").strip() == b"1"
-    assert b"package:" in adb("shell", "pm", "path", PACKAGE)
+    assert adb("shell", "settings", "get", "global", "wifi_on").strip() == b"0"
+    package_path = adb("shell", "pm", "path", PACKAGE).decode().strip()
+    assert re.fullmatch(r"package:/data/app/[-A-Za-z0-9_/.=~]+/base\.apk", package_path)
+    if args.expected_sha:
+        assert re.fullmatch(r"[a-fA-F0-9]{64}", args.expected_sha)
+        assert adb("shell", "sha256sum", package_path[8:]).split()[0].decode().lower() == args.expected_sha.lower()
     open_puzzle()
     tree = guesses(5)
     prompt = next(item for item in words(tree) if re.fullmatch(r"Find .+ on the map\.", item))
@@ -102,7 +119,7 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
     time.sleep(1)
     def pid():
-        return subprocess.run([args.adb, "-s", SERIAL, "shell", "pidof", PACKAGE], check=False,
+        return subprocess.run([*command, "shell", "pidof", PACKAGE], check=False,
                               capture_output=True, timeout=15, text=True).stdout.strip()
     original = pid()
     assert original.isdecimal(), "Could not verify the exact staging process before restart"

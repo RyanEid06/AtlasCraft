@@ -1,0 +1,40 @@
+{
+  "galapagos": {
+    "bounds": [
+      -92.2479166666667,
+      -1.6479166666666671,
+      -89.0604166666667,
+      1.8520833333333333
+    ],
+    "geometry_width": 166,
+    "geometry_height": 182,
+    "source_grid_arcsec": 45,
+    "vertical_exaggeration": 16
+  },
+  "yellowstone": {
+    "bounds": [
+      -111.30208333333331,
+      44.047916666666666,
+      -109.80208333333331,
+      45.24791666666667
+    ],
+    "geometry_width": 181,
+    "geometry_height": 145,
+    "source_grid_arcsec": 30,
+    "vertical_exaggeration": 6
+  },
+  "hawaii": {
+    "bounds": [
+      -156.29791666666668,
+      18.852083333333326,
+      -154.70208333333332,
+      20.34791666666668
+    ],
+    "geometry_width": 173,
+    "geometry_height": 162,
+    "source_grid_arcsec": 15,
+    "vertical_exaggeration": 7,
+    "elevation_source": "USGS 3DEP",
+    "requires_land": true
+  }
+}

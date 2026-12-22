@@ -11,8 +11,9 @@ function add(id, name, coordinates) {
   if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) return
   sites.set(id, [name, +lon.toFixed(5), +lat.toFixed(5)])
 }
-for (const file of ['world-heritage.json', 'volcano-reference.json']) {
-  for (const row of read(file).features) add(row.id, row.name, [row.longitude, row.latitude])
+const volcanoes = read('volcano-reference.json')
+for (const catalog of [read('world-heritage.json'), volcanoes]) {
+  for (const row of catalog.features) add(row.id, row.name, [row.longitude, row.latitude])
 }
 for (const row of read('places-to-visit.json')) {
   add(`place-${row.focus ?? row.code.toLowerCase()}`, row.label, [row.longitude, row.latitude])
@@ -26,4 +27,11 @@ for (const row of [
   add(row.id, row.name, projection.invert([value[5] ?? value[0], value[6] ?? value[1]]))
 }
 writeFileSync(new URL('regional-terrain-sites.json', assets), JSON.stringify(Object.fromEntries(sites)) + '\n')
-console.log(`Indexed ${sites.size} existing atlas reference points for measured regional terrain.`)
+const submergedVolcanoes = volcanoes.features
+  .filter(row => sites.has(row.id) && Number.isFinite(row.elevationM) && row.elevationM < 0)
+  .map(row => row.id)
+  .sort()
+writeFileSync(new URL('../expedition/game/regional-submerged-volcanoes.json', import.meta.url),
+  JSON.stringify({ source: volcanoes.source, version: volcanoes.version, license: volcanoes.license,
+    ids: submergedVolcanoes }) + '\n')
+console.log(`Indexed ${sites.size} existing atlas references, including ${submergedVolcanoes.length} submerged volcanoes.`)
