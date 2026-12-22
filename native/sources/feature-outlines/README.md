@@ -48,10 +48,10 @@ extent. None of the existing 3D data is touched.
 Regenerate both packaged projections without storing complete input datasets:
 
     node native/tools/project-sourced-coasts.mjs INPUT.geojson JEJU-COAST.json
-    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/rainier-volcano-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json native/sources/feature-outlines/geonames/mountain-peaks-*.json
+    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/rainier-volcano-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json native/sources/feature-outlines/geonames/mountain-peaks-*.json native/sources/feature-outlines/table-mountain-contours-wgs84.json
 
 Use a shell with glob expansion, or pass the sorted GNIS JSON paths explicitly.
-The main asset contains 31 unique outlines reused by 32 IDs. A point-only
+The audit reports the unique outlines and IDs. A point-only
 lesson remains labeled that way until its reusable geometry is qualified.
 The CI audit verifies nested, non-crossing source contours, both projections,
 one-to-one source receipts, and the positions of separately sourced markers.
@@ -126,3 +126,14 @@ does not mean the whole mountain catalog has been audited or completed.
 The [Carpathian National Nature Park](https://karpatskyi-park.in.ua/en/location/hoverla-2/)
 lists Hoverla at 2,061 m. This replaces the previous 2,058 m catalog figure
 with an independent named elevation citation, not the DEM maximum.
+
+## Table Mountain (natural wonder)
+
+Three measured contours at 750, 875 and 1,000 m from a native Copernicus
+GLO-30 crop. The marked point is the highest measured local raster sample,
+not a surveyed beacon or the text elevation. It is 12.5 m from the mapped
+[Maclear's Beacon reference](https://www.openstreetmap.org/node/282699448);
+[SANParks](https://www.sanparks.org/parks/table-mountain/what-to-do/activities/hikes-walks-trails)
+provides official context identifying the highest point, separately from the
+map measurement. The original overview anchor, stable Wonder ID and
+regional terrain visit are unchanged.

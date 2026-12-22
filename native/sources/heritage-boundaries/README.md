@@ -62,3 +62,8 @@ and compute each packed row's own source-file digest. To reproduce both
 Android charts from the compact committed inputs without Python or network:
 
     node native/tools/project-osm-protected-areas.mjs native/app/src/main/assets/heritage-boundaries-odbl.json
+
+Komodo National Park is also a [New7Wonders of Nature](https://nature.new7wonders.com/wonders/)
+lesson. The Wonder and World Heritage entries retain their own IDs and
+positions but share the same named park outline via wonder-aliases.json.
+This is not an island coastline or the official UNESCO property boundary.

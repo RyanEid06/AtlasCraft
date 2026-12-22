@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
-import { protectedAreaCohorts } from './protected-area-cohorts.mjs'
+import { protectedAreaCohorts, protectedAreaWonderAliases } from './protected-area-cohorts.mjs'
 import { atlasProjections, projectOpenLines } from './atlas-vector-projection.mjs'
 import { validateRing } from './validate-sourced-relief.mjs'
 
@@ -25,7 +25,12 @@ function projectCohort({ data, digest: sourceSha256 }) {
       mapSource,sourceSha256,maps}
   })
 }
-const rows=protectedAreaCohorts().flatMap(projectCohort)
+const aliases=protectedAreaWonderAliases()
+const rows=protectedAreaCohorts().flatMap(projectCohort).map(row => {
+  const entries=aliases.get(row.id)
+  return entries ? {...row, aliases:entries} : row
+})
+assert([...aliases.keys()].every(id=>rows.some(row=>row.id===id)))
 assert(rows.length && new Set(rows.map(row=>row.id)).size===rows.length)
 writeFileSync(output,JSON.stringify(rows)+String.fromCharCode(10))
 console.log('Projected',rows.length,'qualified protected areas on both charts')

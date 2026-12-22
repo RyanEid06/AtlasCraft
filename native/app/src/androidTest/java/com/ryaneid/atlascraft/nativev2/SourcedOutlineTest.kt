@@ -3,6 +3,7 @@ package com.ryaneid.atlascraft.nativev2
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ryaneid.atlascraft.nativev2.domain.knownElevationSource
+import org.json.JSONArray
 import org.json.JSONObject
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
@@ -163,6 +164,33 @@ class SourcedOutlineTest {
                 "fieldOnly=$local pointOnly=$points referenceOnly=${rows.count { it.catalogOnly }}")
             assertTrue("Every runtime row belongs to one coverage class", oneChart >= 0)
         }
+    }
+
+    @Test fun naturalWonderMapsReuseSourcedGeometryWithoutChangingTheVisitIds() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val raw = JSONArray(app.assets.open("wonders.json").bufferedReader().use { it.readText() })
+        val original = (0 until raw.length()).associate { i -> raw.getJSONObject(i).let { it.getString("id") to it } }
+        for (id in listOf("wonder-table-mountain", "wonder-komodo")) {
+            val feature = atlas.getValue(id)
+            assertEquals("Wonders", feature.category)
+            assertEquals(2, feature.maps.size)
+            assertTrue("The existing offline terrain entry must survive", feature.hasRegionalRelief)
+            val previous = original.getValue(id).getJSONArray("maps")
+            for ((index, map) in feature.maps.withIndex()) {
+                val previousMap = previous.getJSONArray(index)
+                assertEquals(previousMap.getDouble(0).toFloat(), map.anchor.x)
+                assertEquals(previousMap.getDouble(1).toFloat(), map.anchor.y)
+                assertTrue(map.path.startsWith("M") && map.path.endsWith("Z"))
+            }
+        }
+        val table = atlas.getValue("wonder-table-mountain")
+        assertTrue(table.sourcedOutline?.label.orEmpty().contains("750, 875, 1,000 m"))
+        assertTrue(table.maps.all { it.sourcedTopographicContours && it.studyPoint != null && it.path.count { c -> c == 'Z' } == 3 })
+        val park = atlas.getValue("heritage-609")
+        val wonder = atlas.getValue("wonder-komodo")
+        assertTrue(wonder.maps.all { it.sourcedProtectedArea && it.requiresOsmAttribution })
+        assertEquals(park.maps.map { it.path }, wonder.maps.map { it.path })
     }
 
     @Test fun validatedHeritageAreasKeepTheirStableReferencesAndShowLicensedOutlines() {
