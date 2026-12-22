@@ -49,7 +49,10 @@ data class GeographyFeature(
     val sourcedOutline: SourcedGeographyOutline? = null,
 )
 
-data class SourcedGeographyOutline(val label: String, val note: String, val credit: String, val source: String, val mapCredit: String = credit)
+data class SourcedGeographyOutline(
+    val label: String, val note: String, val credit: String, val source: String, val mapCredit: String = credit,
+    val referenceSource: String? = null,
+)
 
 data class DatedIceOutlines(val earlierPath: String, val laterPath: String)
 

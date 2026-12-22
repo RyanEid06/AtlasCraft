@@ -155,6 +155,7 @@ add(naturalEarth('ne_50m_lakes'), {}, {
 })
 // Keep the map's official feature ID and generalized geometry. Only the outdated figure is revised.
 const reviewedPeakElevations = new Map([
+  ["1159106087", { elevationM: 1629, source: "https://www.usgs.gov/educational-resources/elevations-selected-summits-east-rocky-mountains" }],
   ["1159106281", { elevationM: 4199, source: "https://www.usgs.gov/geology-and-ecology-of-national-parks/grand-teton-national-park" }],
   ["1159106239", { elevationM: 3286, source: "https://www.usgs.gov/volcanoes/mount-baker/" }],
   ["1159106313", { elevationM: 4421, source: "https://www.nps.gov/seki/planyourvisit/whitney.htm" }],

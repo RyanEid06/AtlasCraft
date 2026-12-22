@@ -238,12 +238,17 @@ class GeographyCatalog(private val assets: AssetManager) {
                     val frame = projection.traceFrame()
                     val path = projection.getString("path")
                     require(frame.width > 0 && frame.height > 0 && path.startsWith("M") && path.endsWith("Z"))
-                    original.copy(frame = frame, path = path,
+                    val studyPoint = projection.optJSONArray("studyPoint")?.let {
+                        require(it.length() == 2)
+                        MapPoint(it.getDouble(0).toFloat(), it.getDouble(1).toFloat())
+                    }
+                    original.copy(frame = frame, path = path, studyPoint = studyPoint,
                         sourcedTopographicContours = contours,
                         isolatedSourceCoast = kind == "isolated-coast")
                 },
                 sourcedOutline = SourcedGeographyOutline(
                     row.getString("label"), row.getString("note"), row.getString("credit"), source, row.optString("shortCredit", row.getString("credit")),
+                    row.textOrNull("referenceSource")?.also { require(it.startsWith("https://")) },
                 ),
             )
         }

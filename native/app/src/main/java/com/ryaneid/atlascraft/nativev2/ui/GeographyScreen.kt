@@ -483,7 +483,10 @@ internal fun GeographyDetails(
                     else "Blue box or dot: the 3D section.", style = MaterialTheme.typography.bodySmall)
             }
             summitContourKey?.let { Text("Dot: summit. $it", style = MaterialTheme.typography.bodySmall) }
-            feature.sourcedOutline?.let { Text("${it.label}. ${it.mapCredit}", style = MaterialTheme.typography.bodySmall) }
+            feature.sourcedOutline?.let {
+                val key = if (focusedShape.studyPoint != null) "Dot: summit reference. " else ""
+                Text("$key${it.label}. ${it.mapCredit}", style = MaterialTheme.typography.bodySmall)
+            }
             feature.localMapCredit?.let {
                 Text(if (showBroaderMap) "Mapped wall fragments across northern China. Coverage is incomplete. © OpenStreetMap contributors (ODbL)."
                     else "Bold line: Towers 8–10 in 3D. $it", style = MaterialTheme.typography.bodySmall)
@@ -563,6 +566,11 @@ internal fun GeographyDetails(
                         }?.let { url ->
                             TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
                                 Text("Open map reference (internet)")
+                            }
+                        }
+                        feature.sourcedOutline?.referenceSource?.let { url ->
+                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
+                                Text("Open summit reference (internet)")
                             }
                         }
                         if (failedSource) Text("No app could open this source.", style = MaterialTheme.typography.bodySmall)

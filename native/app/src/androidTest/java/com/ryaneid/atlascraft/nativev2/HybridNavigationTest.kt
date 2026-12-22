@@ -298,37 +298,21 @@ class HybridNavigationTest {
         await("Hide round options", clickable = true)
         reveal("Search items to include")
         fun search(query: String) {
-            val args = Bundle().apply {
-                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, query)
-            }
-            repeat(12) {
-                val root = automation.rootInActiveWindow
-                val label = root?.find("Search items to include")
-                val input = generateSequence(label) { it.parent }.firstOrNull { it.isEditable }
-                    ?: root?.visibleEditables()?.singleOrNull()
-                if (input?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args) == true) {
-                    // Verify the query on a freshly resolved editable node:
-                    // an accessibility label or merged hint is not its value.
-                    repeat(5) {
-                        SystemClock.sleep(160)
-                        val updatedRoot = automation.rootInActiveWindow
-                        val updatedLabel = updatedRoot?.find("Search items to include")
-                        val updatedInput = generateSequence(updatedLabel) { it.parent }.firstOrNull { it.isEditable }
-                            ?: updatedRoot?.visibleEditables()?.singleOrNull()
-                        if (updatedInput?.text?.toString()?.contains(query) == true) return
-                        if (updatedInput == null) {
-                            updatedRoot?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                        }
-                    }
+            // Follow the real touch/keyboard flow. The result list can replace
+            // the accessibility node between successive non-focused set-text actions.
+            touch(await("Search items to include"))
+            executeInput("keycombination 113 29")
+            executeInput("text $query")
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            while (SystemClock.uptimeMillis() < deadline) {
+                val editor = automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+                if (editor?.text?.toString() == query) {
+                    executeInput("keyevent 4")
+                    return
                 }
-                // Results can recompose or scroll the original node out of view.
-                // Resolve a fresh editable node rather than retaining a stale handle.
-                if (input == null) {
-                    root?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-                }
-                SystemClock.sleep(300)
+                SystemClock.sleep(150)
             }
-            error("Could not enter the river item query: $query")
+            error("The visible river item search never contained: $query")
         }
         // Check exclusion while the editable field is on screen; checking a
         // valid result first can scroll that field out of the virtual tree.
@@ -408,7 +392,9 @@ class HybridNavigationTest {
     }
 
     private fun enterPracticeSearch(query: String) {
-        if (automation.rootInActiveWindow?.find("Search practice") == null) click(reveal("Round tools"))
+        // This directory action is above the room list. Wait for navigation
+        // instead of scrolling downward while it is still being composed.
+        click(await("Round tools", clickable = true))
         val label = await("Search practice")
         val search = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
             ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()

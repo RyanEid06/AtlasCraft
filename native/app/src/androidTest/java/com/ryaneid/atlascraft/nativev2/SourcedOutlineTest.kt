@@ -1,6 +1,8 @@
 package com.ryaneid.atlascraft.nativev2
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ryaneid.atlascraft.nativev2.domain.knownElevationSource
+import org.json.JSONObject
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.*
 import org.junit.Test
@@ -51,5 +53,35 @@ class SourcedOutlineTest {
         assertTrue("The local 2D contours are not the 3D scene footprint", peak.maps.all {
             it.sectionContours && !it.sectionIsFrame && it.path.count { command -> command == 'Z' } == 3
         })
+    }
+
+    @Test fun matchedDomesticSummitsHaveThreeProjectedBandsAndAnIndependentLocalReference() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val raw = JSONObject(app.assets.open("geography.json").bufferedReader().use { it.readText() })
+            .getJSONArray("features")
+        val originals = (0 until raw.length()).associate { i -> raw.getJSONObject(i).let { it.getString("id") to it } }
+        val ids = listOf("6045", "6087", "6099", "6107", "6111", "6149", "6243", "6253", "6271")
+            .map { "mountain-peaks-115910$it" }
+        for (id in ids) {
+            val peak = atlas.getValue(id)
+            assertEquals("Mountain peaks", peak.category)
+            assertTrue(peak.hasRegionalRelief)
+            assertTrue(peak.sourcedOutline?.referenceSource.orEmpty().startsWith("https://edits.nationalmap.gov/"))
+            val shapes = originals.getValue(id).getJSONArray("maps")
+            peak.maps.forEachIndexed { i, shape ->
+                val original = shapes.getJSONArray(i)
+                assertEquals(original.optDouble(5, original.getDouble(0)).toFloat(), shape.anchor.x)
+                assertEquals(original.optDouble(6, original.getDouble(1)).toFloat(), shape.anchor.y)
+                assertTrue(shape.sectionContours && !shape.sectionIsFrame)
+                assertEquals(3, shape.path.count { it == 'Z' })
+                val marker = requireNotNull(shape.studyPoint)
+                assertTrue(marker.x in shape.frame.x..(shape.frame.x + shape.frame.width))
+                assertTrue(marker.y in shape.frame.y..(shape.frame.y + shape.frame.height))
+            }
+        }
+        val marcy = atlas.getValue("mountain-peaks-1159106087")
+        assertEquals(1629, marcy.elevationM)
+        assertEquals("usgs-mt-marcy-1979", marcy.knownElevationSource?.id)
     }
 }

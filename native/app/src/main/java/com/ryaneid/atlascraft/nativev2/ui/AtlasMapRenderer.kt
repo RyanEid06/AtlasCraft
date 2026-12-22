@@ -222,6 +222,7 @@ internal fun ReferenceMap(
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
+                        overlay?.sourcedTopographicContours == true && overlay.studyPoint != null -> "Measured local elevation contours and summit reference"
                         overlay?.sourcedTopographicContours == true -> "Measured local elevation contours"
                         overlay?.massifContours == true -> "Massif elevation contours and 3D extent"
                         useLocalMappedTrail -> "Summit, elevation contours, mapped trail and 3D section frame"
@@ -449,7 +450,13 @@ internal fun ReferenceMap(
                         } else if ((overlay.sectionContours || overlay.mappedCliff) && overlayPath != null) {
                             outline(colors.waterCasing, 2.2.dp.toPx() / scale)
                             target.drawPath(overlayPath, paint)
-                            outline(colors.terrainFocus, (if (overlay.mappedCliff) 2.1.dp else 1.3.dp).toPx() / scale)
+                            val contourColor = if (overlay.sourcedTopographicContours) when (outlineCategory) {
+                                "Mountain peaks" -> if (dark) Color(0xFFE2C4F5) else atlasCategoryColor(outlineCategory)
+                                "Volcanoes" -> if (dark) Color(0xFFFFB8A7) else atlasCategoryColor(outlineCategory)
+                                else -> colors.terrainFocus
+                            } else colors.terrainFocus
+                            val stroke = if (overlay.mappedCliff) 2.1.dp else if (overlay.sourcedTopographicContours) 1.55.dp else 1.3.dp
+                            outline(contourColor, stroke.toPx() / scale)
                             target.drawPath(overlayPath, paint)
                         } else if (waterOverlay || terrainOverlay) {
                             paintRiver(overlayPath, overlay.anchor.x, overlay.anchor.y, true, overlay.path.endsWith('Z'))

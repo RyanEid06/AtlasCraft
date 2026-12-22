@@ -1,6 +1,7 @@
 // Source coverage inventory. Counts are not visual/emulator sign-off.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { validateSourcedRelief } from './validate-sourced-relief.mjs'
 
 const assets = new URL('../app/src/main/assets/', import.meta.url)
 const read = file => JSON.parse(readFileSync(new URL(file, assets), 'utf8'))
@@ -52,6 +53,33 @@ for (const variant of variants) {
     overlayIds.add(id)
   }
 }
+assert.deepEqual(base.map(chart=>chart.shapes), [197, 14], 'Country outline regression')
+const sources=new URL('../sources/feature-outlines/', import.meta.url)
+const sourceFiles=[
+  'hallasan-contours-wgs84.json', 'snowdon-contours-wgs84.json',
+  ...readdirSync(new URL('gnis/',sources)).filter(file=>file.endsWith('.json')).sort().map(file=>'gnis/'+file),
+]
+const seenSourceIds=new Set()
+for (const file of sourceFiles) {
+  const source=JSON.parse(readFileSync(new URL(file,sources),'utf8'))
+  const { levels, evidence }=validateSourcedRelief(source)
+  const packed=variants.find(row=>row.id===source.featureIds[0])
+  assert(packed?.kind==='topographic-contours' && packed.sourceSha256===source.sourceSha256)
+  assert.deepEqual([packed.id,...packed.aliases??[]], source.featureIds)
+  assert.equal(packed.referenceSource, evidence?.source)
+  for (const {bounds:[x,y,w,h],path,studyPoint} of packed.maps) {
+    assert.equal(path.match(/Z/g).length,levels.length)
+    assert.equal(Boolean(studyPoint),Boolean(evidence))
+    if (studyPoint) assert(studyPoint.length===2 && studyPoint[0]>=x && studyPoint[0]<=x+w &&
+      studyPoint[1]>=y && studyPoint[1]<=y+h, 'Projected marker outside focused map')
+  }
+  for(const id of source.featureIds) {
+    assert(!seenSourceIds.has(id))
+    seenSourceIds.add(id)
+  }
+}
+assert.equal(variants.filter(row=>row.kind==='topographic-contours').length,sourceFiles.length)
+
 const localContours = read('summit-contours.json').length
 const wallIds = read('mutianyu-traces-odbl.json').ids
 console.log(JSON.stringify({

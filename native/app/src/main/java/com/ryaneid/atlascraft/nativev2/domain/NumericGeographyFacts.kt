@@ -196,6 +196,13 @@ private val mainSummits = NumericFactSource(
     "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
 )
 
+private val marcyUsgs1979 = NumericFactSource(
+    "usgs-mt-marcy-1979", "USGS Mount Marcy quadrangle", "1979", "m",
+    "5,344 feet converted and rounded to a whole metre.",
+    "Legacy USGS quadrangle figure, also cited by the New York State DEC.",
+    "https://www.usgs.gov/educational-resources/elevations-selected-summits-east-rocky-mountains",
+)
+
 private val naturalEarthElevation = NumericFactSource(
     "natural-earth-elevation-5.1.2", "Natural Earth elevation points", "v5.1.2", "m",
     "Elevation recorded in the generalized 1:10 million point layer.",
@@ -217,6 +224,7 @@ private val summitReferences = mapOf(
 internal val GeographyFeature.knownElevationSource: NumericFactSource?
     get() {
         if (category != "Mountain peaks" || elevationM == null) return null
+        if (id == "mountain-peaks-1159106087") return marcyUsgs1979.takeIf { elevationM == 1629 }
         if (id == "mountain-peaks-1159106281" && elevationM == 4199) return grandTetonUsgs
         if (id == "mountain-peaks-1159106239" && elevationM == 3286) return bakerUsgs
         if (id == "mountain-peaks-1159106313" && elevationM == 4421) return whitneyNps
@@ -246,6 +254,7 @@ internal val GeographyFeature.knownElevationSource: NumericFactSource?
 internal val GeographyFeature.elevationSource: String
     get() = when (knownElevationSource) {
         everest2020 -> "Nepal and China's 2020 joint survey: 8,848.86 m, rounded to metres."
+        marcyUsgs1979 -> "USGS Mount Marcy quadrangle: 5,344 ft, rounded to 1,629 m."
         grandTetonUsgs -> "USGS Grand Teton reference: 4,199 m, highest peak of the Teton Range."
         bakerUsgs -> "USGS Mount Baker reference: 3,286 m, highest peak in the North Cascades."
         whitneyNps -> "NPS reference: 4,421 m (NAVD88), highest summit in the lower 48 states."

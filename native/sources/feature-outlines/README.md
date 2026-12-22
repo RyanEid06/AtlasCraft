@@ -45,15 +45,16 @@ extent. None of the existing 3D data is touched.
 - Rendered credits: Copernicus DEM GLO-30 on the map, full Copernicus
   production attribution in Facts and the data record.
 
-Regenerate both packaged projections without storing either complete DEM
-tile or the full Natural Earth dataset in Git:
+Regenerate both packaged projections without storing complete input datasets:
 
     node native/tools/project-sourced-coasts.mjs INPUT.geojson JEJU-COAST.json
-    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json       native/app/src/main/assets/sourced-feature-outlines.json       native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json
+    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json
 
-The main asset contains three unique sourced outlines, reused by four IDs.
-A point-only lesson stays labeled as such until appropriate reusable geometry
-has been validated against its actual geographic referent.
+Use a shell with glob expansion, or pass the sorted GNIS JSON paths explicitly.
+The main asset contains 12 unique outlines reused by 13 IDs. A point-only
+lesson remains labeled that way until its reusable geometry is qualified.
+The CI audit verifies nested, non-crossing source contours, both projections,
+one-to-one source receipts, and the positions of separately sourced markers.
 
 ## Yr Wyddfa / Snowdon
 
@@ -73,3 +74,33 @@ has been validated against its actual geographic referent.
   and was not patched artificially. The source PDF is referenced, not bundled.
 - The app preserves the stable peak ID and overview point and uses separate 2D geometry to
   distinguish the source-led contour field from the regional 3D scene extent.
+
+## Domestic summit pilot: GNIS + measured terrain
+
+The [USGS domestic names download](https://www.usgs.gov/us-board-on-geographic-names/download-gnis-data)
+is public domain; USGS records the primary coordinate at the highest point
+for Summit class records. GNIS is used to identify the place, not measure its
+elevation. Copernicus DEM GLO-30 is the terrain source. Nine source JSONs in
+`gnis/` record both the GNIS name/ID/longitude/latitude and exact DEM receipt
+ranges, ETag and native-grid SHA-256. The full GNIS archive digest is
+`282bf669cb7b9c7fce83e72636b912564a86cbf3888eb4831f130cb56bc5e102`.
+The large source archive is not bundled.
+
+The source join required the same normalized name, Summit category, compatible
+location, and no competing close match. Each accepted native crop has a peak
+within 150 m of the GNIS reference, with three actual closed nested bands
+enclosing the reference. We show the independently sourced local dot without
+moving the historical catalog/3D overview anchors. Slide Mountain's crop
+would cross a source tile boundary and is still omitted.
+
+Mount Marcy initially failed the elevation sanity check. The deduced raster
+maximum is not used as the official height. The [USGS quadrangle table](https://www.usgs.gov/educational-resources/elevations-selected-summits-east-rocky-mountains)
+and [New York DEC](https://dec.ny.gov/places/high-peaks-wilderness-complex)
+both give 5,344 ft; the catalog now uses 1,629 m (rounded) with its own
+numeric provenance. The feature ID, quiz identity, and saved evidence in
+previous sessions are unchanged.
+
+For any GNIS row, use its source tile and native bounds to replay the pinned
+crop with `fetch-copernicus-crop.py`; confirm the exact bound, ETag and SHA-256.
+Pass the saved ID, GNIS longitude/latitude, and listed elevations to
+`extract-sourced-relief.py`; set the same GNIS location evidence in the result.

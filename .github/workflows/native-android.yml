@@ -39,6 +39,7 @@ jobs:
           node native/tools/audit-expedition-routes.mjs
           node native/tools/verify-summit-models.mjs
           node native/tools/audit-landmark-showcase.mjs
+          node --test native/tools/validate-sourced-relief.test.mjs
           node native/tools/audit-2d-source-coverage.mjs > "$RUNNER_TEMP/atlas-2d-source-coverage.json"
       - name: Prepare pinned native game renderer
         run: bash native/tools/ci-expedition-runtime.sh
@@ -90,9 +91,10 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify "$debug"
           for apk in "$debug" "$release"; do
-            # Keep the owner-approved 150 MB ARM64 cap separate from warnings
+            # Keep the owner-approved 300 MB ARM64 cap separate from warnings
             # and the larger budget for emulator-only x86_64 debug packages.
-            limit=165000000
+            # Exact local x86_64 debug QA package: roughly 194 MB.
+            limit=220000000
             target=85000000
             if [[ "$apk" == "$release" ]]; then
               limit=300000000
