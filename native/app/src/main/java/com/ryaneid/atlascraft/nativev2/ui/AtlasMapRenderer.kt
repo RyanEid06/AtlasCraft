@@ -349,10 +349,17 @@ internal fun ReferenceMap(
                         paint.color = color.toArgb()
                         paint.strokeWidth = stroke
                     }
+                    // This paper-scale country layer can cross a separately sourced park
+                    // border over a winding river. At park study scale retain land and sea
+                    // as context, but don't render the generalised political boundaries.
+                    val neutralParkContext = overlay?.let {
+                        it.sourcedProtectedArea && viewport.width <= it.frame.width * 3 &&
+                            viewport.height <= it.frame.height * 3
+                    } == true
                     fun paintPath(path: Path, color: Color) {
                         fill(color)
                         target.drawPath(path, paint)
-                        outline(colors.line, border)
+                        outline(if (neutralParkContext) color else colors.line, border)
                         target.drawPath(path, paint)
                     }
                     val isolatedCoast = overlay?.let {
@@ -378,12 +385,13 @@ internal fun ReferenceMap(
                         // Keep source paths and hit rules exact. Avoid submitting off-screen shapes for
                         // tessellation on every drag/pinch frame. Padding retains boundary strokes.
                         for (shape in prepared.backdrop) {
-                            if (viewport.overlaps(shape.bounds, border)) paintPath(shape.atDetail(detail), colors.context)
+                            if (viewport.overlaps(shape.bounds, border)) paintPath(shape.atDetail(detail), if (neutralParkContext) colors.regions[0] else colors.context)
                         }
                         for ((index, country) in scene.countries.withIndex()) {
                             val shape = prepared.countries[index] ?: continue
                             if (!viewport.overlaps(shape.bounds, border)) continue
                             paintPath(shape.atDetail(detail), when {
+                                neutralParkContext -> colors.regions[0]
                                 country.code == highlights.correct || country.code in highlights.found -> colors.correct
                                 country.code == highlights.incorrect || country.code in highlights.missed -> colors.incorrect
                                 country.code == highlights.selection -> colors.selected
@@ -391,7 +399,7 @@ internal fun ReferenceMap(
                                 else -> colors.outside
                             })
                         }
-                        for (country in scene.countries) if (country.hasDot && country.code in eligible &&
+                        for (country in scene.countries) if (!neutralParkContext && country.hasDot && country.code in eligible &&
                             viewport.overlaps(MapFrame(country.anchor.x, country.anchor.y, 0f, 0f), dot)) {
                             fill(when {
                                 country.code == highlights.correct || country.code in highlights.found -> colors.correct
@@ -402,7 +410,7 @@ internal fun ReferenceMap(
                             target.drawCircle(country.anchor.x, country.anchor.y, dot, paint)
                         }
                         val hintedCode = highlights.correct ?: highlights.selection
-                        scene.countries.firstOrNull { it.code == hintedCode && it.needsRing }?.let { country ->
+                        scene.countries.firstOrNull { !neutralParkContext && it.code == hintedCode && it.needsRing }?.let { country ->
                             outline(colors.ring, 3.dp.toPx() / scale)
                             target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
                         }

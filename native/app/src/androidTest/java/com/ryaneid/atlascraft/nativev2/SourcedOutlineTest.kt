@@ -173,6 +173,10 @@ class SourcedOutlineTest {
             150, 153, 159, 195, 274, 284, 333, 337, 355, 380, 419, 447,
             475, 548, 591, 609, 637, 638, 652, 682, 684, 692, 711, 718, 721, 814,
             151, 225, 259,
+            8, 24, 25, 39, 63, 71, 100, 111, 136,
+            137, 196, 227, 256, 260, 340, 407, 410, 421,
+            967, 1013, 1017, 1094, 1138, 1174, 1252, 1258, 1290,
+            1410, 1505, 1513, 1526, 1604, 1611, 1653, 1697, 1751,
         )
         val orig = JSONObject(app.assets.open("world-heritage.json").bufferedReader().use { it.readText() })
             .getJSONArray("features")
@@ -191,7 +195,7 @@ class SourcedOutlineTest {
                 assertTrue(shape.path.startsWith("M") && shape.path.endsWith("Z"))
             }
         }
-        for (id in listOf(9, 369, 452, 608, 719)) {
+        for (id in listOf(9, 289, 369, 452, 608, 719, 998, 1299, 1406, 1742)) {
             assertTrue(atlas.getValue("heritage-$id").maps.all { it.path.isBlank() })
         }
         val brazil = atlas.getValue("heritage-355")

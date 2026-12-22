@@ -47,8 +47,18 @@ without changing the displacement bound for each tolerance or admitting
 more than 5,000 vertices per area. The Sundarbans still fails the anchor
 check. Earlier cohort paths remain unchanged.
 
-Use the extractor's optional --receipts with the matching complete raw source
-snapshots to reproduce the second cohort. The compact committed inputs below
-reproduce both Android charts without Python or network:
+The fourth cohort adds seventeen areas including Teide National Park,
+Gunung Mulu, Khangchendzonga, Vatnajokull and Okefenokee. Four complete
+responses did not qualify: three did not contain the existing study anchor
+and one did not contain a complete valid area relation. No missing areas
+were approximated with point buffers. The fifth cohort adds another nineteen
+areas; Lake Malawi National Park was not represented by the geometry of an
+incomplete mapped relation.
 
-    node native/tools/project-osm-protected-areas.mjs native/sources/heritage-boundaries/protected-areas-wgs84.json native/sources/heritage-boundaries/protected-areas-wave-2-wgs84.json native/sources/heritage-boundaries/protected-areas-wave-3-wgs84.json native/sources/heritage-boundaries/protected-areas-refined-wgs84.json native/app/src/main/assets/heritage-boundaries-odbl.json
+Use the extractor's optional --receipts with the matching complete raw source
+snapshots to reproduce later cohorts. Add admitted cohorts to cohorts.json
+in append order; the coverage audit and projection read this same manifest
+and compute each packed row's own source-file digest. To reproduce both
+Android charts from the compact committed inputs without Python or network:
+
+    node native/tools/project-osm-protected-areas.mjs native/app/src/main/assets/heritage-boundaries-odbl.json

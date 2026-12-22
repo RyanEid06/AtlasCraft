@@ -1,17 +1,13 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
+import { protectedAreaCohorts } from './protected-area-cohorts.mjs'
 import { atlasProjections, projectOpenLines } from './atlas-vector-projection.mjs'
 import { validateRing } from './validate-sourced-relief.mjs'
 
-const inputs=process.argv.slice(2)
-const output=inputs.pop()
-assert(inputs.length&&output,'Usage: node project-osm-protected-areas.mjs WGS84.json [MORE_WGS84.json ...] OUTPUT.json')
+const [output] = process.argv.slice(2)
+assert(output && process.argv.length === 3, 'Usage: node project-osm-protected-areas.mjs OUTPUT.json')
 
-function projectCohort(input) {
-  const bytes=readFileSync(input), data=JSON.parse(bytes)
-  assert.equal(data.license,'ODbL-1.0')
-  const sourceSha256=createHash('sha256').update(bytes).digest('hex')
+function projectCohort({ data, digest: sourceSha256 }) {
   return data.rows.map(({id,mapSource,sourceSha256:rawSha,geometry})=>{
     assert(/^heritage-\d+$/.test(id) && /^[a-f0-9]{64}$/.test(rawSha))
     assert(geometry.type==='MultiPolygon' && geometry.coordinates.length>0)
@@ -29,7 +25,7 @@ function projectCohort(input) {
       mapSource,sourceSha256,maps}
   })
 }
-const rows=inputs.flatMap(projectCohort)
+const rows=protectedAreaCohorts().flatMap(projectCohort)
 assert(rows.length && new Set(rows.map(row=>row.id)).size===rows.length)
 writeFileSync(output,JSON.stringify(rows)+String.fromCharCode(10))
 console.log('Projected',rows.length,'qualified protected areas on both charts')
