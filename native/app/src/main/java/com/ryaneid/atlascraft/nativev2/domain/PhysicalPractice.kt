@@ -22,6 +22,7 @@ data class GeographyShape(
     val localTrailPath: String? = null,
     val isolatedSourceCoast: Boolean = false,
     val sourcedTopographicContours: Boolean = false,
+    val sourcedWaterfall: Boolean = false,
 ) {
     fun usesLocalSourceBorder(localGeometry: Boolean): Boolean =
         localGeometry && localFieldOverlay && !localBorderPath.isNullOrBlank()

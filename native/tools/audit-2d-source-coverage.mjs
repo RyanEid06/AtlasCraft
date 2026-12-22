@@ -1,7 +1,8 @@
 // Source coverage inventory. Counts are not visual/emulator sign-off.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
-import { validateSourcedRelief } from './validate-sourced-relief.mjs'
+import { createHash } from 'node:crypto'
+import { validateRing, validateSourcedRelief } from './validate-sourced-relief.mjs'
 
 const assets = new URL('../app/src/main/assets/', import.meta.url)
 const read = file => JSON.parse(readFileSync(new URL(file, assets), 'utf8'))
@@ -80,11 +81,39 @@ for (const file of sourceFiles) {
 }
 assert.equal(variants.filter(row=>row.kind==='topographic-contours').length,sourceFiles.length)
 
+const waterfallWgs=readFileSync(new URL('../sources/waterfall-outlines/waterfall-outlines-wgs84.json',import.meta.url))
+const waterfallSha=createHash('sha256').update(waterfallWgs).digest('hex')
+const waterfallSource=JSON.parse(waterfallWgs)
+assert.equal(waterfallSource.license,'ODbL-1.0')
+const waterfallMaps=read('waterfall-outlines-odbl.json')
+assert.equal(waterfallMaps.length,waterfallSource.rows.length)
+assert.equal(new Set(waterfallMaps.map(row=>row.id)).size,waterfallMaps.length)
+for (const row of waterfallMaps) {
+  const original=waterfallSource.rows.find(source=>source.id===row.id)
+  assert(!overlayIds.has(row.id))
+  assert(row.kind==='mapped-waterfall' && row.sourceSha256===waterfallSha && original)
+  assert(original.source.startsWith('https://api.openstreetmap.org/') && /^[a-f0-9]{64}$/.test(original.sourceSha256))
+  assert.equal(new Set(original.shapes.map(shape=>shape.wayId)).size,original.shapes.length)
+  for (const shape of original.shapes) {
+    assert(shape.points.length>=2 && shape.points.every(p=>p.length===2 && p.every(Number.isFinite)))
+    if (shape.closed) validateRing(shape.points)
+  }
+  assert.equal(row.maps.length,2)
+  for(const {path,bounds} of row.maps) {
+    assert(bounds.length===4 && bounds.every(Number.isFinite) && bounds[2]>0 && bounds[3]>0)
+    assert(path.startsWith('M') && hasTrace(path))
+    assert.equal(path.match(/M/g).length,original.shapes.length)
+    assert.equal(path.match(/Z/g)?.length??0,original.shapes.filter(shape=>shape.closed).length)
+  }
+}
+const eligibleWaterfalls=read('curated-landforms.json').filter(f=>f.category==='Waterfalls')
+assert(eligibleWaterfalls.every(f=>waterfallMaps.some(row=>row.id===f.id)), 'A Waterfalls lesson is missing its geometry')
+
 const localContours = read('summit-contours.json').length
 const wallIds = read('mutianyu-traces-odbl.json').ids
 console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))

@@ -155,8 +155,11 @@ class HybridNavigationTest {
             click(await("Stop study round", clickable = true))
         } else await(action, clickable = true)
         reveal("10 countries", clickable = false)
-        click(reveal("Choose a country"))
-        click(await("Denmark", clickable = true))
+        // Actual touches after the guided list returns; the accessibility
+        // node from that transition can accept an action before its dialog opens.
+        touch(revealByTouch("Choose a country"))
+        await("Search countries")
+        touch(await("Denmark", clickable = true))
         await("Copenhagen")
         await("Mark studied", clickable = true)
     }

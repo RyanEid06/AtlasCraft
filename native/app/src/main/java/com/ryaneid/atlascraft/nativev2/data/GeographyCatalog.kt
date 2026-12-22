@@ -211,10 +211,14 @@ class GeographyCatalog(private val assets: AssetManager) {
                 },
             ))
         }
-        val outlineRows = assets.open("sourced-feature-outlines.json").bufferedReader().use { JSONArray(it.readText()) }
+        val outlineRows = listOf("sourced-feature-outlines.json", "waterfall-outlines-odbl.json").flatMap { file ->
+            assets.open(file).bufferedReader().use { reader ->
+                val rows = JSONArray(reader.readText())
+                List(rows.length(), rows::getJSONObject)
+            }
+        }
         val outlines = buildMap {
-            for (index in 0 until outlineRows.length()) {
-                val row = outlineRows.getJSONObject(index)
+            for (row in outlineRows) {
                 val aliases = row.optJSONArray("aliases")?.let { list ->
                     List(list.length(), list::getString)
                 }.orEmpty()
@@ -229,21 +233,23 @@ class GeographyCatalog(private val assets: AssetManager) {
             require(maps.none { it.path.isNotBlank() }) { "A new outline must not replace existing geometry: $id" }
             val source = row.getString("source")
             val kind = row.getString("kind")
-            require(kind in setOf("isolated-coast", "topographic-contours"))
+            require(kind in setOf("isolated-coast", "topographic-contours", "mapped-waterfall"))
             require(source.startsWith("https://") && row.getString("sourceSha256").matches(Regex("[a-f0-9]{64}")))
             val contours = kind == "topographic-contours"
+            val waterfall = kind == "mapped-waterfall"
             return copy(
                 maps = maps.mapIndexed { index, original ->
                     val projection = projections.getJSONObject(index)
                     val frame = projection.traceFrame()
                     val path = projection.getString("path")
-                    require(frame.width > 0 && frame.height > 0 && path.startsWith("M") && path.endsWith("Z"))
+                    require(frame.width > 0 && frame.height > 0 && path.startsWith("M") &&
+                        (if (waterfall) 'L' in path else path.endsWith("Z")))
                     val studyPoint = projection.optJSONArray("studyPoint")?.let {
                         require(it.length() == 2)
                         MapPoint(it.getDouble(0).toFloat(), it.getDouble(1).toFloat())
                     }
                     original.copy(frame = frame, path = path, studyPoint = studyPoint,
-                        sourcedTopographicContours = contours,
+                        sourcedTopographicContours = contours, sourcedWaterfall = waterfall,
                         isolatedSourceCoast = kind == "isolated-coast")
                 },
                 sourcedOutline = SourcedGeographyOutline(

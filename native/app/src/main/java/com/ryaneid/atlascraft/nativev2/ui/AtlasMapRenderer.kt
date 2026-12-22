@@ -232,6 +232,7 @@ internal fun ReferenceMap(
                         overlay?.sectionIsFrame == true -> "Mountain range outline with a frame around its 3D section"
                         terrainOverlay && overlay?.studyPoint != null -> "Summit and elevation contours"
                         terrainOverlay && overlay != null -> "Focused terrain map"
+                        overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         waterOverlay -> "River or lake map"
                         overlay != null -> "Focused geography map"
                         locations.isNotEmpty() -> "Physical location markers"
@@ -598,6 +599,19 @@ internal fun ReferenceMap(
                     target.restore()
                 }
             }
+        }
+        val osmTraces = remember(rivers) { rivers.filter { it.sourcedWaterfall } }
+        val frameWithTraces = measuredSize.takeIf { osmTraces.isNotEmpty() && it.width > 0 && it.height > 0 }
+            ?.let { frame(it.width, it.height) }
+        val showsWaterfallData = overlay?.sourcedWaterfall == true || locations.any { it.shape.sourcedWaterfall } ||
+            (frameWithTraces != null && (atlasTraceLayer == null || showAtlasTraces(atlasTraceLayer, frameWithTraces.width, worldWidth)) &&
+                osmTraces.any { trace -> trace.bounds?.let { frameWithTraces.overlaps(it, 0f) } == true })
+        if (showsWaterfallData) {
+            Text("© OpenStreetMap contributors · ODbL",
+                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
         }
         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { regionPicker() }
         if (!keepScope) Column(

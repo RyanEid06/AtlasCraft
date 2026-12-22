@@ -110,7 +110,7 @@
     "region": "Canada and United States",
     "continent": "North America",
     "source": "https://geonames.nrcan.gc.ca/search-place-names/unique?id=FDOSE",
-    "fact": "The marker is on the Niagara River at the Ontario–New York border.",
+    "fact": "Three waterfalls share the Niagara River at the Ontario–New York border.",
     "collection": "Notable waterfalls",
     "maps": [
       [
@@ -162,7 +162,7 @@
     "region": "Zambia and Zimbabwe",
     "continent": "Africa",
     "source": "https://whc.unesco.org/en/list/509/maps",
-    "fact": "The falls are on the Zambezi. The marker is UNESCO’s reference point for the shared World Heritage site.",
+    "fact": "The falls cross the Zambezi between Zambia and Zimbabwe; the World Heritage property also includes surrounding parkland.",
     "collection": "Notable waterfalls",
     "maps": [
       [

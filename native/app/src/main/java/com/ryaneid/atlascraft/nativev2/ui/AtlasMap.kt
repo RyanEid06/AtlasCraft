@@ -211,7 +211,7 @@ internal fun RiverAtlasMap(
         value = withContext(Dispatchers.Default) {
             features.map { feature ->
                 val shape = feature.maps.getOrElse(projection) { feature.maps.first() }
-                RiverTrace(feature.id, shape.path, shape.anchor, shape.frame)
+                RiverTrace(feature.id, shape.path, shape.anchor, shape.frame, sourcedWaterfall = shape.sourcedWaterfall)
             }
         }
     } }
@@ -329,7 +329,7 @@ fun AtlasMapPanel(
                 val shape = feature.maps.getOrNull(if (pacific) 1 else 0) ?: return@mapNotNull null
                 val trace = shape.overview ?: shape
                 if (trace.path.isBlank()) null
-                else RiverTrace(feature.id, trace.path, shape.anchor, trace.frame, feature.category)
+                else RiverTrace(feature.id, trace.path, shape.anchor, trace.frame, feature.category, trace.sourcedWaterfall)
             }
         }
         val markers = remember(layerFeatures, pacific, selectedLayer) {

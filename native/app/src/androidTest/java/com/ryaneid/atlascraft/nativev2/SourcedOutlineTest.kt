@@ -84,4 +84,33 @@ class SourcedOutlineTest {
         assertEquals(1629, marcy.elevationM)
         assertEquals("usgs-mt-marcy-1979", marcy.knownElevationSource?.id)
     }
+
+    @Test fun waterfallOutlinesAndCoursesAreSourcedInBothProjectionsWithoutReplacingTheLegacyLocations() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val counts = mapOf(
+            "waterfall-niagara" to (3 to 3),
+            "waterfall-yosemite" to (1 to 0),
+            "waterfall-victoria" to (6 to 0),
+            "wonder-iguazu-falls" to (19 to 0),
+        )
+        assertEquals(setOf("waterfall-niagara", "waterfall-yosemite", "waterfall-victoria"),
+            atlas.values.filter { it.category == "Waterfalls" }.map { it.id }.toSet())
+        for ((id, count) in counts) {
+            val feature = atlas.getValue(id)
+            assertEquals("https://www.openstreetmap.org/copyright", feature.sourcedOutline?.source)
+            assertEquals(2, feature.maps.size)
+            for (shape in feature.maps) {
+                assertTrue(shape.sourcedWaterfall)
+                assertEquals(count.first, shape.path.count { it == 'M' })
+                assertEquals(count.second, shape.path.count { it == 'Z' })
+                assertNull("No synthetic marker at the centre of a waterfall", shape.studyPoint)
+            }
+        }
+        val niagara = atlas.getValue("waterfall-niagara")
+        assertEquals(listOf(300.2f, 792.9f), niagara.maps.map { it.anchor.x })
+        assertEquals(listOf(121.1f, 121.1f), niagara.maps.map { it.anchor.y })
+        assertTrue(niagara.hasRegionalRelief)
+        assertTrue(atlas.getValue("heritage-509").maps.all { it.path.isBlank() })
+    }
 }

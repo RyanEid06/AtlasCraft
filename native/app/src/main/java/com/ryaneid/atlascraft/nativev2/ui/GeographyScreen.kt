@@ -355,7 +355,8 @@ internal fun GeographyDetails(
     }
     val mountain = feature.category == "Mountain ranges" || feature.category == "Mountain peaks"
     val terrain = mountain || feature.category in setOf("Volcanoes", "Deserts")
-    val water = feature.category in setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls")
+    val water = focusedShape.sourcedWaterfall ||
+        feature.category in setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls")
     val referenceVisit = feature.catalogOnly || !roomOffersPractice ||
         (!allowReferenceStudy && feature.category in setOf("World Heritage", "Landmarks", "Polar regions"))
     val uriHandler = LocalUriHandler.current
@@ -485,7 +486,8 @@ internal fun GeographyDetails(
             summitContourKey?.let { Text("Dot: summit. $it", style = MaterialTheme.typography.bodySmall) }
             feature.sourcedOutline?.let {
                 val key = if (focusedShape.studyPoint != null) "Dot: summit reference. " else ""
-                Text("$key${it.label}. ${it.mapCredit}", style = MaterialTheme.typography.bodySmall)
+                val credit = it.mapCredit.takeIf(String::isNotBlank)?.let { value -> " $value" }.orEmpty()
+                Text("$key${it.label}.$credit", style = MaterialTheme.typography.bodySmall)
             }
             feature.localMapCredit?.let {
                 Text(if (showBroaderMap) "Mapped wall fragments across northern China. Coverage is incomplete. © OpenStreetMap contributors (ODbL)."
@@ -571,6 +573,11 @@ internal fun GeographyDetails(
                         feature.sourcedOutline?.referenceSource?.let { url ->
                             TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
                                 Text("Open summit reference (internet)")
+                            }
+                        }
+                        if (localShape.sourcedWaterfall) feature.sourcedOutline?.source?.let { url ->
+                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
+                                Text("Open map data license (internet)")
                             }
                         }
                         if (failedSource) Text("No app could open this source.", style = MaterialTheme.typography.bodySmall)
