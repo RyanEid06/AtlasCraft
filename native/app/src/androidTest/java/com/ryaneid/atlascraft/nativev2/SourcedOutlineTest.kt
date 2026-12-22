@@ -168,7 +168,10 @@ class SourcedOutlineTest {
     @Test fun validatedHeritageAreasKeepTheirStableReferencesAndShowLicensedOutlines() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
         val atlas = app.geography.load().features.associateBy { it.id }
-        val ids = listOf(28, 64, 76, 120, 147, 156, 303, 308)
+        val ids = listOf(
+            28, 64, 76, 120, 147, 156, 303, 308,
+            150, 153, 159, 195, 274, 284, 333, 337, 355, 380, 419, 447,
+        )
         val orig = JSONObject(app.assets.open("world-heritage.json").bufferedReader().use { it.readText() })
             .getJSONArray("features")
         val legacy = (0 until orig.length()).associate { i -> orig.getJSONObject(i).let { it.getString("id") to it } }
@@ -186,6 +189,12 @@ class SourcedOutlineTest {
                 assertTrue(shape.path.startsWith("M") && shape.path.endsWith("Z"))
             }
         }
-        assertTrue(atlas.getValue("heritage-9").maps.all { it.path.isBlank() })
+        for (id in listOf(9, 151, 225, 259, 369)) {
+            assertTrue(atlas.getValue("heritage-$id").maps.all { it.path.isBlank() })
+        }
+        val brazil = atlas.getValue("heritage-355")
+        val argentina = atlas.getValue("heritage-303")
+        assertNotEquals(brazil.maps.first().path, argentina.maps.first().path)
+        assertNotEquals(brazil.maps.first().anchor, argentina.maps.first().anchor)
     }
 }

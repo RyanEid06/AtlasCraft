@@ -143,17 +143,28 @@ for(const row of volcanicMaps){
 const playableVolcanoes=read('curated-landforms.json').filter(f=>f.category==='Volcanoes')
 assert(playableVolcanoes.every(f=>overlayIds.has(f.id)||volcanicMaps.some(row=>row.id===f.id)),
   'A playable volcano has no qualified local shape')
-const parkBytes=readFileSync(new URL('../sources/heritage-boundaries/protected-areas-wgs84.json',import.meta.url))
-const parkSource=JSON.parse(parkBytes)
+const parkSource=new Map()
+for(const name of ['protected-areas-wgs84.json','protected-areas-wave-2-wgs84.json']){
+  const bytes=readFileSync(new URL('../sources/heritage-boundaries/'+name,import.meta.url))
+  const data=JSON.parse(bytes)
+  const digest=createHash('sha256').update(bytes).digest('hex')
+  assert.equal(data.license,'ODbL-1.0')
+  for(const raw of data.rows){
+    assert(!parkSource.has(raw.id))
+    parkSource.set(raw.id,{raw,digest})
+  }
+}
 const parkMaps=read('heritage-boundaries-odbl.json')
-assert.equal(parkSource.license,'ODbL-1.0')
-assert.equal(parkMaps.length,parkSource.rows.length)
+assert.equal(parkMaps.length,parkSource.size)
+assert.equal(new Set(parkMaps.map(row=>row.id)).size,parkSource.size)
 const authoritativeHeritage=new Set(read('world-heritage.json').features.map(row=>row.id))
 for (const packed of parkMaps) {
-  const raw=parkSource.rows.find(row=>row.id===packed.id)
-  assert(raw && raw.sourceSha256 && authoritativeHeritage.has(packed.id))
+  assert(parkSource.has(packed.id))
+  const {raw,digest}=parkSource.get(packed.id)
+  assert(/^[a-f0-9]{64}$/.test(raw.sourceSha256) && authoritativeHeritage.has(packed.id))
+  assert.equal(packed.mapSource,'https://www.openstreetmap.org/relation/'+raw.relation)
   assert(packed.kind==='mapped-protected-area' && !overlayIds.has(packed.id))
-  assert.equal(packed.sourceSha256,createHash('sha256').update(parkBytes).digest('hex'))
+  assert.equal(packed.sourceSha256,digest)
   const rings=raw.geometry.coordinates.flat()
   for(const ring of rings) validateRing(ring)
   assert.equal(packed.maps.length,2)

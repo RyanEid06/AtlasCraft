@@ -267,37 +267,45 @@ from the 9.5+ quality target. A rendered screenshot alone is not approval.
 
 ## B. Build study roadmaps first
 
-- [ ] Use one themed path per room, with an original background, winding
+- [x] Use one themed path per room, with an original background, winding
   native trail and real numbered buttons. Borrow the reference's navigation
   idea, not Candy Crush branding, characters or art. Keep scenery away from
   hit targets; accommodate right-handed use and large font settings.
-- [ ] Give each room meaningful clusters and level goals. Show the next
+- [x] Give each room meaningful clusters and level goals. Show the next
   recommended level, distinguish ready/completed/locked states, and let
   users tap a completed level for immediate review.
-- [ ] **Countries:** small nearby-country clusters form continent chapters.
+- [x] **Countries:** small nearby-country clusters form continent chapters.
   Bigger continents get more levels; don't force exactly ten. Each level
   teaches its cluster then lets the learner practice it directly. Keep
   custom study for a selected chunk, region or entire continent separate
   from guided progression. Antarctica remains a polar topic, not a country.
-- [ ] Countries
-- [ ] Flags
-- [ ] Capitals
-- [ ] World Facts
-- [ ] Mountains
-- [ ] Rivers
-- [ ] Lakes
-- [ ] Waterfalls
-- [ ] Oceans & Coasts
-- [ ] Deserts
-- [ ] Volcanoes
-- [ ] Polar Regions
-- [ ] Wonders & Landmarks
-- [ ] Challenges, without locking or replacing the separate Daily Puzzle
-- [ ] Preserve all 47 supported modes and default tab roles. Maintain
+- [x] Countries
+- [x] Flags
+- [x] Capitals
+- [x] World Facts
+- [x] Mountains
+- [x] Rivers
+- [x] Lakes
+- [x] Waterfalls
+- [x] Oceans & Coasts
+- [x] Deserts
+- [x] Volcanoes
+- [x] Polar Regions
+- [x] Wonders & Landmarks
+- [x] Challenges, without locking or replacing the separate Daily Puzzle
+- [x] Preserve all 47 supported modes and default tab roles. Maintain
   studied-only correct answers, original progress, native storage and
   offline play. Wrong choices may be unfamiliar. Use stable level IDs,
   distinguish first completion from replay rewards, and preserve progress on
-  restart/upgrade. Include an accessible text/list route for the same levels.
+  restart. Include an accessible text/list route for the same levels. The
+  final signed upgrade remains a separate release test.
+Evidence: R3 opened all 14 offline trails and 13 actual first study cards.
+Countries completed the full Baltic flow: a 2/3 kept the next level locked,
+3/3 unlocked British Isles, and immediate review survived a force-stop.
+R7 checked the large-text list/review route and the complete 14-room question
+bank. The owner approved the existing trail layout and count; leave them
+unchanged. A visible trail does not prove every full session.
+
 - [ ] Exercise the intended New → Study → Practice → Complete → Review loop
   in each room, then test first launch, small screens, large text, Stats,
   regional selection and resume. Retest the familiar Europe and seven-peak
@@ -305,7 +313,15 @@ from the 9.5+ quality target. A rendered screenshot alone is not approval.
 
 ## A1. Finish the sourced 2D map before the second release
 
-- [ ] Inventory exact native runtime by visible category: countries and dependencies as polygons; rivers and walls as courses; lakes, islands, deserts, ranges and appropriate coastal water as shapes; peaks and volcanoes as measured contours or mapped summit/crater sections. A building pin is valid. A city or point reference is not a fake boundary.
+- [x] Inventory exact native runtime by visible category: countries and dependencies as polygons; rivers and walls as courses; lakes, islands, deserts, ranges and appropriate coastal water as shapes; peaks and volcanoes as measured contours or mapped summit/crater sections. A building pin is valid. A city or point reference is not a fake boundary.
+  Initial observed runtime inventory is in the Dec 22 R13 worklog. It is a
+  baseline, not a claim that every catalogue row has geometry.
+- [x] Verify actual maps for all three Waterfalls lessons and the Iguazu
+  wonder, and for all four playable Volcanoes lessons on the offline Android
+  emulator. Catalog-only volcano and heritage points remain separate.
+- [x] Replace the historical unlicensed native map input with pinned
+  public-domain Natural Earth polygons. See [MAP-PROVENANCE.md](MAP-PROVENANCE.md)
+  for the asset boundary and redistribution terms.
 - [ ] Record World and Pacific shape coverage separately, including source, stable feature ID, compact/zoomed visibility, and rendered crop evidence. Do not count a box, buffer around a pin, regional renderer record, or duplicate alias as a verified real outline.
 - [ ] Preserve original coordinates, feature IDs, clip/camera paths, practice scope, and current 3D entry points. Existing 3D app behavior remains a regression gate; new bespoke 3D visuals, more seven-place country portfolios, and art sign-off are separate follow-up work.
 - [ ] Resolve missing map sources and redistribution terms before publishing; disclose any actual point-only classes that remain and never call them complete 2D geometry.
