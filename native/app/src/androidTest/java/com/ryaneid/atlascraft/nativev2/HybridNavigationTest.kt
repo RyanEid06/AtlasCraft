@@ -1,5 +1,6 @@
 package com.ryaneid.atlascraft.nativev2
 
+import android.graphics.Bitmap
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,9 +9,14 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.ryaneid.atlascraft.nativev2.data.BackupPreview
+import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -55,6 +61,111 @@ class HybridNavigationTest {
         openMapReference()
         await("1 country")
         await("Beirut")
+    }
+
+    @Test
+    fun niagaraMapComesBeforeSideBySideActions() = launched {
+        setAtlasQuery("Niagara Falls")
+        click(await("Niagara Falls", clickable = true, excludeEditable = true))
+        await("Niagara Falls", excludeEditable = true)
+        await("Facts", clickable = true)
+        assertNull("The focused map must not show zoom controls", automation.rootInActiveWindow?.find("Zoom in"))
+        assertNull(automation.rootInActiveWindow?.find("Zoom out"))
+        assertNull(automation.rootInActiveWindow?.find("Fit map to region"))
+        val map = await("Mapped waterfall study extent")
+        val facts = await("Facts", clickable = true)
+        val mapBounds = android.graphics.Rect().also(map::getBoundsInScreen)
+        val factsBounds = android.graphics.Rect().also(facts::getBoundsInScreen)
+        assertTrue("Facts belongs below the focused map", factsBounds.top >= mapBounds.bottom)
+        await("Back", clickable = true)
+        val explore = await("Explore area", clickable = true)
+        val exploreBounds = android.graphics.Rect().also(explore::getBoundsInScreen)
+        assertTrue("Facts is the right-hand map action", factsBounds.centerX() > exploreBounds.centerX())
+        assertTrue("Explore area and Facts occupy the same row", kotlin.math.abs(exploreBounds.centerY() - factsBounds.centerY()) < 12)
+        click(facts)
+        await("Map", clickable = true)
+        await("Key facts")
+        await("Horseshoe Falls is 57 m high, the tallest of the three.")
+        await("Niagara Parks source (internet) ↗", clickable = true)
+    }
+
+    @Test
+    fun niagaraSearchRequiresAnExplicitStudyActionButTheGuidedVisitSaves() {
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        assumeTrue(app.packageName.endsWith(".releaseqa"))
+        val skill = "feature.waterfall-niagara.identity"
+        val original = runBlocking {
+            ByteArrayOutputStream().use { buffer ->
+                app.backup.export(buffer)
+                app.backup.preview(buffer.toByteArray().inputStream())
+            }
+        }
+        val cleanPilot = BackupPreview(original.profile, original.roundCount, original.setCount,
+            original.exportedAt, original.schema, original.formatVersion, original.attempts,
+            original.tables.mapValues { (table, rows) ->
+                if (table in setOf("skill_introduction", "skill_progress")) rows.filterNot {
+                    it.getAsString("skillId")?.startsWith("feature.waterfall-niagara.") == true
+                } else rows
+            })
+        try {
+            runBlocking { assertTrue(app.backup.restore(cleanPilot)) }
+            launched {
+                setAtlasQuery("Niagara Falls")
+                click(await("Niagara Falls", clickable = true, excludeEditable = true))
+                val mark = await("Mark studied", clickable = true)
+                val map = await("Mapped waterfall study extent")
+                val markBounds = android.graphics.Rect().also(mark::getBoundsInScreen)
+                val mapBounds = android.graphics.Rect().also(map::getBoundsInScreen)
+                assertTrue("Lookup study is a separate heading action, not a third map button",
+                    markBounds.bottom <= mapBounds.top)
+                capturePilot(app, "search")
+                // Merely opening a lookup never awards credit.
+                assertTrue(runBlocking { skill !in app.learning.introductions().first() })
+            }
+            launched {
+                click(await("Learn", clickable = true))
+                touch(revealByTouch("Waterfalls"))
+                touch(revealByTouch("Study Niagara Falls"))
+                await("Back", clickable = true)
+                assertNull("A guided visit never shows the manual study action",
+                    automation.rootInActiveWindow?.find("Mark studied"))
+                await("Studied")
+                assertTrue(runBlocking { skill in app.learning.introductions().first() })
+                assertTrue(runBlocking { "feature.waterfall-niagara.location" in app.learning.introductions().first() })
+                capturePilot(app, "guided")
+                click(await("Facts", clickable = true))
+                await("Key facts")
+                capturePilot(app, "facts")
+                click(await("Map", clickable = true))
+                await("Mapped waterfall study extent")
+            }
+        } finally {
+            runBlocking { assertTrue(app.backup.restore(original)) }
+        }
+    }
+
+    private fun capturePilot(app: AtlasApplication, view: String) {
+        if (InstrumentationRegistry.getArguments().getString("atlasPilotScreens") != "true") return
+        // Wait for the existing 720 ms world-to-local animation before visual proof.
+        if (view != "facts") SystemClock.sleep(1_800)
+        repeat(20) {
+            val screenshot = requireNotNull(automation.takeScreenshot())
+            try {
+                val mapColors = (2..8).flatMap { x -> (4..7).map { y ->
+                    screenshot.getPixel(screenshot.width * x / 10, screenshot.height * y / 10)
+                } }.toSet()
+                if (view == "facts" || mapColors.size > 1) {
+                    File(app.cacheDir, "niagara-pilot-$view.png").outputStream().use {
+                        assertTrue(screenshot.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                    return
+                }
+            } finally {
+                screenshot.recycle()
+            }
+            SystemClock.sleep(200)
+        }
+        error("The focused map did not finish drawing for the proof screenshot.")
     }
 
     @Test

@@ -179,6 +179,8 @@ fun GeographyMap(
     boundedRegion: Boolean = false,
     localGeometry: Boolean = false,
     outlineCategory: String? = null,
+    showZoomControls: Boolean = true,
+    openMapCredit: (() -> Unit)? = null,
 ) {
     val scopes = if (pacific) setOf("c:Oceania") else emptySet()
     val tint = remember(countries) {
@@ -192,7 +194,8 @@ fun GeographyMap(
     ReferenceMap(geometry, scopes, tint, allowed, MapHighlights(), { frame }, { frame = it }, {},
         modifier, overlay = overlay, waterOverlay = river, terrainOverlay = terrain,
         animateFocus = animateFocus, keepScope = boundedRegion,
-        localGeometry = localGeometry, outlineCategory = outlineCategory, regionPicker = {
+        localGeometry = localGeometry, outlineCategory = outlineCategory,
+        showZoomControls = showZoomControls, openMapCredit = openMapCredit, regionPicker = {
             if (showOverviewControl) TextButton(
                 colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surface),
                 onClick = { frame = geometry.frame(scopes) },

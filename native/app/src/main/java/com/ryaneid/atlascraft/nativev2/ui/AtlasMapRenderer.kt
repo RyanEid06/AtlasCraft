@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -108,6 +109,8 @@ internal fun ReferenceMap(
     atlasTraceLayer: Boolean? = null,
     localGeometry: Boolean = false,
     outlineCategory: String? = null,
+    showZoomControls: Boolean = true,
+    openMapCredit: (() -> Unit)? = null,
     regionPicker: @Composable () -> Unit,
 ) {
     val scene = remember(geometry, scopes) { geometry.scene(scopes) }
@@ -204,7 +207,7 @@ internal fun ReferenceMap(
             chooseFrame(frame(measuredSize.width, measuredSize.height).zoom(factor, 0.5f, 0.5f, minimumZoomWidth))
         }
     }
-    if (keepScope) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.End) {
+    if (showZoomControls && keepScope) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.End) {
         MapButton("+", "Zoom in") { zoom(0.6f) }
         MapButton("−", "Zoom out") { zoom(1.6f) }
         MapButton("⌂", "Fit map to region") { chooseFrame(null) }
@@ -626,11 +629,14 @@ internal fun ReferenceMap(
             Text("© OpenStreetMap contributors · ODbL",
                 modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
                     .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                    .then(if (openMapCredit == null) Modifier else Modifier.clickable(
+                        onClickLabel = "Open map data licence in browser", onClick = openMapCredit,
+                    ))
                     .padding(horizontal = 5.dp, vertical = 2.dp),
                 color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
         }
         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { regionPicker() }
-        if (!keepScope) Column(
+        if (showZoomControls && !keepScope) Column(
             Modifier.align(Alignment.TopEnd).padding(8.dp),
             horizontalAlignment = Alignment.End,
         ) {

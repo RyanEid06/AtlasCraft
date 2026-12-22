@@ -152,8 +152,11 @@ private fun NavHostController.openScopedRoom(route: String, region: String) {
 private fun geographyRoute(category: String, region: String = "") =
     "geography?category=" + Uri.encode(category) + "&region=" + Uri.encode(region)
 
-private fun featureRoute(id: String, subject: String = "", region: String = "", peakStudy: Boolean = false) =
-    "geography/" + Uri.encode(id) + "?peakStudy=$peakStudy&subject=" + Uri.encode(subject) + "&region=" + Uri.encode(region)
+private fun featureRoute(
+    id: String, subject: String = "", region: String = "", peakStudy: Boolean = false,
+    visit: GeographyVisit = GeographyVisit.STUDY,
+) = "geography/" + Uri.encode(id) + "?peakStudy=$peakStudy&subject=" + Uri.encode(subject) +
+    "&region=" + Uri.encode(region) + "&visit=" + visit.name
 
 private enum class Destination(val label: String, val icon: Int) {
     Home("Dashboard", R.drawable.ic_nav_home),
@@ -239,7 +242,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val onPractice = roadmapRound || route in setOf(Destination.Practice.name, PRACTICE_TOOLS) ||
         (destinationRoom != null && route == destinationRoom.setup)
     val showPlaying = onPractice && run != null && (destinationRoom == null || pendingRoomSetup == null)
-    val mountainFeature = route?.startsWith("geography/") == true && entry?.arguments?.getString("id")?.startsWith("mountain-") == true
+    val geographyDetailId = entry?.arguments?.getString("id").takeIf { route?.startsWith("geography/") == true }
+    val inlineGeographyBack = geographyDetailId?.startsWith("mountain-") == true
     var atlasLayer by rememberSaveable { mutableStateOf<String?>(null) }
     var atlasReferenceQuery by rememberSaveable { mutableStateOf("") }
     var widgetAnimation by remember { mutableStateOf(0) }
@@ -381,7 +385,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (route != null && !mountainFeature && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
+                        if (route != null && !inlineGeographyBack && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
                                 showPlaying)) {
                             TextButton(onClick = { nav.popBackStack() },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
@@ -683,11 +687,15 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     geographicFeatures = features, openFeature = { nav.navigate("geography/$it") },
                                     selectedLayer = atlasLayer, showHeader = !mapActionInTopBar)
                             }
+                            val openListedFeature: (String) -> Unit = { id ->
+                                val visit = if (atlasReferenceQuery.isNotBlank()) GeographyVisit.LOOKUP else GeographyVisit.REFERENCE
+                                nav.navigate(featureRoute(id, visit = visit))
+                            }
                             if (wide) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
                                     mapContent(Modifier.weight(1.2f).padding(12.dp))
                                     AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
-                                        features, map.geometry, atlasLayer, { atlasLayer = it }, { nav.navigate("geography/$it") },
+                                        features, map.geometry, atlasLayer, { atlasLayer = it }, openListedFeature,
                                         atlasReferenceQuery, { atlasReferenceQuery = it },
                                         Modifier.weight(1f), model.camera.scope,
                                         onFlashcards = { nav.navigate("flashcards") },
@@ -695,7 +703,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 }
                             } else {
                                 AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
-                                    features, map.geometry, atlasLayer, { atlasLayer = it }, { nav.navigate("geography/$it") },
+                                    features, map.geometry, atlasLayer, { atlasLayer = it }, openListedFeature,
                                         atlasReferenceQuery, { atlasReferenceQuery = it },
                                     scope = model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
                                     onGeography = openGeography, onCompare = { nav.navigate("country-compare") }) {
@@ -747,9 +755,10 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     categoryLimit = subject?.allCategories ?: mountainCategories.takeIf { category in it }.orEmpty(),
                                     roomLabel = subject?.label, studyScope = region, countries = catalog.countries,
                                     practiceRegion = launchRegionalPractice,
-                                ) { id, inPeakStudy ->
+                                ) { id, inPeakStudy, searched ->
                                     val roomKey = subject?.practice?.key ?: mountainRoomSpec.key.takeIf { mountain }.orEmpty()
-                                    nav.navigate(featureRoute(id, roomKey, region, inPeakStudy))
+                                    val visit = if (inPeakStudy || !searched) GeographyVisit.STUDY else GeographyVisit.LOOKUP
+                                    nav.navigate(featureRoute(id, roomKey, region, inPeakStudy, visit))
                                 }
                             }
                             when {
@@ -758,10 +767,11 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 else -> directory()
                             }
                         }
-                        composable("geography/{id}?peakStudy={peakStudy}&subject={subject}&region={region}", arguments = listOf(
+                        composable("geography/{id}?peakStudy={peakStudy}&subject={subject}&region={region}&visit={visit}", arguments = listOf(
                             navArgument("peakStudy") { type = NavType.BoolType; defaultValue = false },
                             navArgument("subject") { defaultValue = "" },
                             navArgument("region") { defaultValue = "" },
+                            navArgument("visit") { defaultValue = GeographyVisit.REFERENCE.name },
                         )) { detail ->
                             LaunchedEffect(Unit) {
                                 model.loadGeography()
@@ -812,6 +822,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val detailBody: @Composable () -> Unit = {
                             GeographyDetails(feature, map, catalog.countries, model::loadMap, back = { nav.popBackStack() },
                                 studied = studiedHere,
+                                visit = GeographyVisit.entries.firstOrNull { it.name == detail.arguments?.getString("visit") }
+                                    ?: GeographyVisit.REFERENCE,
                                 peakStep = step,
                                 focusedExplore = expedition.takeIf { localOnly },
                                 explore = expedition.takeUnless { localOnly } ?: feature?.takeIf { it.hasRegionalRelief }?.let {
