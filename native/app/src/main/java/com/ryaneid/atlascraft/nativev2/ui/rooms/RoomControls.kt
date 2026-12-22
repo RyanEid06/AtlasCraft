@@ -51,7 +51,7 @@ internal fun RoomRow(title: String, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Text("â€º", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium)
+            Text("\u203A", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium)
         }
     }
 }

@@ -75,7 +75,7 @@ The owner requested individual review of the 6,071 regional visuals before GitHu
 
 ### Owner size limit
 
-The signed ARM64 APK may not exceed **150 MB** (150,000,000 bytes). Use extra bytes deliberately for sourced, identifiable visuals while keeping offline operation; it is not a target to fill. The latest built tone review APK is 68.64 MB. No audit screenshots or intermediate Blender work are packaged, and this APK remains undelivered while visual review is open.
+The owner raised the signed ARM64 ceiling to **300 MB** (300,000,000 bytes) on Dec 22. Use extra bytes deliberately for sourced, identifiable visuals while keeping offline operation; it is not a target to fill. The latest built tone review APK is 68.64 MB. No audit screenshots or intermediate Blender work are packaged, and this APK remains undelivered while visual review is open.
 
 ### What the full terrain sweep proves
 
@@ -93,7 +93,7 @@ Use available, rights-cleared outlines or courses in 2D, with their real mapped 
 
 The five-arc-minute GEBCO prototype passed fixed-camera visual comparison on ten representative sites, source and antimeridian checks, and the original Godot route smoke. It adds real geographic detail to generic regional views, especially ridges and seafloor. It does not turn generic city terrain into an authentic building model. The staged dense pack replaces the shipping coarse raster rather than bundling both; the older source remains available for comparison.
 
-### Owner priority: 2D coverage and feature-first 3D, then study roadmaps
+### Original visual brief (second-release order revised Dec 22)
 
 1. Keep all 197 countries as 2D country outlines, with their existing country IDs and both projections. A country is not a 3D destination in itself. Each country's featured places need intentional coverage under the same rule. Filter colour and visibility by the active map category and zoom.
 2. Natural and route-like features need real 2D geometry, not just pins: area boundaries or representative contours where the source supports them, and course lines for rivers and walls. A building may use an accurate pin if its recognisable 3D model is available. When a usable licensed source is missing, record the gap; never fabricate a shape or call a representative coordinate an outline.

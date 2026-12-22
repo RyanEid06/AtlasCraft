@@ -39,6 +39,7 @@ jobs:
           node native/tools/audit-expedition-routes.mjs
           node native/tools/verify-summit-models.mjs
           node native/tools/audit-landmark-showcase.mjs
+          node native/tools/audit-2d-source-coverage.mjs > "$RUNNER_TEMP/atlas-2d-source-coverage.json"
       - name: Prepare pinned native game renderer
         run: bash native/tools/ci-expedition-runtime.sh
       - name: Build the x86-64 game and offline QA APK
@@ -94,7 +95,7 @@ jobs:
             limit=165000000
             target=85000000
             if [[ "$apk" == "$release" ]]; then
-              limit=150000000
+              limit=300000000
               target=70000000
             fi
             actual="$(stat -c %s "$apk")"

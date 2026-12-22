@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,22 +66,20 @@ class HybridNavigationTest {
     }
 
     @Test
-    fun learningTrackShowsTheRecommendedLevelBeforeAnyScroll() = launched {
-        // An unfinished round takes precedence on Home; the same track remains
-        // reachable from Progress without changing or clearing the test user's data.
-        val home = automation.rootInActiveWindow
-        val continueLearning = home?.find("Start learning", clickable = true)
-            ?: home?.find("Continue learning", clickable = true)
-        if (continueLearning != null) {
-            click(continueLearning)
-        } else {
-            click(await("Stats", clickable = true))
-            click(await("Learning paths", clickable = true))
-        }
-        await("Learning track: World")
-        val root = automation.rootInActiveWindow
-        assertTrue("One recommended level is visible in the track summary before browsing the levels",
-            (1..4).count { root?.find("Continue level ${it}") != null } == 1)
+    fun countryRoadmapHasLockedLevelsAListViewAndCustomStudy() = launched {
+        click(await("Learn", clickable = true))
+        click(await("Study roadmaps", clickable = true))
+        await("Choose a subject")
+        click(reveal("Countries"))
+        await("Countries roadmap")
+        click(reveal("Europe"))
+        await("Chapters", clickable = true)
+        await("Locked · Finish the previous level", clickable = false)
+        click(await("List view", clickable = true))
+        await("Trail view", clickable = true)
+        click(await("Chapters", clickable = true))
+        click(await("Custom study", clickable = true))
+        await("Learn countries")
     }
 
     @Test
@@ -125,17 +124,36 @@ class HybridNavigationTest {
 
     @Test
     fun homeStartsNewCountryStudyInChosenSubregion() = launched {
-        click(await("Learn countries", clickable = true))
-        click(await("Choose continent", clickable = true))
+        touch(revealByTouch("Learn countries"))
+        await("Learn countries")
+        // The QA profile is shared across cases and deliberately restores an
+        // unfinished custom lesson. Exit that lesson before selecting a new one.
+        automation.rootInActiveWindow?.find("Stop study round", clickable = true)?.let(::touch)
+        touch(revealByTouch("Choose continent"))
         click(await("Europe", clickable = true))
         click(await("Choose subregion", clickable = true))
         click(await("Northern Europe", clickable = true))
         reveal("10 countries", clickable = false)
-        click(reveal("Start study round"))
-        await("1 of 10")
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        val northern = app.catalog.load().filter { it.continent == "Europe" && it.subregion == "Northern Europe" }
+        val progress = com.ryaneid.atlascraft.nativev2.domain.StudiedFacts(kotlinx.coroutines.runBlocking {
+            app.learning.introductions().first()
+        })
+        val unseen = northern.filter { "country.${it.code}.location" !in progress }
+        val partial = unseen.size in 1 until northern.size
+        val queue = if (partial) unseen else northern
+        val action = when {
+            partial -> "Study remaining"
+            unseen.isEmpty() -> "Study this region again"
+            else -> "Start study round"
+        }
+        touch(revealByTouch(action))
+        await(queue.first().name)
         click(await("Skip", clickable = true))
-        await("2 of 10")
-        click(await("Stop study round", clickable = true))
+        if (queue.size > 1) {
+            await(queue[1].name)
+            click(await("Stop study round", clickable = true))
+        } else await(action, clickable = true)
         reveal("10 countries", clickable = false)
         click(reveal("Choose a country"))
         click(await("Denmark", clickable = true))
@@ -182,9 +200,22 @@ class HybridNavigationTest {
     fun housesTheHighestPeaksInAnOptInStudySequence() = launched {
         await("Learn countries", clickable = true)
         assertNull(automation.rootInActiveWindow?.find("Seven highest peaks"))
-        click(reveal("Other topics"))
-        click(reveal("Seven highest peaks"))
-        click(reveal("1. Mount Everest"))
+        // The dashboard's disclosure is separately exercised by actual touch on
+        // the emulator. Use the stable Learn room entry for this sequence test.
+        click(await("Learn", clickable = true))
+        click(reveal("Mountains"))
+        await("Learn mountains")
+        touch(revealByTouch("Seven highest peaks"))
+        val search = await("Search geographic features")
+        val field = generateSequence(search) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
+            ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+            ?: error("Missing peak search field")
+        assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Mount Everest")
+        }))
+        // Filtering to one peak keeps its full tap target away from the pinned
+        // app bar; the result still enters and advances the full seven-peak path.
+        click(await("1. Mount Everest", clickable = true, excludeEditable = true))
         await("Peak 1 of 7 · 8,848.86 m")
         if (automation.rootInActiveWindow?.find("Next peak") == null) {
             click(await("Mark studied", clickable = true))
@@ -326,10 +357,48 @@ class HybridNavigationTest {
             val root = automation.rootInActiveWindow
             root?.find(label, clickable = clickable)?.let { return it }
             val scroll = root?.firstScrollable()
-            if (scroll?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) return await(label, clickable = clickable)
+            if (scroll?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) != true) {
+                val screen = android.graphics.Rect()
+                root?.getBoundsInScreen(screen)
+                if (screen.isEmpty) return await(label, clickable = clickable)
+                val x = screen.left + (screen.width() * 3 / 100).coerceAtLeast(4)
+                val start = screen.top + screen.height() * 76 / 100
+                val end = screen.top + screen.height() * 47 / 100
+                executeInput("swipe $x $start $x $end 340")
+            }
             SystemClock.sleep(400)
         }
         return await(label, clickable = clickable)
+    }
+
+    private fun revealByTouch(label: String): AccessibilityNodeInfo {
+        repeat(8) {
+            val root = automation.rootInActiveWindow
+            root?.find(label, clickable = true)?.let { return it }
+            val screen = android.graphics.Rect()
+            root?.getBoundsInScreen(screen)
+            if (!screen.isEmpty) {
+                val x = screen.left + (screen.width() * 3 / 100).coerceAtLeast(4)
+                val start = screen.top + screen.height() * 78 / 100
+                val end = screen.top + screen.height() * 47 / 100
+                executeInput("swipe $x $start $x $end 350")
+            }
+            SystemClock.sleep(400)
+        }
+        return await(label, clickable = true)
+    }
+
+    private fun touch(node: AccessibilityNodeInfo) {
+        val bounds = android.graphics.Rect()
+        node.getBoundsInScreen(bounds)
+        check(!bounds.isEmpty) { "No touch target bounds" }
+        executeInput("tap ${bounds.centerX()} ${bounds.centerY()}")
+        SystemClock.sleep(350)
+    }
+
+    private fun executeInput(input: String) {
+        android.os.ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input $input"))
+            .use { it.readBytes() }
     }
 
     private fun AccessibilityNodeInfo.firstScrollable(): AccessibilityNodeInfo? {
@@ -380,7 +449,13 @@ class HybridNavigationTest {
             automation.rootInActiveWindow?.find(label, clickable, excludeEditable)?.let { return it }
             SystemClock.sleep(250)
         }
-        error("No visible accessibility target: " + label)
+        val visible = automation.rootInActiveWindow?.visibleLabels()?.distinct()?.take(35)?.joinToString(" | ")
+        error("No visible accessibility target: $label (visible: $visible)")
+    }
+
+    private fun AccessibilityNodeInfo.visibleLabels(): Sequence<String> = sequence {
+        if (isVisibleToUser) listOfNotNull(text?.toString(), contentDescription?.toString()).forEach { yield(it) }
+        for (index in 0 until childCount) getChild(index)?.let { yieldAll(it.visibleLabels()) }
     }
 
     private fun AccessibilityNodeInfo.visibleEditables(): Sequence<AccessibilityNodeInfo> = sequence {

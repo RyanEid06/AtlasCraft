@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,6 +73,7 @@ internal fun RoomDirectory(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = hybridColumnCount((maxWidth - 32.dp).value, LocalDensity.current.fontScale, 2, 148f)
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!practice) item("study-roadmaps") { RoomRow("Study roadmaps", tool) }
             if (status != null) item { Text(status, style = MaterialTheme.typography.bodyMedium) }
             if (resumeRound != null) item { RoomRow("Resume a saved round", resumeRound) }
             if (practice) item("round-tools") {
@@ -106,9 +106,7 @@ internal fun RoomDirectory(
                     }
                 }
             }
-            if (!practice) item("utility") {
-                Column(Modifier.padding(top = 8.dp)) { RoomRow("Learning paths", tool) }
-            }
+
         }
     }
 }

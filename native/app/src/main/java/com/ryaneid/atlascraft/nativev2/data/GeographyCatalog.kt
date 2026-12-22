@@ -10,6 +10,7 @@ import com.ryaneid.atlascraft.nativev2.domain.DatedIceOutlines
 import com.ryaneid.atlascraft.nativev2.domain.FieldReference
 import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
 import com.ryaneid.atlascraft.nativev2.domain.canonicalFeatures
+import com.ryaneid.atlascraft.nativev2.domain.SourcedGeographyOutline
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -210,12 +211,49 @@ class GeographyCatalog(private val assets: AssetManager) {
                 },
             ))
         }
+        val outlineRows = assets.open("sourced-feature-outlines.json").bufferedReader().use { JSONArray(it.readText()) }
+        val outlines = buildMap {
+            for (index in 0 until outlineRows.length()) {
+                val row = outlineRows.getJSONObject(index)
+                val aliases = row.optJSONArray("aliases")?.let { list ->
+                    List(list.length(), list::getString)
+                }.orEmpty()
+                val ids = listOf(row.getString("id")) + aliases
+                ids.forEach { id -> require(put(id, row) == null) { "Duplicate sourced outline: $id" } }
+            }
+        }
+        fun GeographyFeature.withSourcedOutline(): GeographyFeature {
+            val row = outlines[id] ?: return this
+            val projections = row.getJSONArray("maps")
+            require(projections.length() == maps.size && maps.size == 2)
+            require(maps.none { it.path.isNotBlank() }) { "A new outline must not replace existing geometry: $id" }
+            val source = row.getString("source")
+            val kind = row.getString("kind")
+            require(kind in setOf("isolated-coast", "topographic-contours"))
+            require(source.startsWith("https://") && row.getString("sourceSha256").matches(Regex("[a-f0-9]{64}")))
+            val contours = kind == "topographic-contours"
+            return copy(
+                maps = maps.mapIndexed { index, original ->
+                    val projection = projections.getJSONObject(index)
+                    val frame = projection.traceFrame()
+                    val path = projection.getString("path")
+                    require(frame.width > 0 && frame.height > 0 && path.startsWith("M") && path.endsWith("Z"))
+                    original.copy(frame = frame, path = path,
+                        sectionIsFrame = contours, massifContours = contours,
+                        isolatedSourceCoast = kind == "isolated-coast")
+                },
+                sourcedOutline = SourcedGeographyOutline(
+                    row.getString("label"), row.getString("note"), row.getString("credit"), source, row.optString("shortCredit", row.getString("credit")),
+                ),
+            )
+        }
         val items = (raw.map { feature -> peaks[feature.id]?.copy(maps = feature.maps) ?: feature } +
             peaks.values.filterNot { it.id in rawIds } + wonders.features().map { it.withLocalWallTrace() } + landforms.features() +
             JSONArray(visitFeatures).features() + heritage + volcanoes).map { feature ->
-            val withContours = feature.withSummitContours().withFieldSection()
+            val withContours = feature.withSummitContours().withFieldSection().withSourcedOutline()
             if (feature.id in terrainIds) withContours.copy(hasRegionalRelief = true) else withContours
         }
+        require(outlines.keys.all { id -> items.any { it.id == id && it.sourcedOutline != null } })
         return GeographyData(data.getInt("year"), data.getString("currencyDate"), countries, territories, items, byCountry)
     }
 

@@ -350,6 +350,10 @@ internal fun ReferenceMap(
                         outline(colors.line, border)
                         target.drawPath(path, paint)
                     }
+                    val isolatedCoast = overlay?.let {
+                        it.isolatedSourceCoast && viewport.width <= it.frame.width * 3 &&
+                            viewport.height <= it.frame.height * 3
+                    } == true
                     if (useLocalSourceBorder) {
                         // The world polygons are generalized and can put an alpine summit on
                         // the wrong side of a border at this scale. Keep this local land field
@@ -365,7 +369,7 @@ internal fun ReferenceMap(
                             outline(if (dark) Color(0xFFD4DDE9) else Color(0xFF465364), 1.8.dp.toPx() / scale)
                             target.drawPath(localBorder, paint)
                         }
-                    } else {
+                    } else if (!isolatedCoast) {
                         // Keep source paths and hit rules exact. Avoid submitting off-screen shapes for
                         // tessellation on every drag/pinch frame. Padding retains boundary strokes.
                         for (shape in prepared.backdrop) {
@@ -450,7 +454,7 @@ internal fun ReferenceMap(
                             paintRiver(overlayPath, overlay.anchor.x, overlay.anchor.y, true, overlay.path.endsWith('Z'))
                         } else if (overlayPath != null) {
                             if (overlay.path.endsWith('Z')) {
-                                fill(colors.selected.copy(alpha = 0.33f))
+                                fill(if (isolatedCoast) colors.regions[0] else colors.selected.copy(alpha = 0.33f))
                                 target.drawPath(overlayPath, paint)
                             }
                             val section = outlines.section.takeUnless { overlay.sectionIsFrame }

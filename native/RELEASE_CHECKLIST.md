@@ -1,7 +1,7 @@
 # AtlasCraft release checklist
 
 This is the release order agreed on December 21, 2026. Do not skip ahead:
-**A. 2D and 3D coverage → B. Study roadmaps → C. Final CI and signed APK.**
+**Second release: B. Study roadmaps, then A1. Sourced 2D coverage, then C. Signed GitHub release. A2. Further 3D art follows in later updates.**
 Tick an item only with evidence for the stated artifact and test. The
 [follow-through worklog](FOLLOW_THROUGH.md) retains detailed QA history and
 the [verification ledger](VERIFICATION.md) distinguishes observed evidence
@@ -265,7 +265,7 @@ from the 9.5+ quality target. A rendered screenshot alone is not approval.
   and the main Practice directory on offline Android. Map projection
   stays automatic (Oceania follows the Pacific projection).
 
-## B. Build study roadmaps after A
+## B. Build study roadmaps first
 
 - [ ] Use one themed path per room, with an original background, winding
   native trail and real numbered buttons. Borrow the reference's navigation
@@ -303,7 +303,14 @@ from the 9.5+ quality target. A rendered screenshot alone is not approval.
   regional selection and resume. Retest the familiar Europe and seven-peak
   workflow plus widget and Daily Puzzle on the final app.
 
-## C. Final CI, signing and delivery only after A and B
+## A1. Finish the sourced 2D map before the second release
+
+- [ ] Inventory exact native runtime by visible category: countries and dependencies as polygons; rivers and walls as courses; lakes, islands, deserts, ranges and appropriate coastal water as shapes; peaks and volcanoes as measured contours or mapped summit/crater sections. A building pin is valid. A city or point reference is not a fake boundary.
+- [ ] Record World and Pacific shape coverage separately, including source, stable feature ID, compact/zoomed visibility, and rendered crop evidence. Do not count a box, buffer around a pin, regional renderer record, or duplicate alias as a verified real outline.
+- [ ] Preserve original coordinates, feature IDs, clip/camera paths, practice scope, and current 3D entry points. Existing 3D app behavior remains a regression gate; new bespoke 3D visuals, more seven-place country portfolios, and art sign-off are separate follow-up work.
+- [ ] Resolve missing map sources and redistribution terms before publishing; disclose any actual point-only classes that remain and never call them complete 2D geometry.
+
+## C. Final CI, signing and delivery after B and A1
 
 - [ ] Review the production source and diff. Keep intermediate models,
   captured QA frames, personal data and signing material out of Git.
@@ -317,7 +324,7 @@ from the 9.5+ quality target. A rendered screenshot alone is not approval.
   legacy CI on that exact SHA, and record actual run outcomes. No force
   push, change to immutable v1, or new public release without user approval.
 - [ ] Verify the final existing-key ARM64 signed APK, actual size below the
-  owner ceiling of **150,000,000 bytes**, one ABI, hash, manifests and
+  owner ceiling of **300,000,000 bytes**, one ABI, hash, manifests and
   payload match. Build into a fresh output directory; inspect for large
   unreferenced incremental ZIP slots. Copy only the final approved APK
   to the Windows Desktop and verify its checksum again.

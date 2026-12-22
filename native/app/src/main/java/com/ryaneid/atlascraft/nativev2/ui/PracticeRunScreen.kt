@@ -485,6 +485,7 @@ internal fun PracticeResult(
     run: PracticeRun, countries: List<Country>, geography: MapContent, loadMap: () -> Unit,
     model: PracticeViewModel, busy: Boolean, nextAction: String, onNext: () -> Unit, openNotebook: () -> Unit,
     scopedRoom: Boolean,
+    returnToRoadmap: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val percentage = if (run.row.total > 0) (run.row.correct * 100 / run.row.total).coerceIn(0, 100) else 0
@@ -506,6 +507,15 @@ internal fun PracticeResult(
         PracticeMetric(value, label, tile)
     }
     Text("Best streak ${run.row.bestStreak} • ${run.row.elapsedMs / 1000}s", color = colors.onSurfaceVariant)
+    if (run.row.setId?.startsWith(com.ryaneid.atlascraft.nativev2.domain.ROADMAP_SESSION_PREFIX) == true) {
+        Text(if (!run.row.abandoned && run.row.position >= run.row.total && percentage >= 70)
+            "Level complete" else "Get 70% correct to complete this level. You can try again from the roadmap.")
+        Button(enabled = !busy, onClick = {
+            model.leaveFinished()
+            (returnToRoadmap ?: onNext)()
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back to roadmap") }
+        return
+    }
     val correct = run.attempts.filter { it.correct }.mapTo(mutableSetOf()) { it.targetCode }
     val missed = run.missed()
     if (missed.isNotEmpty() || !scopedRoom) Button(enabled = !busy, onClick = {

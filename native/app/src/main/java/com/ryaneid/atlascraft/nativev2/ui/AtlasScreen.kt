@@ -1,12 +1,18 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
 import android.net.Uri
+import com.ryaneid.atlascraft.nativev2.ui.rooms.ROADMAP_DIRECTORY
+import com.ryaneid.atlascraft.nativev2.ui.rooms.ROADMAP_ROUTE
+import com.ryaneid.atlascraft.nativev2.ui.rooms.ROADMAP_ROUND_ROUTE
+import com.ryaneid.atlascraft.nativev2.ui.rooms.StudyRoadmapDirectory
+import com.ryaneid.atlascraft.nativev2.ui.rooms.StudyRoadmapScreen
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -179,6 +185,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val totals by model.totals.collectAsStateWithLifecycle()
     val practiceTotals by practice.totals.collectAsStateWithLifecycle()
     val history by practice.history.collectAsStateWithLifecycle()
+    val completedRoadmap by practice.completedRoadmapLevels.collectAsStateWithLifecycle()
     val geographyBadges by practice.geographyBadges.collectAsStateWithLifecycle()
     val run by practice.run.collectAsStateWithLifecycle()
     val practiceBusy by practice.busy.collectAsStateWithLifecycle()
@@ -228,7 +235,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val destinationRoom = roomDirectory.values.firstOrNull { route in setOf(it.learn, it.practice, it.setup) }
-    val onPractice = route in setOf(Destination.Practice.name, PRACTICE_TOOLS) ||
+    val roadmapRound = route == ROADMAP_ROUND_ROUTE
+    val onPractice = roadmapRound || route in setOf(Destination.Practice.name, PRACTICE_TOOLS) ||
         (destinationRoom != null && route == destinationRoom.setup)
     val showPlaying = onPractice && run != null && (destinationRoom == null || pendingRoomSetup == null)
     val mountainFeature = route?.startsWith("geography/") == true && entry?.arguments?.getString("id")?.startsWith("mountain-") == true
@@ -300,7 +308,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
         (destinationRoom != null && route == destinationRoom.learn) || route == "country/{code}" ||
             route == "flashcards" || route == "country-compare" || fullMap ||
             route?.startsWith("geography") == true || route == "featured/{code}" ||
-            route == "landmark/{id}" || route == ATLAS_REFERENCE -> Destination.Atlas
+            route == "landmark/{id}" || route == ATLAS_REFERENCE ||
+            route == ROADMAP_DIRECTORY || route == ROADMAP_ROUTE -> Destination.Atlas
         (destinationRoom != null && route == destinationRoom.practice) || onPractice -> Destination.Practice
         route in setOf("skill-progress", "Profile", "learning/{page}") -> Destination.Progress
         else -> Destination.entries.firstOrNull { it.name == route } ?: Destination.Home
@@ -327,7 +336,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
             NextLearningAction.RESUME -> if (practice.resumePlaying()) nav.visit(Destination.Practice) else Unit
             NextLearningAction.REVIEW -> openReview()
             NextLearningAction.CONTINUE_LESSON -> nav.navigate("daily/${DailyKind.LESSON.name}") { launchSingleTop = true }
-            NextLearningAction.START_PATH -> nav.navigate("learning/${StudyPage.PATHS.name}") { launchSingleTop = true }
+            NextLearningAction.START_PATH -> nav.navigate(ROADMAP_DIRECTORY) { launchSingleTop = true }
             NextLearningAction.DAILY_PUZZLE -> nav.navigate("daily/${DailyKind.PUZZLE.name}") { launchSingleTop = true }
             NextLearningAction.PRACTICE -> nav.visit(Destination.Practice)
         }
@@ -335,6 +344,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     AtlasTheme(profile.theme) {
         BoxWithConstraints {
             val wide = maxWidth >= 720.dp
+            val compactText = maxWidth < 420.dp && LocalDensity.current.fontScale >= 1.5f
             val mapActionInTopBar = maxHeight < 440.dp
             val navColumns = hybridColumnCount(maxWidth.value, LocalDensity.current.fontScale, limit = 4, minTileDp = 64f)
             // Stacked icons and labels take a large share of a short landscape viewport.
@@ -350,6 +360,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 destinationRoom?.room?.modeLabel(mode) ?: mode.title
                             } ?: "Practice"
                         route?.startsWith("focused-study/") == true -> "Focused study"
+                        route == ROADMAP_DIRECTORY || route == ROADMAP_ROUTE -> if (compactText) "Roadmaps" else "Study roadmaps"
+                        roadmapRound -> "Level practice"
                         route == "country-study" -> "Learn countries"
                         route?.startsWith("geography") == true ||
                             (destinationRoom != null && route == destinationRoom.learn) -> "Learn"
@@ -402,7 +414,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             if (route != destination.name) nav.visit(destination, restore = false)
                         }
                         if (shortLandscapeTabs || navColumns < Destination.entries.size) {
-                            TextTabNavigation(active, visit, columns = if (shortLandscapeTabs) navColumns else 2)
+                            TextTabNavigation(active, visit, columns = if (shortLandscapeTabs) navColumns else 2,
+                                compactLabels = compactText)
                         } else {
                             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                                 Destination.entries.forEach { destination ->
@@ -463,8 +476,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                         else -> "Short study and recall"
                                     }, Modifier.fillMaxWidth()) { nav.navigate("daily/${DailyKind.LESSON.name}") }
                                     if (streak > 0) Text("$streak-day learning streak", style = MaterialTheme.typography.labelMedium)
-                                    HomeShortcut("Learning paths", "Guided levels by topic", Modifier.fillMaxWidth()) {
-                                        nav.navigate("learning/${StudyPage.PATHS.name}") { launchSingleTop = true }
+                                    HomeShortcut("Study roadmaps", "Guided levels by subject", Modifier.fillMaxWidth()) {
+                                        nav.navigate(ROADMAP_DIRECTORY) { launchSingleTop = true }
                                     }
                                     if (!studied.isNullOrEmpty()) HomeShortcut("Review what I've learned",
                                         if (dueCount > 0) "$dueCount due to review" else "Practice studied topics",
@@ -518,7 +531,42 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         }
                         composable(Destination.Atlas.name) {
                             RoomDirectory(practice = false, open = { nav.navigate(it) },
-                                tool = { nav.navigate("learning/" + StudyPage.PATHS.name) })
+                                tool = { nav.navigate(ROADMAP_DIRECTORY) })
+                        }
+                        composable(ROADMAP_DIRECTORY) {
+                            StudyRoadmapDirectory(open = { nav.navigate("roadmap/$it") },
+                                openCustom = { nav.navigate("learning/" + StudyPage.PATHS.name) })
+                        }
+                        composable(ROADMAP_ROUTE) { destination ->
+                            val subject = roomDirectory[destination.arguments?.getString("room")] ?: return@composable
+                            StudyRoadmapScreen(subject, catalog.countries, geography.data, geography.failed, map,
+                                studied, completedRoadmap, practiceBusy, run?.done == false, model::loadGeography,
+                                model::loadMap, model::markStudied,
+                                openCustom = { nav.navigate(subject.learn) },
+                                resumeRound = { if (practice.resumePlaying()) nav.navigate(Destination.Practice.name) },
+                                start = { level, done ->
+                                    practice.startRoadmap(catalog.countries, level) { problem ->
+                                        done(problem)
+                                        if (problem == null && nav.currentBackStackEntry?.id == destination.id) {
+                                            nav.navigate("roadmap-round/${subject.room.key}")
+                                        }
+                                    }
+                                })
+                        }
+                        composable(ROADMAP_ROUND_ROUTE) { destination ->
+                            val subject = roomDirectory[destination.arguments?.getString("room")] ?: return@composable
+                            if (run == null) {
+                                Box(Modifier.fillMaxSize().padding(16.dp)) {
+                                    Text(if (practiceBusy || !practiceRestored) "Restoring your level." else "Return to the roadmap to resume.")
+                                }
+                            } else {
+                                LegacyPracticeScreen(catalog.countries, map, model::loadMap, practice, profile, studied,
+                                    nextAction = "Back to roadmap", onNext = { nav.popBackStack() },
+                                    openStudy = {}, openResumeStudy = { _, _ -> },
+                                    room = subject.room, roomForMode = { subject.room },
+                                    openSubject = { false }, openNotebook = {},
+                                    returnToRoadmap = { nav.popBackStack() })
+                            }
                         }
                         fun NavGraphBuilder.challengePage(path: String, learning: Boolean) {
                             composable(path) {
@@ -1000,7 +1048,13 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                             if (subjectRoute != null) nav.navigate(subjectRoute)
                                             subjectRoute != null
                                         },
-                                        openNotebook = { nav.navigate("learning/" + StudyPage.NOTEBOOK.name) })
+                                        openNotebook = { nav.navigate("learning/" + StudyPage.NOTEBOOK.name) },
+                                        returnToRoadmap = run?.row?.setId
+                                            ?.takeIf { it.startsWith(com.ryaneid.atlascraft.nativev2.domain.ROADMAP_SESSION_PREFIX) }
+                                            ?.removePrefix(com.ryaneid.atlascraft.nativev2.domain.ROADMAP_SESSION_PREFIX)
+                                            ?.substringBefore(':')?.takeIf(roomDirectory::containsKey)?.let { key ->
+                                                { nav.navigate("roadmap/$key") { launchSingleTop = true } }
+                                            })
                                 }
                             }
                         }
@@ -1225,7 +1279,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
 
 /** Keep full tab labels at the system font size instead of breaking individual words. */
 @Composable
-private fun TextTabNavigation(active: Destination, visit: (Destination) -> Unit, columns: Int) {
+private fun TextTabNavigation(active: Destination, visit: (Destination) -> Unit, columns: Int, compactLabels: Boolean) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxWidth().background(colors.surface).navigationBarsPadding().padding(horizontal = 6.dp)) {
         Destination.entries.chunked(columns).forEach { group ->
@@ -1237,6 +1291,7 @@ private fun TextTabNavigation(active: Destination, visit: (Destination) -> Unit,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
                             role = Role.Tab
                             selected = isCurrent
+                            if (compactLabels && destination == Destination.Home) contentDescription = destination.label
                         },
                         contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
                         colors = ButtonDefaults.textButtonColors(
@@ -1246,7 +1301,8 @@ private fun TextTabNavigation(active: Destination, visit: (Destination) -> Unit,
                     ) {
                         val showIcon = columns < Destination.entries.size
                         if (showIcon) Icon(painterResource(destination.icon), null, Modifier.size(18.dp))
-                        Text(destination.label, Modifier.padding(start = if (showIcon) 6.dp else 0.dp),
+                        val label = if (compactLabels && destination == Destination.Home) "Home" else destination.label
+                        Text(label, Modifier.padding(start = if (showIcon) 6.dp else 0.dp),
                             style = MaterialTheme.typography.labelMedium)
                     }
                 }

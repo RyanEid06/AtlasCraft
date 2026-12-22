@@ -49,6 +49,7 @@ internal fun LegacyPracticeScreen(
     roomForMode: (PracticeMode) -> PracticeRoomSpec?,
     openSubject: (HybridPracticeSubject) -> Boolean,
     openNotebook: () -> Unit,
+    returnToRoadmap: (() -> Unit)? = null,
 ) {
     val run by model.run.collectAsStateWithLifecycle()
     val busy by model.busy.collectAsStateWithLifecycle()
@@ -101,7 +102,7 @@ internal fun LegacyPracticeScreen(
                     onSetupOpened = { scope.launch { scroll.scrollTo(0) } }, room = room, openSubject = openSubject)
             }
             current.done -> PracticeResult(current, countries, geography, loadMap, model, busy,
-                nextAction, onNext, openNotebook, scopedRoom = room != null)
+                nextAction, onNext, openNotebook, scopedRoom = room != null, returnToRoadmap = returnToRoadmap)
             else -> LivePractice(current, countries, geography, loadMap, model, busy, profile)
         }
     }

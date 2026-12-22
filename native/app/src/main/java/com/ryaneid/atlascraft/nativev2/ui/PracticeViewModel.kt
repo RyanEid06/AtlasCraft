@@ -120,6 +120,41 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
 
     fun historyForSet(setId: String) = dao.historyForSet(setId)
     val history = dao.history().stateIn(viewModelScope, sharing, emptyList())
+    internal val completedRoadmapLevels = dao.completedRoadmapLevels().map(List<String>::toSet)
+        .stateIn(viewModelScope, sharing, emptySet())
+
+    internal fun startRoadmap(
+        countries: List<Country>,
+        level: com.ryaneid.atlascraft.nativev2.domain.RoadmapLevel,
+        onResult: (String?) -> Unit,
+    ) {
+        if (_run.value?.done == false) {
+            onResult("Finish or pause your active round first.")
+            return
+        }
+        write {
+            if (dao.hasCompletedRoadmapLevel(level.id)) {
+                onResult("This level is complete. You can review it from the roadmap.")
+                return@write
+            }
+            val studied = studiedFacts()
+            if (level.facts.any { it !in studied }) {
+                onResult("Finish studying this level first.")
+                return@write
+            }
+            val config = level.practiceConfig()
+            val questions = generate(countries, config, Random.Default, studied)
+            if (!questions.mapTo(hashSetOf()) { it.subjectId }.containsAll(level.targetIds)) {
+                onResult("A practice question is missing for this level. Your study progress is saved.")
+                return@write
+            }
+            _preset.value = null
+            val mode = if (config.additionalModes.isEmpty()) config.mode else PracticeMode.MIXED_EXAM
+            val scopes = practiceMapScope(config.scopes, countries, config.countryCodes)
+            createRun(questions, mode.name, encodeScopes(scopes), level.id, level.title)
+            onResult(null)
+        }
+    }
     val pausedRounds = dao.pausedRounds().stateIn(viewModelScope, sharing, emptyList())
     private val canonicalProgress = dao.skillProgress().map { rows ->
         rows.groupBy { canonicalSkillId(it.skillId) }.map { (id, aliased) ->
@@ -379,7 +414,9 @@ class PracticeViewModel(private val app: AtlasApplication) : ViewModel() {
         write {
             val row = dao.completed(id) ?: return@write
             val mode = if (DailyKind.entries.any { it.mode.name == row.mode }) PracticeMode.DAILY_REPLAY.name else row.mode
-            createRun(restoreQuestions(row.questions, countries), mode, row.scopeKeys, row.setId, row.setName)
+            // A history replay is ordinary practice, never a second roadmap completion.
+            val setId = row.setId?.takeUnless { it.startsWith(com.ryaneid.atlascraft.nativev2.domain.ROADMAP_SESSION_PREFIX) }
+            createRun(restoreQuestions(row.questions, countries), mode, row.scopeKeys, setId, row.setName)
         }
     }
 

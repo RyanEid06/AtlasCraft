@@ -20,6 +20,7 @@ data class GeographyShape(
     val localWaterIsIce: Boolean = false,
     val localBorderPath: String? = null,
     val localTrailPath: String? = null,
+    val isolatedSourceCoast: Boolean = false,
 ) {
     fun usesLocalSourceBorder(localGeometry: Boolean): Boolean =
         localGeometry && localFieldOverlay && !localBorderPath.isNullOrBlank()
@@ -44,7 +45,10 @@ data class GeographyFeature(
     val summitContoursMetres: List<Int> = emptyList(),
     val summitContourCredit: String? = null,
     val fieldSection: GeographyFieldSection? = null,
+    val sourcedOutline: SourcedGeographyOutline? = null,
 )
+
+data class SourcedGeographyOutline(val label: String, val note: String, val credit: String, val source: String, val mapCredit: String = credit)
 
 data class DatedIceOutlines(val earlierPath: String, val laterPath: String)
 
@@ -153,6 +157,7 @@ internal fun physicalQuestions(
     }
     val count = config.questionCount ?: bank.size
     val identify = config.mode in setOf(PracticeMode.IDENTIFY_FEATURE, PracticeMode.IDENTIFY_WONDER)
+    val polarBank = config.countryCodes.isNotEmpty() && config.countryCodes.all { it in polarStudyIds }
     val attribute = when (config.mode) {
         PracticeMode.WONDER_LOCATION -> "place"
         PracticeMode.RANK_ELEVATION, PracticeMode.RANK_RIVER_LENGTH -> "${metric?.attribute}Ranking"
@@ -182,7 +187,7 @@ internal fun physicalQuestions(
             val choices = (alternatives + place).shuffled(random).map { PracticeChoice(it, it) }
             return@mapNotNull PracticeQuestion(config.mode, null, "Where is ${target.name}?", choices, place, place, skillId = id)
         }
-        val peers = if (identify && target.category == "Polar regions") {
+        val peers = if (identify && (polarBank || target.category == "Polar regions")) {
             bank.asSequence().filter { it.id in polarStudyIds }
         } else bank.asSequence().filter { it.category == target.category }
         val otherNames = peers.filter { normalize(it.name) != normalize(target.name) }

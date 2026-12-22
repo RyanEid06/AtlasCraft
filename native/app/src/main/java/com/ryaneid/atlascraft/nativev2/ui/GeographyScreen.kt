@@ -471,8 +471,11 @@ internal fun GeographyDetails(
                 modifier = (if (scrollLesson) Modifier.heightIn(min = 210.dp, max = 250.dp) else Modifier.weight(1f)).fillMaxWidth(),
                 showOverviewControl = !mountain && roomLabel == null, animateFocus = true,
                 boundedRegion = mountain || roomLabel != null,
-                localGeometry = (feature.localMapCredit != null && !showBroaderMap) || summitContourKey != null || focusedShape.localFieldOverlay,
-                outlineCategory = feature.category.takeIf { feature.localMapCredit != null || summitContourKey != null })
+                localGeometry = (feature.localMapCredit != null && !showBroaderMap) || summitContourKey != null ||
+                    focusedShape.localFieldOverlay || feature.sourcedOutline != null,
+                outlineCategory = feature.category.takeIf {
+                    feature.localMapCredit != null || summitContourKey != null || feature.sourcedOutline != null
+                })
             else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
             else Text("Opening the focused map.")
             section?.let {
@@ -480,6 +483,7 @@ internal fun GeographyDetails(
                     else "Blue box or dot: the 3D section.", style = MaterialTheme.typography.bodySmall)
             }
             summitContourKey?.let { Text("Dot: summit. $it", style = MaterialTheme.typography.bodySmall) }
+            feature.sourcedOutline?.let { Text("${it.label}. ${it.mapCredit}", style = MaterialTheme.typography.bodySmall) }
             feature.localMapCredit?.let {
                 Text(if (showBroaderMap) "Mapped wall fragments across northern China. Coverage is incomplete. © OpenStreetMap contributors (ODbL)."
                     else "Bold line: Towers 8–10 in 3D. $it", style = MaterialTheme.typography.bodySmall)
@@ -520,7 +524,8 @@ internal fun GeographyDetails(
                                 (feature.summitContourCredit ?: "Mapzen / Tilezen, USGS SRTM."),
                                 style = MaterialTheme.typography.bodySmall)
                         }
-                        Text(feature.localMapCredit ?: if (summitContourKey != null)
+                        Text(feature.sourcedOutline?.let { "${it.note} ${it.credit}" }
+                            ?: feature.localMapCredit ?: if (summitContourKey != null)
                             "Contour heights are not the reference summit elevation."
                             else if (feature.maps.first().path.isNotBlank())
                             "Map: generalized outline for study, not an exact boundary."

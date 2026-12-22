@@ -116,6 +116,14 @@ abstract class PracticeDao {
     )
     abstract fun history(): Flow<List<PracticeHistoryRow>>
 
+    @Query("SELECT DISTINCT setId FROM practice_session WHERE setId LIKE 'study-roadmap:%' " +
+        "AND endedAt IS NOT NULL AND abandoned = 0 AND total > 0 AND position >= total AND correct * 10 >= total * 7")
+    abstract fun completedRoadmapLevels(): Flow<List<String>>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM practice_session WHERE setId = :id AND endedAt IS NOT NULL " +
+        "AND abandoned = 0 AND total > 0 AND position >= total AND correct * 10 >= total * 7)")
+    abstract suspend fun hasCompletedRoadmapLevel(id: String): Boolean
+
     @Query(
         "SELECT id, mode, setName, scopeKeys, total, correct, score, bestStreak, endedAt " +
             "FROM practice_session WHERE setId = :setId AND endedAt IS NOT NULL AND abandoned = 0 " +

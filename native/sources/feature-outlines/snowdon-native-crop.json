@@ -1,0 +1,52 @@
+{
+  "source": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N53_00_W005_00_DEM/Copernicus_DSM_COG_10_N53_00_W005_00_DEM.tif",
+  "dataset": "Copernicus DEM GLO-30 (WorldDEM-30)",
+  "etag": "\"169c034bb441182f750f1365de5b033f\"",
+  "full_length": 5784440,
+  "fetched": 1315834,
+  "ranges": [
+    {
+      "offset": 0,
+      "length": 65536,
+      "sha256": "e4f202c66e5f46ada0b1c4fa9173a2e71175a6f9ba4086db4d3494b2a0c62232"
+    },
+    {
+      "offset": 4534130,
+      "length": 728437,
+      "sha256": "eff69c0dd3094726fafb0f777448ef13f51051f437a59951a50c4efb5d194360"
+    },
+    {
+      "offset": 5262575,
+      "length": 521861,
+      "sha256": "92e54f62963d990f9b812ad3a8d2e94b5328810e5698ccb6d4ed3989e23d48f6"
+    }
+  ],
+  "requested_bounds": [
+    -4.1511,
+    53.04309,
+    -4.0571,
+    53.12909
+  ],
+  "actual_native_post_bounds": [
+    -4.15125,
+    53.043055555555554,
+    -4.057083333333333,
+    53.12916666666667
+  ],
+  "post_grid": [
+    2037,
+    3135,
+    2264,
+    3446
+  ],
+  "height_shape": [
+    311,
+    227
+  ],
+  "pixel_sha256_le_f32": "643d42fb38d4cf50bc0e23a8d9a3f02ae17dadf94f5116aa2fff3dcdab6e3a85",
+  "min_m": 99.5,
+  "max_m": 1074.5045166015625,
+  "license": "https://s3.waw3-1.cloudferro.com/swift/v1/portal_uploads_prod/CSCDA_ESA_Mission-specific_Annex_31_Oct_22_latest.pdf#page=21",
+  "credit": "Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+  "note": "Source chunks are identified by ETag and SHA-256. Not a full-file checksum; this is a native-post crop, not a summit height survey."
+}
