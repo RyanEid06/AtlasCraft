@@ -321,7 +321,7 @@ class HybridNavigationTest {
                 assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                     putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, queue[0].name)
                 }))
-                touch(await(queue[0].name, clickable = true, excludeEditable = true))
+                clickReady(queue[0].name, excludeEditable = true)
                 await(queue[0].capital)
                 await("Mark studied", clickable = true)
                 assertTrue("Lookup credits only on explicit request", !has(queue[0].code))
