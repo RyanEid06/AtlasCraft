@@ -58,7 +58,8 @@ assert.deepEqual(base.map(chart=>chart.shapes), [197, 14], 'Country outline regr
 const sources=new URL('../sources/feature-outlines/', import.meta.url)
 const sourceFiles=[
   'hallasan-contours-wgs84.json', 'snowdon-contours-wgs84.json',
-  ...readdirSync(new URL('gnis/',sources)).filter(file=>file.endsWith('.json')).sort().map(file=>'gnis/'+file),
+  ...['gnis','geonames'].flatMap(dir=>readdirSync(new URL(dir+'/',sources))
+    .filter(file=>file.endsWith('.json')).sort().map(file=>dir+'/'+file)),
 ]
 const seenSourceIds=new Set()
 for (const file of sourceFiles) {
@@ -86,6 +87,15 @@ const waterfallSha=createHash('sha256').update(waterfallWgs).digest('hex')
 const waterfallSource=JSON.parse(waterfallWgs)
 assert.equal(waterfallSource.license,'ODbL-1.0')
 const waterfallMaps=read('waterfall-outlines-odbl.json')
+const contextBytes=readFileSync(new URL('../sources/waterfall-outlines/niagara-river-context.json',import.meta.url))
+const context=JSON.parse(contextBytes)
+assert.equal(context.license,'ODbL-1.0')
+const niagara=waterfallMaps.find(row=>row.id==='waterfall-niagara')
+assert.equal(niagara.contextSourceSha256,createHash('sha256').update(contextBytes).digest('hex'))
+const contextRings=context.coordinates.flat()
+assert(contextRings.length>1)
+for(const ring of contextRings) validateRing(ring)
+assert(niagara.maps.every(m=>(m.contextPath.match(/Z/g)?.length??0)===contextRings.length))
 assert.equal(waterfallMaps.length,waterfallSource.rows.length)
 assert.equal(new Set(waterfallMaps.map(row=>row.id)).size,waterfallMaps.length)
 for (const row of waterfallMaps) {

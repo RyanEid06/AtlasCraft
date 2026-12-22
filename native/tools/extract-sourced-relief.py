@@ -76,7 +76,8 @@ def extract(directory, ids, anchors, levels):
     return {"featureIds":ids,"bounds":[west,south,east,north],"bands":bands,
             "source":source["source"],"sourceSha256":source["pixel_sha256_le_f32"],
             "checksumOf":"verified little-endian float32 native crop, not full tile",
-            "sourceEtag":source["etag"],"rangeReceipts":source["ranges"]}
+            **({"componentReceipts":source["components"]} if "components" in source else
+               {"sourceEtag":source["etag"],"rangeReceipts":source["ranges"]})}
 
 def main():
     _summit.test()

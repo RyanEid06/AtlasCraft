@@ -4,12 +4,19 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { atlasProjections, projectOpenLines } from './atlas-vector-projection.mjs'
 import { validateRing } from './validate-sourced-relief.mjs'
 
-const [input, output] = process.argv.slice(2)
-assert(input && output, 'Usage: node project-osm-waterfall-maps.mjs WGS84.json OUTPUT.json')
+const [input, output, contextFile] = process.argv.slice(2)
+assert(input && output, 'Usage: node project-osm-waterfall-maps.mjs WGS84.json OUTPUT.json [NIAGARA_RIVER_CONTEXT.json]')
 const bytes=readFileSync(input)
 const data=JSON.parse(bytes)
 assert.equal(data.license,'ODbL-1.0')
 const sourceSha256=createHash('sha256').update(bytes).digest('hex')
+const contextBytes=contextFile?readFileSync(contextFile):null
+const context=contextBytes?JSON.parse(contextBytes):null
+if(context){
+  assert(context.license==='ODbL-1.0' && context.type==='MultiPolygon' && context.sources.length===2)
+  assert(context.sources.every(s=>s.url.startsWith('https://api.openstreetmap.org/') && /^[a-f0-9]{64}$/.test(s.sha256)))
+  for(const ring of context.coordinates.flat()) validateRing(ring)
+}
 const rows=data.rows.map(({id,label,note,see,source,sourceSha256:rawSha,shapes})=>{
   assert(/^[a-f0-9]{64}$/.test(rawSha) && source.startsWith('https://api.openstreetmap.org/'))
   assert(see.startsWith('https://'))
@@ -19,14 +26,18 @@ const rows=data.rows.map(({id,label,note,see,source,sourceSha256:rawSha,shapes})
     assert.equal(closed,points[0].every((v,i)=>v===points.at(-1)[i]))
     if(closed) validateRing(points)
   }
+  const riverContext=id==='waterfall-niagara'?context:null
   const maps=atlasProjections().map(projection=>{
     const {bounds}=projectOpenLines(shapes.map(s=>s.points),projection)
     assert(bounds[2]>0 && bounds[3]>0 && bounds[2]<1 && bounds[3]<1)
-    return { bounds, path:shapes.map(s=>projectOpenLines([s.points],projection).path+(s.closed?'Z':'')).join('') }
+    const contextPath=riverContext?.coordinates.flat().map(ring=>projectOpenLines([ring],projection).path+'Z').join('')
+    return { bounds, path:shapes.map(s=>projectOpenLines([s.points],projection).path+(s.closed?'Z':'')).join(''),
+      ...(contextPath?{contextPath}:{}) }
   })
-  return {id,kind:'mapped-waterfall',label,note,source:'https://www.openstreetmap.org/copyright',
+  return {id,kind:'mapped-waterfall',label:riverContext?'Niagara River and three waterfall outlines':label,note,source:'https://www.openstreetmap.org/copyright',
     shortCredit:'',credit:data.attribution+' · Open Database License 1.0. Geometry kept as separate ODbL data.',
-    factReference:see,sourceSha256,maps}
+    factReference:see,sourceSha256,maps,
+    ...(riverContext?{contextSourceSha256:createHash('sha256').update(contextBytes).digest('hex')}:{})}
 })
 assert.equal(new Set(rows.map(row=>row.id)).size,rows.length)
 writeFileSync(output,JSON.stringify(rows)+String.fromCharCode(10))

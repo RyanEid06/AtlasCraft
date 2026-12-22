@@ -196,6 +196,13 @@ private val mainSummits = NumericFactSource(
     "https://8000ers.com/cms/en/8000ers-mainmenu-205.html",
 )
 
+private val hoverlaPark = NumericFactSource(
+    "hoverla-carpathian-national-park", "Carpathian National Nature Park", null, "m",
+    "Published reference elevation at the highest point of Ukraine.",
+    "The park does not specify the summit survey edition.",
+    "https://karpatskyi-park.in.ua/en/location/hoverla-2/",
+)
+
 private val marcyUsgs1979 = NumericFactSource(
     "usgs-mt-marcy-1979", "USGS Mount Marcy quadrangle", "1979", "m",
     "5,344 feet converted and rounded to a whole metre.",
@@ -224,6 +231,7 @@ private val summitReferences = mapOf(
 internal val GeographyFeature.knownElevationSource: NumericFactSource?
     get() {
         if (category != "Mountain peaks" || elevationM == null) return null
+        if (id == "mountain-peaks-1159106019") return hoverlaPark.takeIf { elevationM == 2061 }
         if (id == "mountain-peaks-1159106087") return marcyUsgs1979.takeIf { elevationM == 1629 }
         if (id == "mountain-peaks-1159106281" && elevationM == 4199) return grandTetonUsgs
         if (id == "mountain-peaks-1159106239" && elevationM == 3286) return bakerUsgs
@@ -254,6 +262,7 @@ internal val GeographyFeature.knownElevationSource: NumericFactSource?
 internal val GeographyFeature.elevationSource: String
     get() = when (knownElevationSource) {
         everest2020 -> "Nepal and China's 2020 joint survey: 8,848.86 m, rounded to metres."
+        hoverlaPark -> "Carpathian National Nature Park: 2,061 m, highest point of Ukraine."
         marcyUsgs1979 -> "USGS Mount Marcy quadrangle: 5,344 ft, rounded to 1,629 m."
         grandTetonUsgs -> "USGS Grand Teton reference: 4,199 m, highest peak of the Teton Range."
         bakerUsgs -> "USGS Mount Baker reference: 3,286 m, highest peak in the North Cascades."

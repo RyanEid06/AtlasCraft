@@ -48,10 +48,10 @@ extent. None of the existing 3D data is touched.
 Regenerate both packaged projections without storing complete input datasets:
 
     node native/tools/project-sourced-coasts.mjs INPUT.geojson JEJU-COAST.json
-    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json
+    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json native/app/src/main/assets/sourced-feature-outlines.json native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json native/sources/feature-outlines/gnis/mountain-peaks-*.json native/sources/feature-outlines/geonames/mountain-peaks-*.json
 
 Use a shell with glob expansion, or pass the sorted GNIS JSON paths explicitly.
-The main asset contains 12 unique outlines reused by 13 IDs. A point-only
+The main asset contains 30 unique outlines reused by 31 IDs. A point-only
 lesson remains labeled that way until its reusable geometry is qualified.
 The CI audit verifies nested, non-crossing source contours, both projections,
 one-to-one source receipts, and the positions of separately sourced markers.
@@ -80,7 +80,7 @@ one-to-one source receipts, and the positions of separately sourced markers.
 The [USGS domestic names download](https://www.usgs.gov/us-board-on-geographic-names/download-gnis-data)
 is public domain; USGS records the primary coordinate at the highest point
 for Summit class records. GNIS is used to identify the place, not measure its
-elevation. Copernicus DEM GLO-30 is the terrain source. Nine source JSONs in
+elevation. Copernicus DEM GLO-30 is the terrain source. The first nine source JSONs in
 `gnis/` record both the GNIS name/ID/longitude/latitude and exact DEM receipt
 ranges, ETag and native-grid SHA-256. The full GNIS archive digest is
 `282bf669cb7b9c7fce83e72636b912564a86cbf3888eb4831f130cb56bc5e102`.
@@ -90,8 +90,8 @@ The source join required the same normalized name, Summit category, compatible
 location, and no competing close match. Each accepted native crop has a peak
 within 150 m of the GNIS reference, with three actual closed nested bands
 enclosing the reference. We show the independently sourced local dot without
-moving the historical catalog/3D overview anchors. Slide Mountain's crop
-would cross a source tile boundary and is still omitted.
+moving the historical catalog/3D overview anchors. The first strict pilot
+omitted Slide Mountain at a source tile seam; the verified mosaic below added it.
 
 Mount Marcy initially failed the elevation sanity check. The deduced raster
 maximum is not used as the official height. The [USGS quadrangle table](https://www.usgs.gov/educational-resources/elevations-selected-summits-east-rocky-mountains)
@@ -104,3 +104,25 @@ For any GNIS row, use its source tile and native bounds to replay the pinned
 crop with `fetch-copernicus-crop.py`; confirm the exact bound, ETag and SHA-256.
 Pass the saved ID, GNIS longitude/latitude, and listed elevations to
 `extract-sourced-relief.py`; set the same GNIS location evidence in the result.
+
+## Second wave: 14 more U.S. summits, plus four European peaks
+
+Ten more names were qualified with the same USGS GNIS / Copernicus checks.
+For Slide Mountain, Mount Osborn, Crazy Peak and Nevada’s Wheeler Peak,
+`fetch-copernicus-mosaic.py` combines native posts from two exact source tiles:
+no interpolation, seam filler, or resampling. Each tile retains its own ETag,
+byte-range digests and cropped-post digest. The resulting grid is independently
+checked for regular spacing, no holes and no conflicting overlapping posts.
+The seam unit fixtures are in `test-copernicus-mosaic.py`.
+
+Four European summit references (Mount Olympus, Gerlachovský štít, Botev and
+Hoverla) use the [GeoNames geographic database](https://www.geonames.org/export/)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Each compact
+`geonames/` source record includes its archive hash, site record ID, attributed
+coordinate and offset to the nearest measured high post (30–68 m). Copernicus
+supplies three actual contour bands per peak, not the named reference height.
+Their old overview pins and 3D routes remain unchanged. Source-matched here
+does not mean the whole mountain catalog has been audited or completed.
+The [Carpathian National Nature Park](https://karpatskyi-park.in.ua/en/location/hoverla-2/)
+lists Hoverla at 2,061 m. This replaces the previous 2,058 m catalog figure
+with an independent named elevation citation, not the DEM maximum.

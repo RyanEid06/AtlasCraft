@@ -219,6 +219,7 @@ internal fun ReferenceMap(
                         rivers.isNotEmpty() -> "River map. Use the linked list to select a river."
                         overlay?.datedIce != null -> "Summit, elevation contours, 2018 and 2024 ice extents, and 3D section frame"
                         overlay?.localWaterIsIce == true -> "Summit, elevation contours, historical glacier outlines and 3D section frame"
+                        overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
@@ -232,7 +233,6 @@ internal fun ReferenceMap(
                         overlay?.sectionIsFrame == true -> "Mountain range outline with a frame around its 3D section"
                         terrainOverlay && overlay?.studyPoint != null -> "Summit and elevation contours"
                         terrainOverlay && overlay != null -> "Focused terrain map"
-                        overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         waterOverlay -> "River or lake map"
                         overlay != null -> "Focused geography map"
                         locations.isNotEmpty() -> "Physical location markers"
@@ -442,6 +442,16 @@ internal fun ReferenceMap(
                         val river = rivers[highlightedRiver]
                         paintRiver(riverPaths[highlightedRiver], river.anchor.x, river.anchor.y, true, river.path.endsWith('Z'))
                     }
+                    fun drawLocalWater() = outlines.localWater?.let { water ->
+                        val blue = if (dark) Color(0xFF86D6F1) else Color(0xFF126A91)
+                        fill(blue.copy(alpha = if (overlay?.sourcedWaterfall == true) .30f else .45f))
+                        target.drawPath(water, paint)
+                        outline(colors.waterCasing, 3.dp.toPx() / scale)
+                        target.drawPath(water, paint)
+                        outline(blue, 1.7.dp.toPx() / scale)
+                        target.drawPath(water, paint)
+                    }
+                    if (overlay?.sourcedWaterfall == true) drawLocalWater()
                     if (overlay != null) {
                         if (overlay.historicalIce && overlayPath != null) {
                             fill(Color(0xFF3DABB5).copy(alpha = .54f))
@@ -499,15 +509,7 @@ internal fun ReferenceMap(
                         outline(if (dark) Color(0xFF85E5FF) else Color(0xFF0B667D), 2.2.dp.toPx() / scale)
                         target.drawPath(trail, paint)
                     }
-                    outlines.localWater?.let { water ->
-                        val blue = if (dark) Color(0xFF86D6F1) else Color(0xFF126A91)
-                        fill(blue.copy(alpha = .45f))
-                        target.drawPath(water, paint)
-                        outline(colors.waterCasing, 3.dp.toPx() / scale)
-                        target.drawPath(water, paint)
-                        outline(blue, 1.7.dp.toPx() / scale)
-                        target.drawPath(water, paint)
-                    }
+                    if (overlay?.sourcedWaterfall != true) drawLocalWater()
                     if (outlines.earlierIce != null && outlines.laterIce != null) {
                         val earlier = if (dark) Color(0xFFF1BDFF) else Color(0xFF743697)
                         val later = if (dark) Color(0xFF6EEAF2) else Color(0xFF036979)

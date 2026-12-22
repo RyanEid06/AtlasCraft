@@ -55,19 +55,23 @@ class SourcedOutlineTest {
         })
     }
 
-    @Test fun matchedDomesticSummitsHaveThreeProjectedBandsAndAnIndependentLocalReference() {
+    @Test fun matchedCatalogSummitsHaveThreeProjectedBandsAndAnIndependentLocalReference() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
         val atlas = app.geography.load().features.associateBy { it.id }
         val raw = JSONObject(app.assets.open("geography.json").bufferedReader().use { it.readText() })
             .getJSONArray("features")
         val originals = (0 until raw.length()).associate { i -> raw.getJSONObject(i).let { it.getString("id") to it } }
-        val ids = listOf("6045", "6087", "6099", "6107", "6111", "6149", "6243", "6253", "6271")
-            .map { "mountain-peaks-115910$it" }
-        for (id in ids) {
-            val peak = atlas.getValue(id)
+        val gnis = "https://edits.nationalmap.gov/"
+        val geoNames = "https://www.geonames.org/"
+        val qualifiedPeaks = atlas.values.filter { peak ->
+            peak.sourcedOutline?.referenceSource?.let { it.startsWith(gnis) || it.startsWith(geoNames) } == true
+        }
+        assertEquals(23, qualifiedPeaks.count { it.sourcedOutline?.referenceSource.orEmpty().startsWith(gnis) })
+        assertEquals(4, qualifiedPeaks.count { it.sourcedOutline?.referenceSource.orEmpty().startsWith(geoNames) })
+        for (peak in qualifiedPeaks) {
+            val id = peak.id
             assertEquals("Mountain peaks", peak.category)
             assertTrue(peak.hasRegionalRelief)
-            assertTrue(peak.sourcedOutline?.referenceSource.orEmpty().startsWith("https://edits.nationalmap.gov/"))
             val shapes = originals.getValue(id).getJSONArray("maps")
             peak.maps.forEachIndexed { i, shape ->
                 val original = shapes.getJSONArray(i)
@@ -80,6 +84,9 @@ class SourcedOutlineTest {
                 assertTrue(marker.y in shape.frame.y..(shape.frame.y + shape.frame.height))
             }
         }
+        val hoverla = atlas.getValue("mountain-peaks-1159106019")
+        assertEquals(2061, hoverla.elevationM)
+        assertEquals("hoverla-carpathian-national-park", hoverla.knownElevationSource?.id)
         val marcy = atlas.getValue("mountain-peaks-1159106087")
         assertEquals(1629, marcy.elevationM)
         assertEquals("usgs-mt-marcy-1979", marcy.knownElevationSource?.id)
@@ -111,6 +118,7 @@ class SourcedOutlineTest {
         assertEquals(listOf(300.2f, 792.9f), niagara.maps.map { it.anchor.x })
         assertEquals(listOf(121.1f, 121.1f), niagara.maps.map { it.anchor.y })
         assertTrue(niagara.hasRegionalRelief)
+        assertTrue(niagara.maps.all { it.localWaterPath?.contains('Z') == true })
         assertTrue(atlas.getValue("heritage-509").maps.all { it.path.isBlank() })
     }
 }

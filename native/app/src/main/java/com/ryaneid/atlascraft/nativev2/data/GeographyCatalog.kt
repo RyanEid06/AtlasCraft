@@ -250,6 +250,7 @@ class GeographyCatalog(private val assets: AssetManager) {
                     }
                     original.copy(frame = frame, path = path, studyPoint = studyPoint,
                         sourcedTopographicContours = contours, sourcedWaterfall = waterfall,
+                        localWaterPath = projection.textOrNull("contextPath").takeIf { waterfall },
                         isolatedSourceCoast = kind == "isolated-coast")
                 },
                 sourcedOutline = SourcedGeographyOutline(

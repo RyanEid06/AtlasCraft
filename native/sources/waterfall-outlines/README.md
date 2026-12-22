@@ -26,7 +26,13 @@ using the pinned receipts. With the exact four extracted API snapshots, named
 `{niagara,victoria,yosemite,iguazu}-osm-map.json`:
 
     node native/tools/extract-osm-waterfall-maps.mjs SNAPSHOT_DIRECTORY native/sources/waterfall-outlines/waterfall-outlines-wgs84.json
-    node native/tools/project-osm-waterfall-maps.mjs native/sources/waterfall-outlines/waterfall-outlines-wgs84.json native/app/src/main/assets/waterfall-outlines-odbl.json
+    node native/tools/project-osm-waterfall-maps.mjs native/sources/waterfall-outlines/waterfall-outlines-wgs84.json native/app/src/main/assets/waterfall-outlines-odbl.json native/sources/waterfall-outlines/niagara-river-context.json
 
 The compact WGS84 file suffices for reproducing the packaged projections
 without network access.
+
+The Niagara field map also shows two exact clipped Niagara River water areas,
+including hidden island rings. The bank layer is context, not a claimed border
+or waterfall footprint. The raw relation IDs and response digests are saved in
+`niagara-river-context.json`. `extract-niagara-river-context.mjs` assembles all
+members at their shared OSM nodes before clipping to the study view.
