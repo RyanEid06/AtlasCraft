@@ -222,6 +222,7 @@ internal fun ReferenceMap(
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
+                        overlay?.sourcedTopographicContours == true -> "Measured local elevation contours"
                         overlay?.massifContours == true -> "Massif elevation contours and 3D extent"
                         useLocalMappedTrail -> "Summit, elevation contours, mapped trail and 3D section frame"
                         useLocalSourceBorder -> "Summit, elevation contours, local national border and 3D section frame"

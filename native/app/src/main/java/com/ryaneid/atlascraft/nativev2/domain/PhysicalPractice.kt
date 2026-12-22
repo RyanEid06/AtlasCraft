@@ -21,12 +21,13 @@ data class GeographyShape(
     val localBorderPath: String? = null,
     val localTrailPath: String? = null,
     val isolatedSourceCoast: Boolean = false,
+    val sourcedTopographicContours: Boolean = false,
 ) {
     fun usesLocalSourceBorder(localGeometry: Boolean): Boolean =
         localGeometry && localFieldOverlay && !localBorderPath.isNullOrBlank()
     fun usesLocalMappedTrail(localGeometry: Boolean): Boolean =
         localGeometry && sectionContours && !localTrailPath.isNullOrBlank()
-    val sectionContours: Boolean get() = sectionIsFrame && (studyPoint != null || massifContours) && !historicalIce && !mappedCliff
+    val sectionContours: Boolean get() = sourcedTopographicContours || (sectionIsFrame && (studyPoint != null || massifContours) && !historicalIce && !mappedCliff)
     val localFieldOverlay: Boolean get() = historicalIce || sectionContours || mappedCliff
 }
 

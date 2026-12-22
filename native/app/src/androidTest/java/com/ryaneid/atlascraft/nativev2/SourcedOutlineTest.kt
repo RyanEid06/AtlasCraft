@@ -40,4 +40,16 @@ class SourcedOutlineTest {
         }
         assertEquals(mountain.maps.map { it.path }, volcano.maps.map { it.path })
     }
+
+    @Test fun snowdonShowsSourcedContoursWithoutChangingTheRegionalTerrainReference() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val peak = app.geography.load().features.single { it.id == "mountain-peaks-1159106827" }
+        assertEquals(1085, peak.elevationM)
+        assertTrue("Keep the existing regional terrain route", peak.hasRegionalRelief)
+        assertEquals(listOf(490.2f, 96.2f), peak.maps.map { it.anchor.x })
+        assertEquals(listOf(89.8f, 89.8f), peak.maps.map { it.anchor.y })
+        assertTrue("The local 2D contours are not the 3D scene footprint", peak.maps.all {
+            it.sectionContours && !it.sectionIsFrame && it.path.count { command -> command == 'Z' } == 3
+        })
+    }
 }

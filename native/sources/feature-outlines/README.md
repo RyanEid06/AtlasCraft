@@ -49,13 +49,13 @@ Regenerate both packaged projections without storing either complete DEM
 tile or the full Natural Earth dataset in Git:
 
     node native/tools/project-sourced-coasts.mjs INPUT.geojson JEJU-COAST.json
-    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json       native/app/src/main/assets/sourced-feature-outlines.json       native/sources/feature-outlines/hallasan-contours-wgs84.json
+    node native/tools/merge-sourced-outline-assets.mjs JEJU-COAST.json       native/app/src/main/assets/sourced-feature-outlines.json       native/sources/feature-outlines/hallasan-contours-wgs84.json native/sources/feature-outlines/snowdon-contours-wgs84.json
 
-The main asset contains two unique sourced outlines, reused by three IDs.
+The main asset contains three unique sourced outlines, reused by four IDs.
 A point-only lesson stays labeled as such until appropriate reusable geometry
 has been validated against its actual geographic referent.
 
-## Yr Wyddfa / Snowdon (verified source draft, not in the runtime yet)
+## Yr Wyddfa / Snowdon
 
 - The preserved overview reference at approximately -4.1041°, 53.08609°
   was not a safe point around which to pick summit contours.
@@ -71,5 +71,5 @@ has been validated against its actual geographic referent.
   square centre after simplification (451 to 54, 347 to 39, 115 to 19
   vertices). The lower 800 m contour does not close inside this source crop
   and was not patched artificially. The source PDF is referenced, not bundled.
-- Before app integration: preserve stable peak ID and overview point; clearly
-  distinguish the source-led local contour field from the overview reference.
+- The app preserves the stable peak ID and overview point and uses separate 2D geometry to
+  distinguish the source-led contour field from the regional 3D scene extent.

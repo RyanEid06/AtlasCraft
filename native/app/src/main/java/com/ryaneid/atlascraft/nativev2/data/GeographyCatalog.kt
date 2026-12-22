@@ -239,7 +239,7 @@ class GeographyCatalog(private val assets: AssetManager) {
                     val path = projection.getString("path")
                     require(frame.width > 0 && frame.height > 0 && path.startsWith("M") && path.endsWith("Z"))
                     original.copy(frame = frame, path = path,
-                        sectionIsFrame = contours, massifContours = contours,
+                        sourcedTopographicContours = contours,
                         isolatedSourceCoast = kind == "isolated-coast")
                 },
                 sourcedOutline = SourcedGeographyOutline(
