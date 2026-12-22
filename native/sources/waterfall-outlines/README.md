@@ -26,13 +26,29 @@ using the pinned receipts. With the exact four extracted API snapshots, named
 `{niagara,victoria,yosemite,iguazu}-osm-map.json`:
 
     node native/tools/extract-osm-waterfall-maps.mjs SNAPSHOT_DIRECTORY native/sources/waterfall-outlines/waterfall-outlines-wgs84.json
-    node native/tools/project-osm-waterfall-maps.mjs native/sources/waterfall-outlines/waterfall-outlines-wgs84.json native/app/src/main/assets/waterfall-outlines-odbl.json native/sources/waterfall-outlines/niagara-river-context.json
+    node native/tools/project-osm-waterfall-maps.mjs native/sources/waterfall-outlines/waterfall-outlines-wgs84.json native/app/src/main/assets/waterfall-outlines-odbl.json native/sources/waterfall-outlines/niagara-river-context.json native/sources/waterfall-outlines/victoria-river-context.json native/sources/waterfall-outlines/iguazu-river-context.json
 
-The compact WGS84 file suffices for reproducing the packaged projections
-without network access.
+The compact WGS84 files reproduce the packaged projections without a network
+connection or Python dependency.
 
-The Niagara field map also shows two exact clipped Niagara River water areas,
-including hidden island rings. The bank layer is context, not a claimed border
-or waterfall footprint. The raw relation IDs and response digests are saved in
-`niagara-river-context.json`. `extract-niagara-river-context.mjs` assembles all
-members at their shared OSM nodes before clipping to the study view.
+## River context
+
+The close Niagara, Victoria and Iguazú maps show genuine river banks and
+islands beneath the selected waterfall areas or brinks. Bank coloring does
+not show artificial seams between neighboring source polygons. Boundaries
+at the edge of the limited study window are clipping edges, not natural
+banks. The Yosemite map stays a sourced creek course through the three falls.
+
+Each WGS84 context file carries pinned relation versions, response digests,
+the selected view bounds, and ODbL attribution. The extraction script uses
+GEOS polygonization and actual source nodes, rejects incomplete rings and
+invalid geometry, and unions real water areas before preparing the map.
+No gaps are filled by hand.
+
+With the exact raw relation snapshots named `niagara-water-RELATION.json`,
+`victoria-water-RELATION.json`, or `iguazu-water-RELATION.json` and the optional
+source-build dependency Shapely 2.1.2 installed:
+
+    python native/tools/extract-osm-river-context.py niagara SNAPSHOT_DIRECTORY native/sources/waterfall-outlines/niagara-river-context.json
+    python native/tools/extract-osm-river-context.py victoria SNAPSHOT_DIRECTORY native/sources/waterfall-outlines/victoria-river-context.json
+    python native/tools/extract-osm-river-context.py iguazu SNAPSHOT_DIRECTORY native/sources/waterfall-outlines/iguazu-river-context.json

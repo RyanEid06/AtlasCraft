@@ -1,5 +1,6 @@
 package com.ryaneid.atlascraft.nativev2
 
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ryaneid.atlascraft.nativev2.domain.knownElevationSource
 import org.json.JSONObject
@@ -119,7 +120,10 @@ class SourcedOutlineTest {
         assertEquals(listOf(300.2f, 792.9f), niagara.maps.map { it.anchor.x })
         assertEquals(listOf(121.1f, 121.1f), niagara.maps.map { it.anchor.y })
         assertTrue(niagara.hasRegionalRelief)
-        assertTrue(niagara.maps.all { it.localWaterPath?.contains('Z') == true })
+        for (id in listOf("waterfall-niagara", "waterfall-victoria", "wonder-iguazu-falls")) {
+            assertTrue(atlas.getValue(id).maps.all { it.localWaterPath?.contains('Z') == true })
+        }
+        assertTrue(atlas.getValue("waterfall-yosemite").maps.all { it.localWaterPath == null })
         assertTrue(atlas.getValue("heritage-509").maps.all { it.path.isBlank() })
     }
 
@@ -140,5 +144,24 @@ class SourcedOutlineTest {
         assertTrue(rainier.maps.all { it.sourcedTopographicContours && !it.sectionIsFrame && it.path.count { c -> c == 'Z' } == 3 })
         assertEquals("Mountain peaks", atlas.getValue("mountain-peaks-1159106339").category)
         assertNotEquals(rainier.id, atlas.getValue("mountain-peaks-1159106339").id)
+    }
+
+    @Test fun emitActualPackagedAtlasCoverageWithoutCountingLocalDataAsAWorldOutline() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val features = app.geography.load().features.distinctBy { it.id }
+        assertTrue(features.isNotEmpty())
+        for ((category, rows) in features.groupBy { it.category }.toSortedMap()) {
+            val both = rows.count { feature -> feature.maps.size == 2 && feature.maps.all { it.path.isNotBlank() } }
+            val local = rows.count { feature ->
+                feature.maps.none { it.path.isNotBlank() } && feature.fieldSection?.maps?.any { it.path.isNotBlank() } == true
+            }
+            val points = rows.count { feature ->
+                feature.maps.none { it.path.isNotBlank() } && feature.fieldSection?.maps?.none { it.path.isNotBlank() } != false
+            }
+            val oneChart = rows.size - both - local - points
+            Log.i("AtlasCoverage", "category=$category total=${rows.size} both=$both oneChart=$oneChart " +
+                "fieldOnly=$local pointOnly=$points referenceOnly=${rows.count { it.catalogOnly }}")
+            assertTrue("Every runtime row belongs to one coverage class", oneChart >= 0)
+        }
     }
 }

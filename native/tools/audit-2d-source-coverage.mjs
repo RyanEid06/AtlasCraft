@@ -87,15 +87,20 @@ const waterfallSha=createHash('sha256').update(waterfallWgs).digest('hex')
 const waterfallSource=JSON.parse(waterfallWgs)
 assert.equal(waterfallSource.license,'ODbL-1.0')
 const waterfallMaps=read('waterfall-outlines-odbl.json')
-const contextBytes=readFileSync(new URL('../sources/waterfall-outlines/niagara-river-context.json',import.meta.url))
-const context=JSON.parse(contextBytes)
-assert.equal(context.license,'ODbL-1.0')
-const niagara=waterfallMaps.find(row=>row.id==='waterfall-niagara')
-assert.equal(niagara.contextSourceSha256,createHash('sha256').update(contextBytes).digest('hex'))
-const contextRings=context.coordinates.flat()
-assert(contextRings.length>1)
-for(const ring of contextRings) validateRing(ring)
-assert(niagara.maps.every(m=>(m.contextPath.match(/Z/g)?.length??0)===contextRings.length))
+const contextIds=new Set()
+for(const name of ['niagara','victoria','iguazu']){
+  const bytes=readFileSync(new URL('../sources/waterfall-outlines/'+name+'-river-context.json',import.meta.url))
+  const context=JSON.parse(bytes)
+  assert.equal(context.license,'ODbL-1.0')
+  assert(!contextIds.has(context.atlasId))
+  contextIds.add(context.atlasId)
+  const row=waterfallMaps.find(r=>r.id===context.atlasId)
+  assert.equal(row.contextSourceSha256,createHash('sha256').update(bytes).digest('hex'))
+  const rings=context.coordinates.flat()
+  assert(rings.length>1 && context.sources.length>=2)
+  for(const ring of rings) validateRing(ring)
+  assert(row.maps.every(m=>(m.contextPath.match(/Z/g)?.length??0)===rings.length))
+}
 assert.equal(waterfallMaps.length,waterfallSource.rows.length)
 assert.equal(new Set(waterfallMaps.map(row=>row.id)).size,waterfallMaps.length)
 for (const row of waterfallMaps) {
@@ -144,5 +149,5 @@ console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), volcanicRimIds:volcanicMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))
