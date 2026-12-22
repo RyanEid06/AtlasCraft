@@ -68,6 +68,7 @@ import com.ryaneid.atlascraft.nativev2.domain.geographyCameraFrame
 import com.ryaneid.atlascraft.nativev2.domain.hitRiver
 import com.ryaneid.atlascraft.nativev2.domain.showAtlasTraces
 import com.ryaneid.atlascraft.nativev2.domain.showFieldSectionLocator
+import com.ryaneid.atlascraft.nativev2.domain.drawsCountryHintRing
 import com.ryaneid.atlascraft.nativev2.domain.mapRenderTolerance
 import com.ryaneid.atlascraft.nativev2.domain.mapRenderTolerances
 import com.ryaneid.atlascraft.nativev2.domain.markerFrame
@@ -224,6 +225,7 @@ internal fun ReferenceMap(
                         overlay?.localWaterIsIce == true -> "Summit, elevation contours, historical glacier outlines and 3D section frame"
                         overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         overlay?.sourcedVolcanicRim == true -> "Mapped volcanic rim"
+                        overlay?.sourcedArchaeologicalSite == true -> "Mapped archaeological site outline"
                         overlay?.sourcedProtectedArea == true -> "Mapped protected-area outline"
                         overlay?.sourcedEnglishHeritageCore == true -> "Mapped heritage core area"
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
@@ -357,7 +359,7 @@ internal fun ReferenceMap(
                     // border over a winding river. At park study scale retain land and sea
                     // as context, but don't render the generalised political boundaries.
                     val neutralParkContext = overlay?.let {
-                        (it.sourcedProtectedArea || it.sourcedEnglishHeritageCore) && viewport.width <= it.frame.width * 3 &&
+                        it.sourcedAreaOutline && viewport.width <= it.frame.width * 3 &&
                             viewport.height <= it.frame.height * 3
                     } == true
                     fun paintPath(path: Path, color: Color) {
@@ -414,9 +416,16 @@ internal fun ReferenceMap(
                             target.drawCircle(country.anchor.x, country.anchor.y, dot, paint)
                         }
                         val hintedCode = highlights.correct ?: highlights.selection
-                        scene.countries.firstOrNull { !neutralParkContext && it.code == hintedCode && it.needsRing }?.let { country ->
-                            outline(colors.ring, 3.dp.toPx() / scale)
-                            target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
+                        if (!neutralParkContext && hintedCode != null) {
+                            val index = scene.countries.indexOfFirst { it.code == hintedCode && it.needsRing }
+                            val country = scene.countries.getOrNull(index)
+                            val visibleMinorAxis = prepared.countries.getOrNull(index)?.bounds
+                                ?.takeIf { viewport.overlaps(it, border) }
+                                ?.let { minOf(it.width, it.height) * scale / 1.dp.toPx() }
+                            if (country != null && drawsCountryHintRing(highlights.correct == hintedCode, visibleMinorAxis)) {
+                                outline(colors.ring, 3.dp.toPx() / scale)
+                                target.drawCircle(country.anchor.x, country.anchor.y, ring, paint)
+                            }
                         }
                     }
                     fun paintRiver(

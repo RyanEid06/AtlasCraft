@@ -361,26 +361,18 @@ internal fun GeographyDetails(
         study(pendingSkills)
     }
 
-    val colors = MaterialTheme.colorScheme
-    val tint = when {
-        colors.background.luminance() < 0.24f -> colors.surfaceVariant
-        mountain -> colors.primaryContainer
-        terrain -> Color(0xFFEFE5D8)
-        water -> Color(0xFFE3F0F7)
-        else -> colors.secondaryContainer
-    }
     val uriHandler = LocalUriHandler.current
     var failedSource by remember(feature.id) { mutableStateOf(false) }
     fun openSource(url: String) { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }
     val explicitMapCredit = focusedShape.requiresOsmAttribution || focusedShape.sourcedEnglishHeritageCore
     val outlineCredit = feature.sourcedOutline?.credit?.takeUnless { explicitMapCredit }
-    val extraMapOptions = preview != null || section != null || localShape.overview != null ||
-        outlineCredit != null || feature.localMapCredit != null || feature.summitContourCredit != null
+    val hasOtherViews = preview != null || section != null || localShape.overview != null
+    val mapCredits = listOfNotNull(outlineCredit, feature.localMapCredit, feature.summitContourCredit).distinct()
 
     if (showMapOptions) ModalBottomSheet(onDismissRequest = { showMapOptions = false }) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Map options", style = MaterialTheme.typography.titleLarge)
+            Text("Similar shots", style = MaterialTheme.typography.titleLarge)
             fun switchVisual() {
                 showFacts = false
                 showMapOptions = false
@@ -431,45 +423,52 @@ internal fun GeographyDetails(
     Column(Modifier.fillMaxSize()
         .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
         .padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = colors.onSurface)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(listOfNotNull(feature.category, feature.region).joinToString(" · "),
-                    style = MaterialTheme.typography.labelMedium)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(feature.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    if (manualStudy) OutlinedButton(onClick = { study(pendingSkills) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
-                        Text("Mark studied")
-                    } else if (studied) Text("Studied", style = MaterialTheme.typography.labelSmall)
-                }
-                if (peakStep != null || extraMapOptions) FlowRow(Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
-                    if (peakStep != null) {
-                        val heightText = if (feature.id == "mountain-peaks-1159105715") "8,848.86"
-                            else feature.elevationM?.let(format::format).orEmpty()
-                        Text("Peak " + peakStep.rank + " of " + peakStep.total + " · " + heightText + " m",
-                            Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
-                        val next = when {
-                            peakStep.last && peakStep.total == 7 -> "Back to seven peaks"
-                            peakStep.last -> "Back to peak list"
-                            studied -> "Next peak"
-                            else -> "Skip peak"
-                        }
-                        OutlinedButton(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(next) }
-                    }
-                    if (extraMapOptions) OutlinedButton(onClick = { showMapOptions = true },
-                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Map options") }
-                }
+        StudyIdentityHeader(
+            title = feature.name,
+            eyebrow = listOfNotNull(feature.category, feature.region).joinToString(" · "),
+            trailing = {
+                if (manualStudy) OutlinedButton(onClick = { study(pendingSkills) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                    Text("Mark studied")
+                } else if (studied) Text("Studied", style = MaterialTheme.typography.labelSmall)
+            },
+        )
+        if (peakStep != null) FlowRow(Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+            val heightText = if (feature.id == "mountain-peaks-1159105715") "8,848.86"
+                else feature.elevationM?.let(format::format).orEmpty()
+            Text("Peak " + peakStep.rank + " of " + peakStep.total + " · " + heightText + " m",
+                Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+            val next = when {
+                peakStep.last && peakStep.total == 7 -> "Back to seven peaks"
+                peakStep.last -> "Back to peak list"
+                studied -> "Next peak"
+                else -> "Skip peak"
             }
+            OutlinedButton(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(next) }
         }
+        if (!showFacts) StudyPreviewDivider()
         val visual = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
         if (showFacts) {
-            GeographyFacts(feature, format, visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState())))
-            OutlinedButton(onClick = { showFacts = false },
-                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text(if (showPhoto) "Photo" else "Map") }
+            Column(visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState())),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GeographyFacts(feature, format)
+                if (!hasOtherViews) {
+                    feature.sourcedOutline?.note?.takeIf(String::isNotBlank)?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    }
+                    mapCredits.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (hasOtherViews) OutlinedButton(onClick = { showMapOptions = true },
+                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Similar shots") }
+                OutlinedButton(onClick = { showFacts = false }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(if (showPhoto) "Photo" else "Map")
+                }
+            }
         } else {
             if (showPhoto && preview != null) {
                 Column(visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
@@ -491,7 +490,7 @@ internal fun GeographyDetails(
                 )
             } else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
             else Text("Opening the focused map.")
-            StudyMapActions(areaAction.takeUnless { showPhoto }, "Explore area") { showFacts = true }
+            StudyMapActions(areaAction.takeUnless { showPhoto }, "3D") { showFacts = true }
         }
         if (failedSource && !showMapOptions) Text("No browser could open the source.", style = MaterialTheme.typography.bodySmall)
     }

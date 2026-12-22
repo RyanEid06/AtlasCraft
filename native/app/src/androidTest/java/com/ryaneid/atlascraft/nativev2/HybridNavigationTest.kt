@@ -78,7 +78,7 @@ class HybridNavigationTest {
         val factsBounds = android.graphics.Rect().also(facts::getBoundsInScreen)
         assertTrue("Facts belongs below the focused map", factsBounds.top >= mapBounds.bottom)
         await("Back", clickable = true)
-        val explore = await("Explore area", clickable = true)
+        val explore = await("3D", clickable = true)
         val exploreBounds = android.graphics.Rect().also(explore::getBoundsInScreen)
         assertTrue("Facts is the right-hand map action", factsBounds.centerX() > exploreBounds.centerX())
         assertTrue("Explore area and Facts occupy the same row", kotlin.math.abs(exploreBounds.centerY() - factsBounds.centerY()) < 12)
@@ -173,6 +173,9 @@ class HybridNavigationTest {
         setAtlasQuery("Hoverla")
         click(await("Hoverla", clickable = true, excludeEditable = true))
         assertMapFirstActions("Measured local elevation contours and summit reference")
+        assertTrue("Peak name remains a screen reader heading", await("Hoverla", excludeEditable = true).isHeading)
+        assertNull("The title card should not stack a second generic options action",
+            automation.rootInActiveWindow?.find("Map options"))
         click(await("Facts", clickable = true))
         await("Key facts")
         await("Elevation: 2,061 m")
@@ -193,7 +196,7 @@ class HybridNavigationTest {
         val mapBounds = android.graphics.Rect().also(map::getBoundsInScreen)
         val factBounds = android.graphics.Rect().also(facts::getBoundsInScreen)
         assertTrue("Facts belongs below the map", factBounds.top >= mapBounds.bottom)
-        val area = await("Explore area", clickable = true)
+        val area = await("3D", clickable = true)
         val areaBounds = android.graphics.Rect().also(area::getBoundsInScreen)
         assertTrue("Facts is on the right", factBounds.centerX() > areaBounds.centerX())
         assertTrue("Location map does not show zoom buttons",
@@ -247,7 +250,7 @@ class HybridNavigationTest {
             await("Facts", clickable = true)
             await("Baalbek", excludeEditable = true)
             assertNull(automation.rootInActiveWindow?.find("Explore in 3D"))
-            assertNull(automation.rootInActiveWindow?.find("Explore area"))
+            assertNull(automation.rootInActiveWindow?.find("3D"))
         } finally {
             if (original != null) {
                 packageManager.setComponentEnabledSetting(renderer, original, PackageManager.DONT_KILL_APP)
@@ -295,12 +298,12 @@ class HybridNavigationTest {
                 click(await("Choose subregion", clickable = true))
                 click(await("Northern Europe", clickable = true))
                 reveal("10 countries", clickable = false)
-                touch(revealByTouch("Start study round"))
+                clickReady("Start study round")
                 await(queue[0].name)
                 assertNull(automation.rootInActiveWindow?.find("Study and continue"))
                 assertNull(automation.rootInActiveWindow?.find("Mark studied"))
                 assertTrue(!has(queue[0].code))
-                touch(revealByTouch("Skip"))
+                clickReady("Skip")
                 await(queue[1].name)
                 assertTrue("Skipping a new country does not record it", !has(queue[0].code))
                 await("Next country", clickable = true)
@@ -350,7 +353,14 @@ class HybridNavigationTest {
         click(await("Byblos"))
         await("Byblos")
         await("Stone tower ruins at the entrance to Byblos port, photographed from the waterfront")
-        assertNull(automation.rootInActiveWindow?.find("Explore area"))
+        assertNull(automation.rootInActiveWindow?.find("3D"))
+        assertNull(automation.rootInActiveWindow?.find("Map options"))
+        assertNull(automation.rootInActiveWindow?.find("Similar shots"))
+        click(await("Facts", clickable = true))
+        click(reveal("Similar shots"))
+        click(await("Focused map", clickable = true))
+        await("Focused geography map")
+        await("3D", clickable = true)
     }
 
     @Test
@@ -360,7 +370,7 @@ class HybridNavigationTest {
         click(await("Explore places"))
         click(await("Jeita Grotto", clickable = true))
         await("Illuminated limestone columns and flowstone inside Jeita Grotto")
-        assertNull(automation.rootInActiveWindow?.find("Explore area"))
+        assertNull(automation.rootInActiveWindow?.find("3D"))
     }
 
     @Test
@@ -412,7 +422,7 @@ class HybridNavigationTest {
         await("Study these mountains", clickable = true)
         click(reveal("Round options"))
         // FilterChip exposes its label as a child of the clickable button.
-        click(await("Estimate peak elevation"))
+        click(revealByTouch("Estimate peak elevation", clickable = false, distancePercent = 12))
         assertNull(automation.rootInActiveWindow?.find("Find a river"))
         assertNull(automation.rootInActiveWindow?.find("Capital match"))
     }
@@ -442,14 +452,12 @@ class HybridNavigationTest {
     @Test
     fun capitalDeckCreditsOnlyARevealedAnswerAfterReading() {
         val app = instrumentation.targetContext.applicationContext as AtlasApplication
-        val country = app.catalog.load().first { it.continent == "Asia" }
+        val country = app.catalog.load().first()
         val skill = "country." + country.code + ".capital"
         withUnstudied(app, setOf(skill)) {
             launched {
                 click(await("Learn", clickable = true))
                 touch(revealByTouch("Capitals"))
-                click(await("Region: World", clickable = true))
-                touch(revealByTouch("Asia"))
                 await(country.name)
                 assertTrue(!runBlocking { skill in app.learning.introductions().first() })
                 touch(revealByTouch("Show capital"))
@@ -500,6 +508,29 @@ class HybridNavigationTest {
         }
     }
 
+    @Test
+    fun legacyLearningPathReusesFocusedStudyAndReturnsToItsLevel() {
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        val locationKeys = app.catalog.load().map { "country." + it.code + ".location" }.toSet()
+        withUnstudied(app, locationKeys) {
+            launched {
+                clickReady("Study roadmaps")
+                clickReady("Other learning tools")
+                await("Learning paths")
+                clickReady("Continue level 1")
+                val firstFact = awaitLabelPrefix("Fact 1 of ")
+                val count = firstFact.substringAfterLast(' ').toInt()
+                assertTrue(count in 1..5)
+                assertNull(automation.rootInActiveWindow?.find("Mark studied"))
+                await(if (count == 1) "Return to learning path" else "Next fact", clickable = true)
+                assertTrue(runBlocking { app.learning.introductions().first().any { it in locationKeys } })
+                automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                await("Continue studying", clickable = true)
+                await("Back to levels", clickable = true)
+            }
+        }
+    }
+
     private fun withUnstudied(app: AtlasApplication, skills: Set<String>, action: () -> Unit) {
         assumeTrue(app.packageName.endsWith(".releaseqa"))
         val original = runBlocking {
@@ -522,60 +553,67 @@ class HybridNavigationTest {
     }
 
     private fun verifyDeckRoom(room: String, subregion: String, revealAnswer: String, practice: String, mode: String) {
-        click(await("Learn", clickable = true))
-        click(await(room, clickable = true))
-        click(await("Region: World", clickable = true))
-        click(reveal("Asia"))
-        click(await("Choose subregion", clickable = true))
-        click(reveal(subregion))
-        click(reveal(revealAnswer))
-        click(reveal(practice))
-        click(reveal(mode))
+        clickReady("Learn")
+        clickReady(room)
+        fun chooseScope(opener: String, value: String) {
+            clickReady(opener)
+            // Confirm the picker is active before looking for a row. A swipe
+            // during the dialog animation can land outside it and dismiss it.
+            await("Close", clickable = true)
+            clickReady(value)
+        }
+        chooseScope("Region: World", "Asia")
+        chooseScope("Choose subregion", subregion)
+        clickReady(revealAnswer)
+        clickReady(practice)
+        clickReady(mode)
         await("Region: $subregion")
         assertNull(automation.rootInActiveWindow?.find("Find a river"))
     }
 
     @Test
-    fun riverRoundOptionsFindRiversButNotMountains() = launched {
-        click(await("Practice", clickable = true))
-        click(reveal("Rivers"))
-        click(reveal("Find a river"))
-        assertNull(automation.rootInActiveWindow?.find("Mistake notebook"))
-        click(reveal("Round options"))
-        await("Hide round options", clickable = true)
-        reveal("Search items to include")
-        fun search(query: String) {
-            // Follow the real touch/keyboard flow. The result list can replace
-            // the accessibility node between successive non-focused set-text actions.
-            touch(await("Search items to include"))
+    fun riverRoundOptionsFindRiversButNotMountains() {
+        // Use two real, freshly opened setup screens. Testing a fresh query
+        // avoids coupling category filtering to the lifetime of an old IME editor.
+        for (query in listOf("Everest", "Nile")) launched {
+            clickReady("Practice")
+            clickReady("Rivers")
+            clickReady("Find a river")
+            assertNull(automation.rootInActiveWindow?.find("Mistake notebook"))
+            clickReady("Round options")
+            await("Hide round options")
+            click(reveal("Choose items", clickable = false))
+            val label = await("Search items to include")
+            val editor = generateSequence(label) { it.parent }.firstOrNull { it.isEditable }
+                ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+                ?: error("Round options did not expose the item editor")
+            touch(editor)
+            SystemClock.sleep(400)
             executeInput("keycombination 113 29")
             executeInput("text $query")
-            val deadline = SystemClock.uptimeMillis() + 5_000
-            while (SystemClock.uptimeMillis() < deadline) {
-                val editor = automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
-                if (editor?.text?.toString() == query) {
-                    executeInput("keyevent 4")
-                    return
-                }
-                SystemClock.sleep(150)
+            val deadline = SystemClock.uptimeMillis() + 8_000
+            var entered = false
+            while (!entered && SystemClock.uptimeMillis() < deadline) {
+                val root = automation.rootInActiveWindow
+                entered = root?.visibleEditables()?.any { it.text?.toString()?.trim() == query } == true ||
+                    (query == "Nile" && root?.find("Nile", clickable = true, excludeEditable = true) != null)
+                if (!entered) SystemClock.sleep(200)
             }
-            error("The visible river item search never contained: $query")
-        }
-        // Check exclusion while the editable field is on screen; checking a
-        // valid result first can scroll that field out of the virtual tree.
-        search("Everest")
-        assertNull(automation.rootInActiveWindow?.find("Mount Everest", excludeEditable = true))
-        search("Nile")
-        // Item results are below the field, and the initial scroll position
-        // can put the result offscreen while its query field is visible.
-        repeat(6) {
-            val root = automation.rootInActiveWindow
-            if (root?.find("Nile", excludeEditable = true) == null) {
-                root?.firstScrollable()?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-                SystemClock.sleep(350)
+            assertTrue("The focused setup field did not accept the fresh search: " + query +
+                " (visible: " + automation.rootInActiveWindow?.visibleLabels()?.distinct()?.take(25)?.joinToString(" | ") + ")",
+                entered)
+            executeInput("keyevent 4")
+            if (query == "Everest") {
+                await("No more matching items in this mode.")
+                assertNull(automation.rootInActiveWindow?.find("Mount Everest", excludeEditable = true))
+            } else {
+                click(await("Nile", clickable = true, excludeEditable = true))
+                clickReady("Done")
+                await("Hide round options")
+                clickReady("Hide round options")
+                await("1 selected item")
             }
         }
-        await("Nile", excludeEditable = true)
     }
 
     private fun openMapReference() {
@@ -602,21 +640,21 @@ class HybridNavigationTest {
         return await(label, clickable = clickable)
     }
 
-    private fun revealByTouch(label: String): AccessibilityNodeInfo {
+    private fun revealByTouch(label: String, clickable: Boolean = true, distancePercent: Int = 31): AccessibilityNodeInfo {
         repeat(8) {
             val root = automation.rootInActiveWindow
-            root?.find(label, clickable = true)?.let { return it }
+            root?.find(label, clickable = clickable)?.let { return it }
             val screen = android.graphics.Rect()
             root?.getBoundsInScreen(screen)
             if (!screen.isEmpty) {
                 val x = screen.left + (screen.width() * 3 / 100).coerceAtLeast(4)
                 val start = screen.top + screen.height() * 78 / 100
-                val end = screen.top + screen.height() * 47 / 100
+                val end = screen.top + screen.height() * (78 - distancePercent) / 100
                 executeInput("swipe $x $start $x $end 350")
             }
             SystemClock.sleep(400)
         }
-        return await(label, clickable = true)
+        return await(label, clickable = clickable)
     }
 
     private fun touch(node: AccessibilityNodeInfo) {
@@ -698,6 +736,14 @@ class HybridNavigationTest {
         }
         val visible = automation.rootInActiveWindow?.visibleLabels()?.distinct()?.take(35)?.joinToString(" | ")
         error("No visible accessibility target: $label (visible: $visible)")
+    }
+
+    private fun awaitLabelPrefix(prefix: String): String {
+        repeat(75) {
+            automation.rootInActiveWindow?.visibleLabels()?.firstOrNull { it.startsWith(prefix) }?.let { return it }
+            SystemClock.sleep(200)
+        }
+        error("Expected a study step starting with " + prefix)
     }
 
     private fun AccessibilityNodeInfo.visibleLabels(): Sequence<String> = sequence {

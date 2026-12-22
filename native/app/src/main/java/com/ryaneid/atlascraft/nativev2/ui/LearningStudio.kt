@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -74,7 +72,7 @@ internal enum class StudyPage(val label: String) {
 internal fun LearningStudio(
     page: StudyPage, countries: List<Country>, evidence: List<StudyEvidence>?, progress: Map<String, RecallState>,
     exposed: Set<String>, today: Long, map: MapContent, canStart: Boolean,
-    studied: Set<String>, markStudied: (Set<String>) -> Unit,
+    studied: Set<String>, openGuidedStudy: (List<String>) -> Unit,
     back: () -> Unit, switch: (StudyPage) -> Unit, loadMap: () -> Unit,
     atlas: (String?) -> Unit, feature: (String) -> Unit, start: (PracticeConfig) -> Unit,
     review: (Set<String>, String?, Boolean, Int, PracticeDifficulty, Boolean) -> Unit,
@@ -131,6 +129,7 @@ internal fun LearningStudio(
     fun day(number: Long?) = number?.let { format.format(Date(it * 86_400_000L)) } ?: "No date"
     val mapScope = if (region in listOf("World", "Middle East")) "" else "c:$region"
     LaunchedEffect(page) { if (page == StudyPage.MAP) loadMap() }
+    LaunchedEffect(studyingLevel) { if (studyingLevel != null) listState.scrollToItem(0) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = listState,
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (page != StudyPage.PATHS || studyingLevel == null) item {
@@ -266,8 +265,14 @@ internal fun LearningStudio(
                 val track = learningTrack(codes, levelIds)
                 val next = track.indexOfFirst { !it.complete }
                 val recommended = track.getOrNull(next)
+                fun missingFacts(stage: LevelProgress): List<String> =
+                    visible.filter { it.code in stage.toPractice }.flatMap { country ->
+                        stage.level.skills.map { "country." + country.code + "." + it }
+                    }.filterNot { it in studied }
+
                 fun studyFirst(stage: LevelProgress) {
                     studyingLevel = stage.level.ordinal
+                    missingFacts(stage).takeIf { it.isNotEmpty() }?.let(openGuidedStudy)
                 }
                 fun practiceLevel(stage: LevelProgress) {
                     studyingLevel = null
@@ -280,41 +285,18 @@ internal fun LearningStudio(
                 }
                 val studyStage = studyingLevel?.let(track::getOrNull)
                 if (studyStage != null && studyStage.toPractice.isNotEmpty()) {
-                    val nextCountry = visible.firstOrNull { country ->
-                        country.code in studyStage.toPractice &&
-                            studyStage.level.skills.any { "country.${country.code}.$it" !in studied }
-                    }
+                    val missing = missingFacts(studyStage)
                     item {
                         StudioCard(StudioTone.FOREST, "Study level ${studyStage.level.ordinal + 1}") {
-                            if (nextCountry == null) {
+                            if (missing.isEmpty()) {
                                 Text("You've studied the material for this round. Now try it from memory.")
                                 Button(enabled = canStart, onClick = { practiceLevel(studyStage) },
                                     modifier = Modifier.fillMaxWidth()) { Text("Start studied practice") }
                             } else {
-                                Text(nextCountry.name, style = MaterialTheme.typography.headlineSmall)
-                                Text("${nextCountry.subregion} · ${nextCountry.continent}")
-                                val teachesMap = "location" in studyStage.level.skills
-                                if ("flag" in studyStage.level.skills) {
-                                    CountryFlag(nextCountry.code, Modifier.size(108.dp, 66.dp), "Flag of ${nextCountry.name}")
+                                Text(if (missing.size == 1) "1 fact to study" else "${missing.size} facts to study")
+                                Button(onClick = { openGuidedStudy(missing) }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Continue studying")
                                 }
-                                if ("capital" in studyStage.level.skills) Text("Capital: ${nextCountry.capital}")
-                                if (teachesMap) {
-                                    LaunchedEffect(Unit) { loadMap() }
-                                    map.geometry?.let { geometry ->
-                                        QuizMap(geometry, setOf("c:${nextCountry.continent}"), countries,
-                                            MapHighlights(selection = nextCountry.code), focusCodes = setOf(nextCountry.code),
-                                            viewport = Modifier.fillMaxWidth().height(200.dp), onSelect = {})
-                                    } ?: Text(if (map.failed) "The map couldn't open." else "Opening the study map.")
-                                    if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
-                                }
-                                Button(enabled = !teachesMap || map.geometry != null, onClick = {
-                                    markStudied(buildSet {
-                                        studyStage.level.skills.forEach { add("country.${nextCountry.code}.$it") }
-                                        add("country.${nextCountry.code}.name")
-                                        add("country.${nextCountry.code}.continent")
-                                        add("country.${nextCountry.code}.subregion")
-                                    })
-                                }, modifier = Modifier.fillMaxWidth()) { Text("Mark ${nextCountry.name} studied") }
                             }
                             TextButton(onClick = { studyingLevel = null }) { Text("Back to levels") }
                         }

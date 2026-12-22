@@ -65,5 +65,16 @@ Android charts from the compact committed inputs without Python or network:
 
 Komodo National Park is also a [New7Wonders of Nature](https://nature.new7wonders.com/wonders/)
 lesson. The Wonder and World Heritage entries retain their own IDs and
-positions but share the same named park outline via wonder-aliases.json.
+positions but share the same named park outline via geometry-aliases.json.
 This is not an island coastline or the official UNESCO property boundary.
+
+The Baalbek row uses the same source parser, outline renderer, and ODbL
+credit as the earlier waves. Record source:
+https://api.openstreetmap.org/api/0.6/relation/3310874/full.json (v16).
+It keeps 51 source vertices and shares one shape between `heritage-294`
+and `place-baalbek`. The local extent is the mapped sanctuary, not the
+official inscribed property. UNESCO's three component records are at
+https://whc.unesco.org/en/list/294/maps/. The separate Mercury and quarry
+areas are not outlined in this row.
+
+Machu Picchu's wonder card uses OSM way 157376572 v34, the named Inca citadel (Wikidata Q676203 and UNESCO reference 274). The historic sanctuary catalogue entry keeps its existing wider outline; the citadel is not an alias for that extent. The existing rounded wonder pin is unchanged. The complete source way is https://api.openstreetmap.org/api/0.6/way/157376572/full.json.

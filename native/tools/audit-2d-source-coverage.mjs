@@ -1,4 +1,4 @@
-import { protectedAreaCohorts, protectedAreaWonderAliases } from './protected-area-cohorts.mjs'
+import { protectedAreaCohorts, protectedAreaAliases } from './protected-area-cohorts.mjs'
 // Source coverage inventory. Counts are not visual/emulator sign-off.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
@@ -155,20 +155,25 @@ const parkMaps=read('heritage-boundaries-odbl.json')
 assert.equal(parkMaps.length,parkSource.size)
 assert.equal(new Set(parkMaps.map(row=>row.id)).size,parkSource.size)
 const authoritativeHeritage=new Map(read('world-heritage.json').features.map(row=>[row.id,row]))
-const authoritativeWonders=new Map(read('wonders.json').map(row=>[row.id,row]))
-const areaAliases=protectedAreaWonderAliases()
+const authoritativeVisits=new Map([
+  ...read('wonders.json').map(row=>[row.id,row.name]),
+  ...read('places-to-visit.json').map(row=>['place-'+row.focus,row.label]),
+])
+const areaAliases=protectedAreaAliases()
 assert([...areaAliases.keys()].every(id=>parkSource.has(id)))
 for (const packed of parkMaps) {
   assert(parkSource.has(packed.id))
   const {raw,digest}=parkSource.get(packed.id)
-  assert(/^[a-f0-9]{64}$/.test(raw.sourceSha256) && authoritativeHeritage.has(packed.id))
-  assert.equal(packed.mapSource,'https://www.openstreetmap.org/relation/'+raw.relation)
-  assert(packed.kind==='mapped-protected-area' && !overlayIds.has(packed.id))
+  const citadel=raw.scope==='archaeological-citadel'
+  assert(/^[a-f0-9]{64}$/.test(raw.sourceSha256) &&
+    (citadel?authoritativeVisits.get(packed.id)===raw.name:authoritativeHeritage.has(packed.id)))
+  assert.equal(packed.mapSource,'https://www.openstreetmap.org/'+(citadel?'way/'+raw.way:'relation/'+raw.relation))
+  assert(packed.kind===(citadel?'mapped-archaeological-site':'mapped-protected-area') && !overlayIds.has(packed.id))
   assert.deepEqual(packed.aliases??[],areaAliases.get(packed.id)??[])
   for(const id of packed.aliases??[]) {
     assert(!overlayIds.has(id) && !waterfallMaps.some(row=>row.id===id) && !volcanicMaps.some(row=>row.id===id))
-    assert.equal(authoritativeWonders.get(id)?.name,authoritativeHeritage.get(packed.id).name,
-      'Shared geometry must identify the same named park')
+    assert.equal(authoritativeVisits.get(id),authoritativeHeritage.get(packed.id).name,
+      'Shared geometry must identify the same named place')
   }
   assert.equal(packed.sourceSha256,digest)
   const rings=raw.geometry.coordinates.flat()
@@ -200,5 +205,5 @@ console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), protectedAreaIds:parkMaps.map(row=>row.id), protectedAreaWonderAliases:[...areaAliases.values()].flat(), englishHeritageCoreIds:englishMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), protectedAreaIds:parkMaps.map(row=>row.id), protectedAreaAliases:[...areaAliases.values()].flat(), englishHeritageCoreIds:englishMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))

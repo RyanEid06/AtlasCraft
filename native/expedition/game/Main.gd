@@ -84,7 +84,6 @@ var touch_points := {}
 var camera_tween: Tween
 var focus_tween: Tween
 var tour: Tween
-var quiz_first := false
 var tour_running := false
 var baalbek_auto_fit := false
 var baalbek_bounds := AABB()
@@ -820,7 +819,6 @@ func _show_baalbek() -> void:
     _fit_baalbek_frame()
     _update_camera()
     _button(choices, "Reset view", _show_baalbek)
-    _button(choices, "Quick challenge", func(): _quiz("How many columns of the Temple of Jupiter still stand?", ["Four", "Six", "Eight"], "Six"))
     if not embedded: _button(choices, "Places", _places)
 
 func _show_city_tower(site: String) -> void:
@@ -835,12 +833,6 @@ func _show_city_tower(site: String) -> void:
     holder.add_child(model)
     model.build(site)
     _button(choices, "Reset view", func(): _show_city_tower(site))
-    if paris:
-        _button(choices, "Quick challenge", func(): _quiz("How tall is the Eiffel Tower including the antenna?",
-            ["276 m", "330 m", "388 m"], "330 m"))
-    else:
-        _button(choices, "Quick challenge", func(): _quiz("What does the name Big Ben originally refer to?",
-            ["The tower", "The great bell", "A clock face"], "The great bell"))
     if not embedded: _button(choices, "Places", _places)
 
 func _show_antarctica() -> void:
@@ -857,8 +849,6 @@ func _show_antarctica() -> void:
         marker_on = true
         _update_camera())
     _button(choices, "Reset view", _show_antarctica)
-    _button(choices, "Quick challenge", func(): _quiz("Which ocean surrounds Antarctica?",
-        ["Indian Ocean", "Southern Ocean", "Arctic Ocean"], "Southern Ocean"))
 
 func _show_volcano(site: String) -> void:
     var shield := site == "kilauea"
@@ -874,12 +864,6 @@ func _show_volcano(site: String) -> void:
     if shield: _button(choices, "Show caldera", _show_kilauea_caldera)
     else: _button(choices, "Show summit", func(): _select_peak(heading, true))
     _button(choices, "Reset view", func(): _show_volcano(site))
-    if shield:
-        _button(choices, "Quick challenge", func(): _quiz("What shape does Kīlauea have?",
-            ["Broad shield", "Steep cone", "Flat plain"], "Broad shield"))
-    else:
-        _button(choices, "Quick challenge", func(): _quiz("Does dormant mean extinct?",
-            ["Yes", "No"], "No"))
 
 func _show_kilauea_caldera() -> void:
     if focus_tween: focus_tween.kill()
@@ -899,7 +883,6 @@ func _show_nile() -> void:
         Vector3(0, 0.19, 0.12), 0.08, 1.19, 7.45)
     var relief := _load_relief(holder, "nile-terrain", true, true)
     _peak_buttons(relief, true)
-    _button(choices, "Quick challenge", func(): _quiz("Where do the White and Blue Nile meet?", ["Khartoum","Cairo","Aswan"], "Khartoum"))
     _select_peak("Khartoum", true, false)
     if not reduced_motion:
         water_animating = true
@@ -927,7 +910,6 @@ func _show_hagia() -> void:
     _button(choices, "Dome", func(): _hagia_focus(model, true))
     _button(choices, "Minarets", func(): _hagia_focus(model, false))
     _button(choices, "Reset view", _show_hagia)
-    _button(choices, "Quick challenge", func(): _quiz("Which city is Hagia Sophia in?", ["Istanbul","Athens","Beirut"], "Istanbul"))
     if not embedded: _button(choices, "Places", _places)
 
 # Tint only named study parts of the credited model; geometry and camera are unchanged.
@@ -973,7 +955,6 @@ func _show_dubai() -> void:
     _button(choices, "Burj Khalifa", func(): _landmark_pin("Burj Khalifa", "828 m", Vector3(0, 828.0 * 0.003, 0)))
     _button(choices, "Address Downtown", func(): _landmark_pin("Address Downtown", "302.2 m", Vector3(1.3, 302.2 * 0.003, 0.50)))
     _button(choices, "Sky View 1", func(): _landmark_pin("Sky View 1", "264.2 m", Vector3(-1.33, 264.2 * 0.003, -0.42)))
-    _button(choices, "Quick challenge", func(): _quiz("How tall is Burj Khalifa?", ["302.2 m","264.2 m","828 m"], "828 m"))
 
 func _landmark_pin(name: String, height: String, point: Vector3) -> void:
     selected_marker = point
@@ -987,7 +968,6 @@ func _show_terrain(_wide: bool) -> void:
         "Measured terrain, generalized and exaggerated • Not a climbing route",
         Vector3(0, 0.36, 0), 0.18, 0.92, 5.45)
     _peak_buttons(_load_relief(holder, "region", true), true)
-    _button(choices, "Quick challenge", func(): _quiz("Which summit is highest?", ["Lhotse","Everest","Cho Oyu"], "Everest"))
     _select_peak("Everest", true, false)
 
 func _show_everest() -> void:
@@ -1003,7 +983,6 @@ func _show_everest() -> void:
     _button(choices, "Tibet route", func(): _everest_route("north"))
     _button(choices, "Both routes", func(): _everest_route(""))
     _button(choices, "Base to summit", _base_to_summit)
-    _button(choices, "Quick challenge", func(): _quiz("Which summit is highest?", ["Lhotse","Everest","Cho Oyu"], "Everest"))
 
 func _everest_route(side: String) -> void:
     var detail := active_scene_root.get_child(0) as everest_detail
@@ -1272,29 +1251,6 @@ func _place(place: Dictionary) -> void:
     else:
         tour = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
         tour.tween_method(_set_map, map_camera, destination, 0.8)
-
-func _quiz(question: String, answers: Array[String], correct: String) -> void:
-    _clear()
-    status.text = question
-    quiz_first = true
-    for answer: String in answers:
-        _button(choices, answer, func():
-            if not quiz_first: return
-            quiz_first = false
-            status.text = "Correct: " + correct if answer == correct else "The answer is " + correct
-        )
-    var field := mode
-    var previous_subject := subject
-    var previous_orbit := orbit
-    var previous_tilt := tilt
-    var previous_radius := radius
-    _button(choices, "Back to field", func():
-        _show_field(field)
-        subject = previous_subject
-        orbit = previous_orbit
-        tilt = previous_tilt
-        radius = previous_radius
-        _update_camera())
 
 func _qa() -> void:
     assert(_embedded_destination(PackedStringArray(["--expedition","hagia"])) == "hagia")

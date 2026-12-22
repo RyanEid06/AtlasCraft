@@ -2,21 +2,23 @@
 
 > For agentic workers: use executing-plans to implement each checked task in order with exact Android proof.
 
+**Rules:** [Study-screen rules](STUDY_UI_RULES.md) are mandatory for new and existing surfaces.
+
 **Goal:** Apply the approved Niagara study experience throughout AtlasCraft without replacing existing learning, map, or Godot routes.
 
 **Architecture:** Share the location-detail scaffold and compact facts/links, then reuse lifecycle-aware study credit on dedicated lesson routes. Keep the navigation and themes owned by the existing rooms. Record only facts actually presented; existing study IDs, progress and level practice remain the source of truth.
 
 **Tech Stack:** Native Kotlin/Compose, existing Navigation, lifecycle-aware coroutines, Room, JVM and offline Android instrumentation.
 
-**Spec:** Joseph approved the real map-first Niagara screens. Use the existing themed place title, then the focused map, then Explore area on the left when it exists and Facts on the right. No local-map +/-/reset controls. Real facts in short bullets with one clear optional Internet source. Manual Mark studied is for deliberate single-item search only; a guided study visit records after five seconds of eligible foreground reading without navigating away. The trail/readout (such as 0/17), subjects, offline maps and existing 3D content are not redesigned.
+**Spec:** Joseph approved the real map-first Niagara screens. Use the existing themed place title, then the focused map or photo, then the applicable 3D or Explore places button on the left and Facts on the right. No local-map +/-/reset controls. Real facts in short bullets with one clear optional Internet source. Manual Mark studied is for deliberate single-item search only; a guided study visit records after five seconds of eligible foreground reading without navigating away. The trail/readout (such as 0/17), subjects, offline maps and existing 3D content are not redesigned.
 
 ## Constraints and checks
 
-- Preserve all routes and stable item IDs. Move variant map/field/photograph controls into a discoverable Map options entry without removing their destinations.
+- Preserve all routes and stable item IDs. Only show Similar shots within Facts when a real alternate map, photo, or section is available. Keep their existing destinations; do not show generic Map options.
 - No automatic credit for reference-only, search, replay, practice, placeholder or background screens. Preserve completed credit on restart; do not change quiz scoring, question-selection policy or level-unlock requirements.
 - Preserve required data credits in the map/source path. Populate fact bullets from pinned catalog/curated evidence, never guess missing metrics.
 - Preserve safe screen insets, readable action labels and accessible controls on compact or large-text layouts.
-- Tests on the dedicated offline emulator only. Keep original Godot PCK unchanged. Signed ARM64, final CI and release are separate gated tasks, with a 300 MB ceiling.
+- Tests on the dedicated offline emulator only. Keep original Godot scene assets and behavior unchanged. The approved removal of Quick challenge is the only change to the pack; per-entry comparison confirms only Main.gdc differs. Signed ARM64, final CI and release are separate gated tasks, with a 300 MB ceiling.
 
 ## 1. Shared location details, Mountains first
 
@@ -37,4 +39,4 @@
 ## 3. Release review
 
 - [ ] Capture the compact layout, Android offline regressions, and real 3D entry/orbit/return on a representative unchanged scene. Document physical-only or retention checks still open.
-- [ ] Recheck sourced 2D gaps and data rights before any release. Build/verify the exact signed ARM64, then authorized GitHub CI and package delivery separately.
+- [ ] Apply the [v2 2D coverage and quality gate](V2_2D_AUDIT.md) and confirm data rights before public release. Build/verify the exact signed ARM64, then authorized GitHub CI and package delivery separately.

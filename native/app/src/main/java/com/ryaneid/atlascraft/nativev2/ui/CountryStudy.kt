@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -195,19 +192,18 @@ internal fun CountryStudy(
                     OutlinedButton(onClick = { position = -1; persist() },
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop study round") }
                 }
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        CountryFlag(current.code, Modifier.size(38.dp, 27.dp), null)
-                        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                            Text(current.name, style = MaterialTheme.typography.titleLarge)
-                            Text(current.capital, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
+                StudyIdentityHeader(
+                    title = current.name,
+                    subtitle = current.capital,
+                    titleModifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    leading = { CountryFlag(current.code, Modifier.size(38.dp, 27.dp), null) },
+                )
             }
         }
-        if (current != null) countryStudyMap()
+        if (current != null) {
+            item { StudyPreviewDivider() }
+            countryStudyMap()
+        }
         if (current != null && currentSkill != null) item {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically) {

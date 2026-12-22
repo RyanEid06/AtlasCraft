@@ -170,6 +170,7 @@ internal fun PracticeSetup(
     val optionsAnchor = remember { BringIntoViewRequester() }
     var showSaveSet by rememberSaveable { mutableStateOf(false) }
     var showItemMap by rememberSaveable { mutableStateOf(false) }
+    var showItemPicker by rememberSaveable { mutableStateOf(false) }
     var showStarterSets by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<SavedPracticeSet?>(null) }
     var historySetId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -457,10 +458,63 @@ internal fun PracticeSetup(
                         revealOptions = false
                     }
                 }
+                OutlinedButton(
+                    onClick = { showItemPicker = true },
+                    modifier = Modifier.bringIntoViewRequester(optionsAnchor),
+                ) { Text("Choose items") }
+                Text(if (codes.isEmpty()) "Dynamic set · all eligible items" else "Fixed items · ${codes.size} selected")
+                if (showItemPicker) {
+                    val entries = remember(countries, shownFeatures, mode, extras, physical, countryMode, needsRoomBank) {
+                        (if (countryMode) countries.map { it.code to it.name } else emptyList()) +
+                            (if (physical) practiceFeatureChoices(shownFeatures, extras + mode, needsRoomBank)
+                                .map { it.id to it.name } else emptyList())
+                    }
+                    val matches = remember(entries, itemQuery, codes) {
+                        val term = normalize(itemQuery)
+                        entries.filter { it.first in codes } +
+                            if (term.isBlank()) emptyList() else entries.asSequence()
+                                .filter { (id, label) -> id !in codes && (normalize(label).contains(term) || normalize(id) == term) }
+                                .take(8).toList()
+                    }
+                    AlertDialog(
+                        onDismissRequest = { showItemPicker = false },
+                        title = { Text("Choose items") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = itemQuery,
+                                    onValueChange = { itemQuery = it.take(80) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Search items to include") },
+                                    singleLine = true,
+                                )
+                                if (itemQuery.isBlank() && matches.isEmpty()) {
+                                    Text("Search by name to choose what this round can ask.",
+                                        style = MaterialTheme.typography.bodySmall)
+                                } else if (itemQuery.isNotBlank() && entries.isNotEmpty() &&
+                                    matches.none { it.first !in codes }) {
+                                    Text("No more matching items in this mode.", style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (matches.isNotEmpty()) {
+                                    LazyColumn(Modifier.fillMaxWidth().heightIn(max = 168.dp)) {
+                                        items(matches, key = { it.first }) { (id, label) ->
+                                            FilterChip(
+                                                selected = id in codes,
+                                                onClick = { toggleFixedItem(id) },
+                                                label = { Text(label) },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showItemPicker = false }) { Text("Done") } },
+                    )
+                }
                 val extraChoices = if (mode in standaloneModes) emptyList()
                     else (lockedModes ?: ordinaryModes).filter { it != mode && it !in standaloneModes }
                 if (extraChoices.isNotEmpty()) {
-                    Column(Modifier.bringIntoViewRequester(optionsAnchor)) {
+                    Column {
                         Text("Additional modes", style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             extraChoices.forEach { item ->
@@ -478,7 +532,7 @@ internal fun PracticeSetup(
                     }
                     if (showItemMap) {
                         LaunchedEffect(Unit) { loadMap() }
-                        Text("Tap a country to add or remove it. You can also search by name below.")
+                        Text("Tap a country to add or remove it. Use Choose items to search by name.")
                         val geometry = geography.geometry
                         if (geometry != null) {
                             QuizMap(
@@ -490,30 +544,6 @@ internal fun PracticeSetup(
                         } else {
                             Text("Opening the map.")
                         }
-                    }
-                }
-                OutlinedTextField(
-                    itemQuery, { itemQuery = it }, Modifier.fillMaxWidth()
-                        .then(if (extraChoices.isEmpty()) Modifier.bringIntoViewRequester(optionsAnchor) else Modifier),
-                    label = { Text("Search items to include") }, singleLine = true,
-                )
-                val entries = remember(countries, shownFeatures, mode, extras, physical, countryMode, needsRoomBank) {
-                    (if (countryMode) countries.map { it.code to it.name } else emptyList()) +
-                        (if (physical) practiceFeatureChoices(shownFeatures, extras + mode, needsRoomBank)
-                            .map { it.id to it.name } else emptyList())
-                }
-                val matches = remember(entries, itemQuery, codes) {
-                    val term = normalize(itemQuery)
-                    entries.filter { it.first in codes } +
-                        if (term.isBlank()) emptyList() else entries.asSequence()
-                            .filter { (id, label) -> id !in codes && (normalize(label).contains(term) || normalize(id) == term) }
-                            .take(8).toList()
-                }
-                Text(if (codes.isEmpty()) "Dynamic set · all eligible items" else "Fixed items · ${codes.size} selected")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    matches.forEach { (id, label) ->
-                        FilterChip(id in codes, onClick = { toggleFixedItem(id) },
-                            label = { Text(label) })
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -589,8 +619,11 @@ internal fun PracticeSetup(
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(set.name, style = MaterialTheme.typography.titleLarge)
                 Text((listOf(setMode) + setConfig.additionalModes).joinToString(" · ") { it.title })
-                if (setScopes.isEmpty()) Text("World")
-                else Text(setScopes.joinToString(" · ") { it.substringAfter(':').substringAfterLast('|') })
+                if (setScopes.isEmpty()) {
+                    Text("World")
+                } else {
+                    Text(setScopes.joinToString(" · ") { it.substringAfter(':').substringAfterLast('|') })
+                }
                 if (setConfig.countryCodes.isNotEmpty()) {
                     Text("${setConfig.countryCodes.size} fixed items")
                 }

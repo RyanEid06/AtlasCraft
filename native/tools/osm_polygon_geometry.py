@@ -11,6 +11,14 @@ def read_relation(raw, relation_id, version):
     assert relation["version"] == version and relation["tags"]["type"] in ("multipolygon","boundary")
     return relation,elements
 
+def closed_way_outline(raw, way_id, version):
+    elements = json.loads(raw)["elements"]
+    way = next(e for e in elements if e["type"] == "way" and e["id"] == way_id)
+    assert way["version"] == version and len(way["nodes"]) >= 4 and way["nodes"][0] == way["nodes"][-1]
+    # A closed way is a single outer member; use the same validation as a relation.
+    boundary = polygon_from_members({"id": way_id, "members": [{"type": "way", "ref": way_id, "role": "outer"}]}, elements)
+    return way, boundary
+
 def polygon_from_members(relation, elements, clip=None):
     nodes={e["id"]:(e["lon"],e["lat"]) for e in elements if e["type"]=="node"}
     ways={e["id"]:e["nodes"] for e in elements if e["type"]=="way"}

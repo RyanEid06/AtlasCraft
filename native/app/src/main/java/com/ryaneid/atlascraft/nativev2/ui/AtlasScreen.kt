@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -149,6 +150,7 @@ private fun geographyRoute(category: String, region: String = "") =
     "geography?category=" + Uri.encode(category) + "&region=" + Uri.encode(region)
 
 private const val COUNTRY_VISIT = "country.profile.visit"
+private const val FOCUSED_RETURN_LABEL = "focused.study.return.label"
 
 private fun NavHostController.openCountryProfile(code: String, visit: GeographyVisit) {
     // Keep the historic route ID so saved back stacks remain readable on upgrade.
@@ -381,35 +383,38 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         else -> Destination.entries.firstOrNull { it.name == route }?.label
                             ?.takeUnless { route == Destination.Home.name } ?: "AtlasCraft"
                     }
-                    Row(
-                        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()
-                            .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (route != null && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
-                                showPlaying)) {
-                            TextButton(onClick = { nav.popBackStack() },
-                                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
-                                Text("‹", style = MaterialTheme.typography.titleLarge)
+                    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+                        Row(
+                            Modifier.fillMaxWidth().statusBarsPadding()
+                                .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (route != null && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
+                                    showPlaying)) {
+                                TextButton(onClick = { nav.popBackStack() },
+                                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
+                                    Text("‹", style = MaterialTheme.typography.titleLarge)
+                                }
+                            }
+                            if (widgetAnimation != 0) WidgetArrival(widgetAnimation) { widgetAnimation = 0 }
+                            else if (route == Destination.Home.name) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(28.dp))
+                            Text(title, Modifier.weight(1f).padding(vertical = 8.dp),
+                                style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                            if (route == ATLAS_REFERENCE && mapActionInTopBar && map.geometry != null) {
+                                TextButton(onClick = { nav.navigate("atlas-map") },
+                                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Full screen") }
+                            }
+                            if (fullMap && mapActionInTopBar) {
+                                TextButton(onClick = { nav.popBackStack() },
+                                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Exit full screen") }
+                            }
+                            if (showNavigation && route != "Profile") TextButton(onClick = { nav.navigate("Profile") },
+                                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Preferences" }) {
+                                Text("⚙", style = MaterialTheme.typography.titleLarge)
                             }
                         }
-                        if (widgetAnimation != 0) WidgetArrival(widgetAnimation) { widgetAnimation = 0 }
-                        else if (route == Destination.Home.name) Image(painterResource(R.drawable.ic_atlas), null, Modifier.size(28.dp))
-                        Text(title, Modifier.weight(1f).padding(vertical = 8.dp),
-                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
-                        if (route == ATLAS_REFERENCE && mapActionInTopBar && map.geometry != null) {
-                            TextButton(onClick = { nav.navigate("atlas-map") },
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text("Full screen") }
-                        }
-                        if (fullMap && mapActionInTopBar) {
-                            TextButton(onClick = { nav.popBackStack() },
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text("Exit full screen") }
-                        }
-                        if (showNavigation && route != "Profile") TextButton(onClick = { nav.navigate("Profile") },
-                            modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Preferences" }) {
-                            Text("⚙", style = MaterialTheme.typography.titleLarge)
-                        }
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 },
                 containerColor = MaterialTheme.colorScheme.background,
@@ -972,7 +977,11 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val page = StudyPage.entries.firstOrNull { it.name == learningEntry.arguments?.getString("page") } ?: StudyPage.MAP
                             val studyRows by practice.insights.collectAsStateWithLifecycle(initialValue = null)
                             LearningStudio(page, catalog.countries, studyRows, skillProgress, exposed, reviewDay, map,
-                                studied = studied.orEmpty().toSet(), markStudied = model::markStudied,
+                                studied = studied.orEmpty().toSet(),
+                                openGuidedStudy = { facts ->
+                                    nav.navigate("focused-study/" + Uri.encode(facts.joinToString("|"))) { launchSingleTop = true }
+                                    nav.currentBackStackEntry?.savedStateHandle?.set(FOCUSED_RETURN_LABEL, "Return to learning path")
+                                },
                                 canStart = catalog.countries.isNotEmpty() && !practiceBusy && run?.done != false,
                                 back = { nav.popBackStack() },
                                 switch = { next -> nav.navigate("learning/${next.name}") {
@@ -1050,11 +1059,13 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val ids = destination.arguments?.getString("facts").orEmpty().split('|').filter(String::isNotBlank)
                             val originDay = destination.arguments?.getLong("day") ?: -1L
                             val resumeId = destination.arguments?.getString("round")
+                            val returnLabel by destination.savedStateHandle.getStateFlow(FOCUSED_RETURN_LABEL, "").collectAsStateWithLifecycle()
                             val body: @Composable () -> Unit = {
                             FocusedStudyScreen(ids, catalog.countries, geography.data, map, studied,
                                 when {
                                     resumeId != null -> "Return to saved round"
                                     originDay >= 0 -> "Return to Daily Puzzle"
+                                    returnLabel.isNotBlank() -> returnLabel
                                     else -> "Return to setup"
                                 },
                                 model::loadGeography, model::loadMap, model::markStudied) {
@@ -1067,6 +1078,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                             val setup = nav.previousBackStackEntry?.destination?.route
                             val theme = when (setup) {
+                                "learning/{page}" -> countryRoomSpec
                                 MOUNTAIN_SETUP -> mountainRoomSpec
                                 COUNTRY_SETUP -> countryRoomSpec
                                 FACT_SETUP -> worldFactRoom
@@ -1131,8 +1143,8 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             ChallengeSurface {
                                 DailyScreen(
                                     kind, assignment, catalog.countries, map, model::loadMap,
-                                    run, practiceBusy, dailyMessage, geography.data?.features.orEmpty(), model::loadGeography,
-                                    practice::advanceDaily,
+                                    run, practiceBusy, dailyMessage, geography.data?.features.orEmpty(), model::loadGeography, studied,
+                                    model::markStudied, practice::advanceDaily,
                                     start = startToday,
                                     resume = { sessionId -> resumeToday(sessionId, false, showPractice) },
                                     shelve = practice::shelve,

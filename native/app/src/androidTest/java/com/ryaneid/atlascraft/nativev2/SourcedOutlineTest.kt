@@ -151,6 +151,10 @@ class SourcedOutlineTest {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
         val features = app.geography.load().features.distinctBy { it.id }
         assertTrue(features.isNotEmpty())
+        val generateLedger = InstrumentationRegistry.getArguments().getString("atlasCoverageInventory") == "true"
+        val ledger = if (generateLedger) StringBuilder(
+            "id\tcategory\tname\treferenceOnly\tworldSegments\tpacificSegments\tlocalSegments\ttriage\tsource\n"
+        ) else null
         for ((category, rows) in features.groupBy { it.category }.toSortedMap()) {
             val both = rows.count { feature -> feature.maps.size == 2 && feature.maps.all { it.path.isNotBlank() } }
             val local = rows.count { feature ->
@@ -163,6 +167,84 @@ class SourcedOutlineTest {
             Log.i("AtlasCoverage", "category=$category total=${rows.size} both=$both oneChart=$oneChart " +
                 "fieldOnly=$local pointOnly=$points referenceOnly=${rows.count { it.catalogOnly }}")
             assertTrue("Every runtime row belongs to one coverage class", oneChart >= 0)
+            if (ledger == null) continue
+            for (feature in rows.sortedBy { it.id }) {
+                val worldPath = feature.maps.getOrNull(0)?.path.orEmpty()
+                val world = worldPath.count { it == 'L' }
+                val pacificPath = feature.maps.getOrNull(1)?.path.orEmpty()
+                val pacific = pacificPath.count { it == 'L' }
+                val field = feature.fieldSection?.maps?.maxOfOrNull { map -> map.path.count { it == 'L' } } ?: 0
+                // Conservative review flags, not a claim about visual quality or required vertex counts.
+                val coarseThreshold = if (category in setOf("Rivers", "Straits and channels")) 8 else 12
+                val hasField = feature.fieldSection?.maps?.any { it.path.isNotBlank() } == true
+                val triage = when {
+                    worldPath.isBlank() && pacificPath.isBlank() && !hasField -> "missing-place-geometry"
+                    worldPath.isBlank() && pacificPath.isBlank() -> "local-only-review"
+                    worldPath.isBlank() || pacificPath.isBlank() -> "one-chart-review"
+                    feature.sourcedOutline != null -> "sourced-outline-visual-review"
+                    minOf(world, pacific) < coarseThreshold ->
+                        "possible-coarse-outline-review"
+                    else -> "existing-outline-visual-review"
+                }
+                ledger.append(listOf(feature.id, category, feature.name, feature.catalogOnly, world, pacific,
+                    field, triage, feature.sourcedOutline?.source ?: feature.coordinateSource.orEmpty())
+                    .joinToString("\t") { it.toString().replace(Regex("[\t\r\n]"), " ") }).append('\n')
+            }
+        }
+        if (ledger != null) {
+            assumeTrueQa(app)
+            java.io.File(app.cacheDir, "atlas-2d-coverage.tsv").writeText(ledger.toString(), Charsets.UTF_8)
+        }
+    }
+
+    private fun assumeTrueQa(app: AtlasApplication) {
+        org.junit.Assume.assumeTrue(app.packageName.endsWith(".releaseqa"))
+    }
+
+    @Test fun baalbekVisitsShareTheMappedSanctuaryAndKeepTheirOriginalRoutes() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val place = atlas.getValue("place-baalbek")
+        val heritage = atlas.getValue("heritage-294")
+        val original = JSONArray(app.assets.open("places-to-visit.json").bufferedReader().use { it.readText() })
+        val pin = (0 until original.length()).map(original::getJSONObject)
+            .single { it.optString("focus") == "baalbek" }.getJSONArray("maps")
+        assertEquals(place.maps.map { it.path }, heritage.maps.map { it.path })
+        assertEquals("Mapped sanctuary outline", place.sourcedOutline?.label)
+        assertEquals("https://whc.unesco.org/en/list/294/maps/", place.sourcedOutline?.referenceSource)
+        assertTrue(place.sourcedOutline?.note.orEmpty().contains("Mercury"))
+        assertTrue(place.sourcedOutline?.note.orEmpty().contains("Not the official UNESCO boundary"))
+        for (feature in listOf(place, heritage)) {
+            assertEquals(2, feature.maps.size)
+            assertTrue(feature.maps.all {
+                it.requiresOsmAttribution && it.sourcedProtectedArea && it.path.count { c -> c == 'Z' } == 1 &&
+                    it.path.count { c -> c == 'L' } >= 45
+            })
+        }
+        place.maps.forEachIndexed { index, map ->
+            assertEquals(pin.getJSONArray(index).getDouble(0).toFloat(), map.anchor.x)
+            assertEquals(pin.getJSONArray(index).getDouble(1).toFloat(), map.anchor.y)
+        }
+    }
+
+    @Test fun machuPicchuCitadelKeepsItsPinAndIsNotTheWiderHistoricSanctuary() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val citadel = atlas.getValue("wonder-machu-picchu")
+        val sanctuary = atlas.getValue("heritage-274")
+        val raw = JSONArray(app.assets.open("wonders.json").bufferedReader().use { it.readText() })
+        val original = (0 until raw.length()).map(raw::getJSONObject)
+            .single { it.getString("id") == citadel.id }.getJSONArray("maps")
+        assertEquals("Mapped citadel outline", citadel.sourcedOutline?.label)
+        assertEquals("https://whc.unesco.org/en/list/274/maps/", citadel.sourcedOutline?.referenceSource)
+        assertEquals(2, citadel.maps.size)
+        assertNotEquals(citadel.maps.map { it.path }, sanctuary.maps.map { it.path })
+        citadel.maps.forEachIndexed { index, map ->
+            val pin = original.getJSONArray(index)
+            assertEquals(pin.getDouble(0).toFloat(), map.anchor.x)
+            assertEquals(pin.getDouble(1).toFloat(), map.anchor.y)
+            assertTrue(map.requiresOsmAttribution && map.sourcedArchaeologicalSite &&
+                map.path.count { it == 'Z' } == 1 && map.path.count { it == 'L' } >= 95)
         }
     }
 

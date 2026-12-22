@@ -7,6 +7,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MapRenderDetailTest {
+    @Test fun visibleCountrySelectionDoesNotNeedAnExtraRing() {
+        assertFalse(drawsCountryHintRing(correctAnswer = false, visibleMinorAxisDp = 42f))
+        assertFalse(drawsCountryHintRing(correctAnswer = false, visibleMinorAxisDp = 12f))
+        assertTrue(drawsCountryHintRing(correctAnswer = false, visibleMinorAxisDp = 4f))
+        assertTrue(drawsCountryHintRing(correctAnswer = false, visibleMinorAxisDp = null))
+        assertTrue(drawsCountryHintRing(correctAnswer = true, visibleMinorAxisDp = 42f))
+    }
+
     @Test fun mappedStudyTrailIsOnlyShownInItsFocusedField() {
         val shape = GeographyShape(MapPoint(1f,1f), MapFrame(0f,0f,2f,2f), "M0,0L1,1",
             sectionIsFrame = true, studyPoint = MapPoint(1f,1f), localTrailPath = "M0,1L1,1M1.1,1L2,1")

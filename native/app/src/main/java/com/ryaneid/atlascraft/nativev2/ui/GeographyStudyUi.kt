@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -24,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,6 +64,53 @@ internal fun visibleGeographySkills(
     if (feature.elevationM != null && (showsFacts || showsRankedHeight)) add(prefix + "elevation")
     if (showsFacts && feature.lengthKm != null) add(prefix + "length")
     if (showsFacts && feature.mappedAreaKm2 != null) add(prefix + "mappedArea")
+}
+
+@Composable
+internal fun StudyIdentityHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    eyebrow: String? = null,
+    subtitle: String? = null,
+    footer: String? = null,
+    titleModifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().padding(
+        horizontal = if (eyebrow == null) 4.dp else 6.dp,
+        vertical = if (eyebrow == null) 4.dp else 8.dp,
+    ),
+        verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            leading?.invoke()
+            eyebrow?.let {
+                Text(it, Modifier.weight(0.85f), color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.titleMedium)
+            }
+            Column(Modifier.weight(1f), horizontalAlignment = if (eyebrow == null) Alignment.Start else Alignment.End) {
+                Text(title, titleModifier.semantics { heading() }, color = colors.onSurface,
+                    textAlign = if (eyebrow == null) TextAlign.Start else TextAlign.End,
+                    style = if (eyebrow == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+                subtitle?.takeIf(String::isNotBlank)?.let {
+                    Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            trailing?.invoke()
+        }
+        footer?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
+    }
+}
+
+@Composable
+internal fun StudyPreviewDivider() {
+    HorizontalDivider(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
+        thickness = 1.dp,
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
 }
 
 @Composable
@@ -103,8 +154,8 @@ private fun geographyFactsContent(feature: GeographyFeature, format: NumberForma
         }
         feature.collection?.takeIf(String::isNotBlank)?.let { add("Collection: " + it) }
     }.distinct()
-    val link = listOfNotNull(feature.knownElevationSource?.url, feature.source,
-        feature.sourcedOutline?.referenceSource, feature.coordinateSource, feature.fieldSection?.source,
+    val link = listOfNotNull(feature.knownElevationSource?.url, feature.sourcedOutline?.referenceSource,
+        feature.source, feature.coordinateSource, feature.fieldSection?.source,
         feature.sourcedOutline?.source).firstOrNull { it.startsWith("https://") }
     return GeographyFactsContent(facts, if (link == null) null else "Open source (internet) ↗", link)
 }

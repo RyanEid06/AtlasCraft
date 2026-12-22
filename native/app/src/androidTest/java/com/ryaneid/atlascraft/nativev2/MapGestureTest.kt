@@ -181,6 +181,7 @@ class MapGestureTest {
             click(awaitNode("Lebanon", excludeEditable = true))
             awaitNode("Beirut", excludeEditable = true)
             val map = Rect().also(awaitNode("World country map")::getBoundsInScreen)
+            assertTrue("Country name remains a screen reader heading", awaitNode("Lebanon", excludeEditable = true).isHeading)
             val explore = Rect().also(awaitNode("Explore places")::getBoundsInScreen)
             val facts = Rect().also(awaitNode("Facts")::getBoundsInScreen)
             assertTrue("Country actions belong below the map", minOf(explore.top, facts.top) >= map.bottom)
@@ -189,6 +190,7 @@ class MapGestureTest {
             assertNull(automation.rootInActiveWindow?.find("Fit map to region"))
             click(awaitNode("Facts"))
             awaitNode("Key facts")
+            awaitNode("World Bank \u2197")
             val mapReturn = generateSequence(awaitNode("Map")) { it.parent }.first { it.isClickable }
             val mapReturnBounds = Rect().also(mapReturn::getBoundsInScreen)
             val density = instrumentation.targetContext.resources.displayMetrics.density

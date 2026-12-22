@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
-export function protectedAreaWonderAliases() {
-  const file = new URL('../sources/heritage-boundaries/wonder-aliases.json', import.meta.url)
+export function protectedAreaAliases() {
+  const file = new URL('../sources/heritage-boundaries/geometry-aliases.json', import.meta.url)
   const aliases = new Map(Object.entries(JSON.parse(readFileSync(file))))
   const ids = []
   for(const [id, values] of aliases) {
     assert(/^heritage-[0-9]+$/.test(id) && Array.isArray(values) && values.length)
-    assert(values.every(value=>/^wonder-[a-z0-9-]+$/.test(value)))
+    assert(values.every(value=>/^(?:wonder|place)-[a-z0-9-]+$/.test(value)))
     ids.push(...values)
   }
   assert.equal(ids.length,new Set(ids).size)

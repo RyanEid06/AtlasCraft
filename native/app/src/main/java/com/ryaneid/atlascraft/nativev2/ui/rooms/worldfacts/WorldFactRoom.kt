@@ -41,6 +41,7 @@ import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.domain.StudyRegion
 import com.ryaneid.atlascraft.nativev2.ui.ForegroundStudyCredit
+import com.ryaneid.atlascraft.nativev2.ui.StudyIdentityHeader
 import com.ryaneid.atlascraft.nativev2.ui.studyViewport
 import com.ryaneid.atlascraft.nativev2.ui.rooms.StudyRegionControls
 import com.ryaneid.atlascraft.nativev2.ui.rooms.PracticeRoomSpec
@@ -158,10 +159,9 @@ internal fun WorldFactLearning(
                     val recorded = known?.contains(key) == true
                     ForegroundStudyCredit(key, !intentionalLookup && !chooserObscures && !recorded &&
                         known != null && value != null && valueVisible) { study(setOf(key)) }
+                    StudyIdentityHeader(title = selected.name, subtitle = measure.label)
                     Card {
-                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(selected.name, style = MaterialTheme.typography.titleLarge)
-                            Text(measure.label, style = MaterialTheme.typography.labelLarge)
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (value == null) Text("No value in this snapshot.")
                             else {
                                 Text(formatter.format(value), Modifier.studyViewport(0.8f) { valueVisible = it },

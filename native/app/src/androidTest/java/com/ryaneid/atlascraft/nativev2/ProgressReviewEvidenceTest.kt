@@ -6,14 +6,19 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ryaneid.atlascraft.nativev2.data.BackupPreview
+import com.ryaneid.atlascraft.nativev2.data.DailyAssignment
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.data.SkillProgress
+import com.ryaneid.atlascraft.nativev2.domain.ActivityTime
+import com.ryaneid.atlascraft.nativev2.domain.DailyKind
 import com.ryaneid.atlascraft.nativev2.domain.PracticeQuestion
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.RecallState
 import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.ui.freezeQuestions
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.flow.first
@@ -160,6 +165,90 @@ class ProgressReviewEvidenceTest {
             activity?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
             runBlocking { assertTrue(app.backup.restore(app.backup.preview(backup.inputStream()))) }
         }
+    }
+
+    @Test fun dailyLessonCreditsDwellWithoutAdvancingOrAwardingAQuiz() {
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        assumeTrue(app.packageName.endsWith(".releaseqa"))
+        val original = runBlocking {
+            ByteArrayOutputStream().use { out ->
+                app.backup.export(out)
+                app.backup.preview(out.toByteArray().inputStream())
+            }
+        }
+        val country = app.catalog.load().first { it.code == "TV" }
+        val skill = "country.TV.capital"
+        val day = runBlocking { maxOf(ActivityTime.now().day, app.practice.latestActivityDay() ?: Long.MIN_VALUE) }
+        val kind = DailyKind.LESSON
+        val snapshot = JSONArray().put(JSONObject()
+            .put("code", country.code).put("name", country.name).put("capital", country.capital)
+            .put("continent", country.continent).put("subregion", country.subregion).put("skills", JSONArray(listOf(skill))))
+        val frozen = freezeQuestions(listOf(PracticeQuestion(PracticeMode.TYPE_ALL_CAPITALS, country,
+            "Name a capital of Tuvalu.", emptyList(), country.capital, country.capital, skillId = skill)))
+        val fixture = DailyAssignment(day, kind, ActivityTime.now().zone, 1, snapshot.toString(), frozen)
+        var activity: android.app.Activity? = null
+        try {
+            val clean = BackupPreview(original.profile, original.roundCount, original.setCount, original.exportedAt,
+                original.schema, original.formatVersion, original.attempts, original.tables.mapValues { (table, rows) ->
+                    if (table in setOf("skill_introduction", "skill_progress"))
+                        rows.filterNot { it.getAsString("skillId") == skill } else rows
+                })
+            runBlocking {
+                assertTrue(app.backup.restore(clean))
+                app.practice.resumable()?.let { app.practice.update(it.copy(shelved = true)) }
+                if (app.practice.assignment(day, kind) == null) app.practice.createAssignment(fixture)
+                else app.practice.updateAssignment(fixture)
+            }
+            activity = instrumentation.startActivitySync(Intent(app, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            click("Daily challenge")
+            await { it == country.name }
+            val label = reveal("Ready to recall")
+            val button = generateSequence(label) { it.parent }.firstOrNull {
+                it.className?.toString() == "android.widget.Button" || it.isClickable
+            } ?: label
+            assertTrue("Daily lesson cannot advance before the fact is studied", !button.isEnabled)
+            await { it == "Study saved." }
+            assertTrue(runBlocking { skill in app.learning.introductions().first() })
+            runBlocking {
+                val saved = requireNotNull(app.practice.assignment(day, kind))
+                assertEquals(0, saved.guidedCount)
+                assertEquals(null, saved.sessionId)
+                assertEquals(null, saved.endedAt)
+            }
+            reveal("Save for later")
+            click("Save for later")
+            await { it == "Learn countries" }
+            click("Daily challenge")
+            await { it == country.name }
+            reveal("Ready to recall")
+            click("Ready to recall")
+            await { it == "Start recall" }
+            runBlocking {
+                val saved = requireNotNull(app.practice.assignment(day, kind))
+                assertEquals(1, saved.guidedCount)
+                assertEquals(frozen, saved.questions)
+                assertEquals(null, saved.sessionId)
+            }
+        } finally {
+            activity?.let { screen -> instrumentation.runOnMainSync { screen.finish() } }
+            runBlocking { assertTrue(app.backup.restore(original)) }
+        }
+    }
+
+    private fun reveal(label: String): AccessibilityNodeInfo {
+        fun scroller(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (node == null || !node.isVisibleToUser) return null
+            if (node.isScrollable) return node
+            for (i in 0 until node.childCount) scroller(node.getChild(i))?.let { return it }
+            return null
+        }
+        repeat(10) {
+            visibleLabel(label)?.let { return it }
+            scroller(automation.rootInActiveWindow)?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            SystemClock.sleep(300)
+        }
+        return await { it == label }
     }
 
     private fun click(label: String) {

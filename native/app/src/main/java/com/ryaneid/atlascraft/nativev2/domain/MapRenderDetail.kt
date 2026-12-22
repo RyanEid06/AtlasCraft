@@ -46,3 +46,7 @@ internal fun simplifiedRenderRing(ring: List<MapPoint>, tolerance: Float): List<
     if (count < 3 || count >= size) return ring
     return buildList(count) { retain.forEachIndexed { index, keep -> if (keep) add(ring[index]) } }
 }
+
+/** A readable selected polygon is enough; quiz feedback and tiny places can still use the ring. */
+internal fun drawsCountryHintRing(correctAnswer: Boolean, visibleMinorAxisDp: Float?): Boolean =
+    correctAnswer || visibleMinorAxisDp == null || !visibleMinorAxisDp.isFinite() || visibleMinorAxisDp < 12f
