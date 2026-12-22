@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -25,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,6 +81,7 @@ internal fun CountryStudy(
     var continent by rememberSaveable { mutableStateOf(preferences.getString("continent", "").orEmpty()) }
     var subregion by rememberSaveable { mutableStateOf(preferences.getString("subregion", "").orEmpty()) }
     var selection by rememberSaveable { mutableStateOf(preferences.getString("selection", "").orEmpty()) }
+    var intentionalLookup by rememberSaveable { mutableStateOf(preferences.getBoolean("intentionalLookup", false)) }
     var position by rememberSaveable { mutableIntStateOf(preferences.getInt("position", -1)) }
     var remainingOnly by rememberSaveable { mutableStateOf(preferences.getBoolean("remainingOnly", false)) }
     var picker by rememberSaveable { mutableStateOf<StudyPicker?>(null) }
@@ -87,7 +92,8 @@ internal fun CountryStudy(
     fun persist() {
         val before = readWidgetCountryStudyRegion(preferences)
         preferences.edit().putString("continent", continent).putString("subregion", subregion)
-            .putString("selection", selection).putInt("position", position).putBoolean("remainingOnly", remainingOnly).apply()
+            .putString("selection", selection).putInt("position", position).putBoolean("remainingOnly", remainingOnly)
+            .putBoolean("intentionalLookup", intentionalLookup).apply()
         if (before != readWidgetCountryStudyRegion(preferences)) {
             widgetScope.launch { AtlasWidget().updateAll(context.applicationContext) }
         }
@@ -117,6 +123,7 @@ internal fun CountryStudy(
         remainingOnly = unstudiedOnly
         position = nextCountryStudyPosition(locationIds, learnedLocations, from = -1, remainingOnly = remainingOnly)
         selection = ""
+        intentionalLookup = false
         persist()
     }
     fun moveNext() {
@@ -127,7 +134,6 @@ internal fun CountryStudy(
     LaunchedEffect(pending, counts) {
         val id = pending ?: return@LaunchedEffect
         if (id in counts) {
-            if (guided && current?.let(::field) == id) moveNext()
             pending = null
         } else {
             delay(3_000)
@@ -136,10 +142,43 @@ internal fun CountryStudy(
     }
     val geometry = map.geometry
     val list = rememberLazyListState()
+    val mapVisible by remember(list) { derivedStateOf {
+        val layout = list.layoutInfo
+        layout.visibleItemsInfo.firstOrNull { it.key == "country-study-map" }?.let { item ->
+            val visible = minOf(item.offset + item.size, layout.viewportEndOffset) -
+                maxOf(item.offset, layout.viewportStartOffset)
+            item.size > 0 && visible >= item.size / 2
+        } == true
+    } }
+    val currentSkill = current?.let(::field)
+    val credited = currentSkill != null && currentSkill in counts
+    ForegroundStudyCredit(currentSkill,
+        !intentionalLookup && !credited && picker == null && studied != null && geometry != null && mapVisible) {
+        currentSkill?.let { markStudied(setOf(it)) }
+    }
     // After selecting a country, bring its facts into view instead of keeping
     // the scroll position from a previous zoomed map or open picker.
     LaunchedEffect(selection, guided) {
         if (current != null) list.scrollToItem(0)
+    }
+    fun LazyListScope.countryStudyMap() {
+        item("country-study-map") {
+            if (geometry != null) {
+                QuizMap(geometry, selectedScopes, countries, MapHighlights(selection = current?.code),
+                    focusCodes = current?.let { setOf(it.code) }.orEmpty(),
+                    viewport = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.45f),
+                    keepScope = true, showZoomControls = current == null) { code ->
+                    if (!guided && code in visibleCountryCodes) {
+                        selection = code
+                        intentionalLookup = false
+                        position = -1
+                        persist()
+                    }
+                }
+            } else if (map.failed) {
+                TextButton(onClick = loadMap) { Text("Retry map") }
+            } else Text("Loading offline map.")
+        }
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), state = list,
         contentPadding = PaddingValues(vertical = 8.dp),
@@ -156,29 +195,34 @@ internal fun CountryStudy(
                     OutlinedButton(onClick = { position = -1; persist() },
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Stop study round") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CountryFlag(current.code, Modifier.size(38.dp, 27.dp), null)
-                    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Text(current.name, style = MaterialTheme.typography.titleLarge)
-                        Text(current.capital, style = MaterialTheme.typography.bodyMedium)
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        CountryFlag(current.code, Modifier.size(38.dp, 27.dp), null)
+                        Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Text(current.name, style = MaterialTheme.typography.titleLarge)
+                            Text(current.capital, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    val marked = field(current) in counts
-                    Button(enabled = pending == null && studied != null && geometry != null && (guided || !marked), onClick = {
-                        if (!marked) {
-                            val id = field(current)
-                            pending = id
-                            markStudied(setOf(id))
-                        }
-                        else if (guided) moveNext()
-                    }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text(if (pending == field(current)) "Saving" else if (guided) (if (marked) "Next country" else "Study and continue") else if (marked) "Studied" else "Mark studied")
-                    }
-                    if (guided) OutlinedButton(onClick = ::moveNext, enabled = pending == null,
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
-                else OutlinedButton(onClick = { openCountryProfile(current.code) },
-                    modifier = Modifier.heightIn(min = 48.dp)) { Text("Country profile") }
+            }
+        }
+        if (current != null) countryStudyMap()
+        if (current != null && currentSkill != null) item {
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                if (guided) {
+                    if (credited) Button(onClick = ::moveNext, modifier = Modifier.heightIn(min = 48.dp)) { Text("Next country") }
+                    else OutlinedButton(onClick = ::moveNext, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
+                } else {
+                    OutlinedButton(onClick = { openCountryProfile(current.code) },
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Country profile") }
+                    if (credited) Text("Studied", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    else if (intentionalLookup) OutlinedButton(
+                        enabled = pending == null && studied != null && geometry != null,
+                        onClick = { pending = currentSkill; markStudied(setOf(currentSkill)) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(if (pending == currentSkill) "Saving" else "Mark studied") }
                 }
             }
         }
@@ -226,17 +270,7 @@ internal fun CountryStudy(
                 }
             }
             if (current == null && !guided) item { Text("Tap a country on the map to explore it.") }
-            item {
-                if (geometry != null) {
-                    QuizMap(geometry, selectedScopes, countries,
-                        MapHighlights(selection = current?.code), viewport = Modifier.fillMaxWidth().heightIn(max = 360.dp).aspectRatio(1.45f),
-                        keepScope = true) { code ->
-                        if (!guided && code in visibleCountryCodes) { selection = code; position = -1; persist() }
-                    }
-                } else if (map.failed) {
-                    TextButton(onClick = loadMap) { Text("Retry map") }
-                } else Text("Loading offline map.")
-            }
+            if (current == null) countryStudyMap()
             if (!guided) item {
                 OutlinedButton(onClick = openRoom, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text("Practice countries")
@@ -269,6 +303,7 @@ internal fun CountryStudy(
                                 StudyPicker.SUBREGION -> { subregion = value; selection = "" }
                                 StudyPicker.COUNTRY -> selection = value
                             }
+                            intentionalLookup = kind == StudyPicker.COUNTRY && query.isNotBlank()
                             position = -1
                             remainingOnly = false
                             persist()

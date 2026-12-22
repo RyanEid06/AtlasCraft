@@ -266,45 +266,66 @@ class HybridNavigationTest {
     }
 
     @Test
-    fun homeStartsNewCountryStudyInChosenSubregion() = launched {
-        touch(revealByTouch("Learn countries"))
-        await("Learn countries")
-        // The QA profile is shared across cases and deliberately restores an
-        // unfinished custom lesson. Exit that lesson before selecting a new one.
-        automation.rootInActiveWindow?.find("Stop study round", clickable = true)?.let(::touch)
-        touch(revealByTouch("Choose continent"))
-        click(await("Europe", clickable = true))
-        click(await("Choose subregion", clickable = true))
-        click(await("Northern Europe", clickable = true))
-        reveal("10 countries", clickable = false)
+    fun homeStartsNewCountryStudyInChosenSubregion() {
         val app = instrumentation.targetContext.applicationContext as AtlasApplication
-        val northern = app.catalog.load().filter { it.continent == "Europe" && it.subregion == "Northern Europe" }
-        val progress = com.ryaneid.atlascraft.nativev2.domain.StudiedFacts(kotlinx.coroutines.runBlocking {
-            app.learning.introductions().first()
-        })
-        val unseen = northern.filter { "country.${it.code}.location" !in progress }
-        val partial = unseen.size in 1 until northern.size
-        val queue = if (partial) unseen else northern
-        val action = when {
-            partial -> "Study remaining"
-            unseen.isEmpty() -> "Study this region again"
-            else -> "Start study round"
+        assumeTrue(app.packageName.endsWith(".releaseqa"))
+        val queue = app.catalog.load().filter { it.continent == "Europe" && it.subregion == "Northern Europe" }
+        fun skill(code: String) = "country.$code.location"
+        val targetSkills = queue.map { skill(it.code) }.toSet()
+        val original = runBlocking {
+            ByteArrayOutputStream().use { buffer ->
+                app.backup.export(buffer)
+                app.backup.preview(buffer.toByteArray().inputStream())
+            }
         }
-        touch(revealByTouch(action))
-        await(queue.first().name)
-        click(await("Skip", clickable = true))
-        if (queue.size > 1) {
-            await(queue[1].name)
-            click(await("Stop study round", clickable = true))
-        } else await(action, clickable = true)
-        reveal("10 countries", clickable = false)
-        // Actual touches after the guided list returns; the accessibility
-        // node from that transition can accept an action before its dialog opens.
-        touch(revealByTouch("Choose a country"))
-        await("Search countries")
-        touch(await("Denmark", clickable = true))
-        await("Copenhagen")
-        await("Mark studied", clickable = true)
+        val clean = BackupPreview(original.profile, original.roundCount, original.setCount, original.exportedAt,
+            original.schema, original.formatVersion, original.attempts, original.tables.mapValues { (table, rows) ->
+                if (table in setOf("skill_introduction", "skill_progress"))
+                    rows.filterNot { it.getAsString("skillId") in targetSkills } else rows
+            })
+        fun has(code: String) = runBlocking { skill(code) in app.learning.introductions().first() }
+        try {
+            runBlocking { assertTrue(app.backup.restore(clean)) }
+            launched {
+                touch(revealByTouch("Learn countries"))
+                await("Learn countries")
+                automation.rootInActiveWindow?.find("Stop study round", clickable = true)?.let(::touch)
+                touch(revealByTouch("Choose continent"))
+                click(await("Europe", clickable = true))
+                click(await("Choose subregion", clickable = true))
+                click(await("Northern Europe", clickable = true))
+                reveal("10 countries", clickable = false)
+                touch(revealByTouch("Start study round"))
+                await(queue[0].name)
+                assertNull(automation.rootInActiveWindow?.find("Study and continue"))
+                assertNull(automation.rootInActiveWindow?.find("Mark studied"))
+                assertTrue(!has(queue[0].code))
+                touch(revealByTouch("Skip"))
+                await(queue[1].name)
+                assertTrue("Skipping a new country does not record it", !has(queue[0].code))
+                await("Next country", clickable = true)
+                assertTrue(has(queue[1].code))
+                await(queue[1].name) // A saved lesson stays on the same country until Next.
+                click(await("Next country", clickable = true))
+                await(queue[2].name)
+                touch(revealByTouch("Stop study round"))
+                reveal("10 countries", clickable = false)
+                touch(revealByTouch("Choose a country"))
+                val label = await("Search countries")
+                val field = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
+                    ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+                    ?: error("Missing country picker search")
+                assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, queue[0].name)
+                }))
+                touch(await(queue[0].name, clickable = true, excludeEditable = true))
+                await(queue[0].capital)
+                await("Mark studied", clickable = true)
+                assertTrue("Lookup credits only on explicit request", !has(queue[0].code))
+            }
+        } finally {
+            runBlocking { assertTrue(app.backup.restore(original)) }
+        }
     }
 
     @Test

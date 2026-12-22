@@ -27,8 +27,10 @@
 
 ## 2. Dedicated study surfaces, Countries first
 
-- [ ] Prove a new country remains unlearned after leaving before dwell, saves after eligible foreground reading, and does not auto-advance the sequence. The one-item search retains manual credit.
-- [ ] Carry the same durable credit rules to FocusedStudyScreen (including roadmap, Daily/Puzzle and paused-round entry), Flashcards and WorldFacts. Show explicit Next/review controls without another Mark button; never auto-credit an unrevealed answer.
+- [x] Prove a new country remains unlearned after skipping before dwell, saves after eligible foreground reading, and does not auto-advance. Typed one-item search retains manual credit. Add exact recovery of a frozen round after timed focused study.
+- [ ] Finish auditing shared FocusedStudyScreen from all entry points (roadmap, Daily Puzzle and paused round); paused-round recovery passed, other entries still require explicit checks.
+- [ ] Apply the map-first structure and explicit entry intent to Country Profile. Keep Featured Places, pronunciation, comparisons and sources reachable without extra map controls.
+- [ ] Extend durable foreground credit to Flashcards and WorldFacts. Show explicit Next/review controls without another Mark button; never auto-credit an unrevealed answer.
 - [ ] Replay Europe and seven peaks, then every applicable room mode. Confirm stats, learned-only correct targets, optional unfamiliar distractors, data persistence and quiz-only level completion.
 
 ## 3. Release review

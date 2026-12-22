@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.ryaneid.atlascraft.nativev2.data.BackupPreview
 import com.ryaneid.atlascraft.nativev2.data.PracticeSessionRow
 import com.ryaneid.atlascraft.nativev2.data.SkillIntroduction
 import com.ryaneid.atlascraft.nativev2.data.SkillProgress
@@ -15,6 +16,7 @@ import com.ryaneid.atlascraft.nativev2.domain.localReviewDay
 import com.ryaneid.atlascraft.nativev2.ui.freezeQuestions
 import org.junit.Assert.assertEquals
 import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -65,14 +67,22 @@ class ProgressReviewEvidenceTest {
         }
         var activity: android.app.Activity? = null
         val roundId = "upgrade-recovery-instrumented"
+        val skill = "country.TV.flag"
         try {
             val target = app.catalog.load().first { it.code == "TV" }
             val prompt = "Which country uses this flag?"
             val frozen = freezeQuestions(listOf(PracticeQuestion(
                 PracticeMode.TYPE_FLAG, target, prompt, emptyList(), target.name, target.name,
-                skillId = "country.TV.flag",
+                skillId = skill,
             )))
             runBlocking {
+                val original = app.backup.preview(backup.inputStream())
+                val clean = BackupPreview(original.profile, original.roundCount, original.setCount, original.exportedAt,
+                    original.schema, original.formatVersion, original.attempts, original.tables.mapValues { (table, rows) ->
+                        if (table in setOf("skill_introduction", "skill_progress"))
+                            rows.filterNot { it.getAsString("skillId") == skill } else rows
+                    })
+                assertTrue(app.backup.restore(clean))
                 app.practice.resumable()?.let { app.practice.update(it.copy(shelved = true)) }
                 app.practice.create(PracticeSessionRow(
                     id = roundId, setId = null, mode = PracticeMode.TYPE_FLAG.name, setName = null,
@@ -85,8 +95,11 @@ class ProgressReviewEvidenceTest {
             click("Practice")
             click("Study to resume")
             await { it == target.name }
-            click("Mark studied")
+            assertTrue("Focused study must not expose a manual credit button", visibleLabel("Mark studied") == null)
+            assertTrue("Opening the answer cannot award instant credit",
+                runBlocking { skill !in app.learning.introductions().first() })
             click("Return to saved round")
+            assertTrue(runBlocking { skill in app.learning.introductions().first() })
             await { it == "Round paused" }
             click("Resume")
             await { it == prompt }
@@ -155,7 +168,9 @@ class ProgressReviewEvidenceTest {
         assertTrue(target.performAction(AccessibilityNodeInfo.ACTION_CLICK))
     }
 
-    private fun await(match: (String) -> Boolean): AccessibilityNodeInfo {
+    private fun visibleLabel(label: String) = findVisible { it == label }
+
+    private fun findVisible(match: (String) -> Boolean): AccessibilityNodeInfo? {
         fun search(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
             if (node == null) return null
             if (node.isVisibleToUser && (match(node.text?.toString().orEmpty()) ||
@@ -163,8 +178,12 @@ class ProgressReviewEvidenceTest {
             for (i in 0 until node.childCount) search(node.getChild(i))?.let { return it }
             return null
         }
+        return search(automation.rootInActiveWindow)
+    }
+
+    private fun await(match: (String) -> Boolean): AccessibilityNodeInfo {
         repeat(70) {
-            search(automation.rootInActiveWindow)?.let { return it }
+            findVisible(match)?.let { return it }
             SystemClock.sleep(200)
         }
         error("Expected Progress review control did not appear")

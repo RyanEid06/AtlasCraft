@@ -92,6 +92,7 @@ fun QuizMap(
     focusCodes: Set<String> = emptySet(),
     viewport: Modifier? = null,
     keepScope: Boolean = false,
+    showZoomControls: Boolean = true,
     onSelect: (String) -> Unit,
 ) {
     val visible = remember(countries, scopes) {
@@ -119,8 +120,9 @@ fun QuizMap(
         modifier = viewport ?: Modifier.fillMaxWidth().aspectRatio(if (landscape || effectiveScopes.isEmpty() && focus == null) 1.8f else 1.25f),
         focusFrame = focus,
         keepScope = keepScope,
+        showZoomControls = showZoomControls,
         regionPicker = {
-            if (!keepScope && (focus != null || effectiveScopes.isNotEmpty())) {
+            if (showZoomControls && !keepScope && (focus != null || effectiveScopes.isNotEmpty())) {
                 TextButton(onClick = { frame = geometry.frame(if (geometry.usesPacific(effectiveScopes)) setOf("c:Oceania") else emptySet()) },
                     colors = ButtonDefaults.textButtonColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Text(if (geometry.usesPacific(effectiveScopes)) "Full Pacific" else "Full world")

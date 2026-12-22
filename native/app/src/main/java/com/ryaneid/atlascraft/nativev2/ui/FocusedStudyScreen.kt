@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -31,7 +33,6 @@ import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.StudiedFacts
 import com.ryaneid.atlascraft.nativev2.ui.rooms.worldfacts.CountryMeasure
 import java.text.NumberFormat
-import kotlinx.coroutines.delay
 
 @Composable
 internal fun FocusedStudyScreen(
@@ -49,22 +50,25 @@ internal fun FocusedStudyScreen(
     onBack: () -> Unit,
 ) {
     val learned = remember(introductions) { introductions?.let(::StudiedFacts) }
-    var replayIndex by rememberSaveable { mutableStateOf(0) }
-    val activeId = if (replay) ids.getOrNull(replayIndex) else learned?.let { facts -> ids.firstOrNull { it !in facts } }
+    var replayIndex by rememberSaveable(ids) { mutableStateOf(0) }
+    var pinnedId by rememberSaveable(ids) { mutableStateOf<String?>(null) }
+    val remaining = learned?.let { facts -> ids.firstOrNull { it !in facts } }
+    val activeId = if (replay) ids.getOrNull(replayIndex) else pinnedId ?: remaining
     val attribute = activeId?.substringAfterLast('.')
     val entity = activeId?.substringAfter('.')?.substringBeforeLast('.')
     val country = countries.firstOrNull { activeId?.startsWith("country.") == true && it.code == entity }
     val feature = geography?.features?.firstOrNull { activeId?.startsWith("feature.") == true && it.id == entity }
     val stat = country?.code?.let { geography?.countries?.get(it) }
     val formatter = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
-    var writing by remember(activeId) { mutableStateOf(false) }
+    var answerVisible by remember(activeId) { mutableStateOf(false) }
+    var mapVisible by remember(activeId) { mutableStateOf(false) }
     val scroll = rememberScrollState()
     LaunchedEffect(activeId) {
+        if (!replay && pinnedId == null) pinnedId = activeId
         scroll.scrollTo(0)
         if (activeId?.startsWith("feature.") == true || attribute in setOf("population", "area", "density", "neighbors")) loadGeography()
         if (attribute in setOf("location", "identity")) loadMap()
     }
-    LaunchedEffect(writing) { if (writing) { delay(2_000); writing = false } }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
          when {
             learned == null || ids.isEmpty() -> Text("Opening the study plan.")
@@ -100,32 +104,47 @@ internal fun FocusedStudyScreen(
                     else -> null
                 }
                 if (name != null) Text(name, style = MaterialTheme.typography.headlineSmall)
-                Text(fact ?: "This fact is not available in the local study view.")
+                val needsMap = attribute == "location" || attribute == "identity"
+                val needsFlag = attribute == "flag"
+                val answerBounds = Modifier.onGloballyPositioned { coordinates ->
+                    answerVisible = coordinates.size.height > 0 &&
+                        coordinates.boundsInWindow().height >= coordinates.size.height * 0.75f
+                }
+                Text(fact ?: "This fact is not available in the local study view.",
+                    modifier = if (needsFlag) Modifier else answerBounds)
                 if (fact != null && CountryMeasure.entries.any { it.skill == attribute }) {
                     Text("World Bank, World Development Indicators", style = MaterialTheme.typography.bodySmall)
                 }
-                if (attribute == "flag" && country != null) CountryFlag(country.code, Modifier.size(104.dp, 64.dp), fact)
+                if (needsFlag && country != null) {
+                    CountryFlag(country.code, Modifier.size(104.dp, 64.dp).then(answerBounds), fact)
+                }
                 val geometry = map.geometry
-                val needsMap = attribute == "location" || attribute == "identity"
-                val hasStudyMap = geometry != null && (country != null || feature?.maps?.isNotEmpty() == true)
-                if (needsMap && hasStudyMap) {
+                if (needsMap && geometry != null) {
+                    val mapViewport = Modifier.fillMaxWidth().heightIn(max = 200.dp).aspectRatio(1.65f)
+                        .onGloballyPositioned { coordinates ->
+                            mapVisible = coordinates.size.height > 0 &&
+                                coordinates.boundsInWindow().height >= coordinates.size.height * 0.5f
+                        }
                     if (country != null) QuizMap(geometry, setOf("c:${country.continent}"), countries,
                         MapHighlights(selection = country.code), focusCodes = mapFocus,
-                        viewport = Modifier.fillMaxWidth().heightIn(max = 200.dp).aspectRatio(1.65f),
-                        keepScope = mapFocus.isNotEmpty()) {}
+                        viewport = mapViewport, keepScope = true, showZoomControls = false) {}
                     else (feature?.fieldSection?.maps?.firstOrNull() ?: feature?.maps?.firstOrNull())?.let {
-                        GeographyMap(geometry, countries, it, false, river = feature?.category == "Rivers")
+                        GeographyMap(geometry, countries, it, false, river = feature?.category == "Rivers",
+                            modifier = mapViewport, boundedRegion = true, showZoomControls = false)
                     }
                 } else if (needsMap && map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
-                Button(onClick = {
-                    if (replay) replayIndex++
-                    else {
-                        writing = true
-                        onStudy(setOf(activeId))
+                val recorded = activeId in learned
+                val eligible = fact != null && answerVisible && (!needsMap || (geometry != null && mapVisible))
+                ForegroundStudyCredit(activeId, !replay && !recorded && eligible) { onStudy(setOf(activeId)) }
+                if (replay || recorded) {
+                    if (!replay) Text("Study saved.", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Button(onClick = {
+                        if (replay) replayIndex++
+                        else if (remaining != null) pinnedId = remaining
+                        else onBack()
+                    }, enabled = recorded || eligible, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text(if (!replay && remaining == null) returnLabel else "Next fact")
                     }
-                }, enabled = !writing && fact != null && (!needsMap || hasStudyMap),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(if (replay) "Next fact" else if (writing) "Saving study…" else "Mark studied")
                 }
             }
         }
