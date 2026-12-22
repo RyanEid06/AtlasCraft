@@ -17,6 +17,7 @@ import com.ryaneid.atlascraft.nativev2.domain.PracticeFocus
 import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.PracticeQuestion
+import com.ryaneid.atlascraft.nativev2.domain.SourcedMapGeometry
 import com.ryaneid.atlascraft.nativev2.domain.canonicalFeatureId
 import com.ryaneid.atlascraft.nativev2.domain.countryLessonSkills
 import com.ryaneid.atlascraft.nativev2.domain.ordinaryModes
@@ -79,7 +80,9 @@ internal fun freezeQuestions(questions: List<PracticeQuestion>): String {
                     question.locations.forEach { location ->
                         val (anchor, frame, path) = location.shape
                         put(JSONArray(listOf(location.value, location.label, anchor.x, anchor.y,
-                            frame.x, frame.y, frame.width, frame.height, path)))
+                            frame.x, frame.y, frame.width, frame.height, path)).apply {
+                            location.shape.sourcedGeometry?.let { put(it.key) }
+                        })
                     }
                 })
                 put("choices", JSONArray().apply {
@@ -129,6 +132,7 @@ internal fun restoreQuestions(encoded: String, countries: List<Country>): List<P
                         MapPoint(row.getDouble(2).toFloat(), row.getDouble(3).toFloat()),
                         MapFrame(row.getDouble(4).toFloat(), row.getDouble(5).toFloat(),
                             row.getDouble(6).toFloat(), row.getDouble(7).toFloat()), row.getString(8),
+                        sourcedGeometry = SourcedMapGeometry.fromKey(row.optString(9)),
                     ))
                 }
             }.orEmpty(),

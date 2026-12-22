@@ -4,8 +4,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from shapely import LineString, MultiPolygon, box, normalize, orient_polygons
-from shapely.ops import polygonize_full, unary_union
+from shapely import box
+from shapely.ops import unary_union
+from osm_polygon_geometry import polygon_coordinates, polygon_from_members, read_relation
 
 RECIPES = {
     "niagara": ("waterfall-niagara", "Niagara River", [-79.087,43.071,-79.062,43.091], [
@@ -25,29 +26,9 @@ RECIPES = {
 }
 
 def parse_relation(raw, relation_id, version, clipping):
-    elements = json.loads(raw)["elements"]
-    nodes = {e["id"]:(e["lon"],e["lat"]) for e in elements if e["type"]=="node"}
-    ways = {e["id"]:e["nodes"] for e in elements if e["type"]=="way"}
-    r = next(e for e in elements if e["type"]=="relation" and e["id"]==relation_id)
-    assert r["version"] == version and r["tags"]["type"] == "multipolygon"
-    assert r["tags"]["natural"] == "water"
-    def rings(role):
-        relevant=[m for m in r["members"] if m["role"]==role]
-        if not relevant:
-            return unary_union([])
-        assert all(m["type"]=="way" and m["ref"] in ways for m in relevant)
-        lines=[LineString([nodes[n] for n in ways[m["ref"]]]) for m in relevant]
-        polys,cut,dangles,invalid=polygonize_full(lines)
-        assert cut.is_empty and dangles.is_empty and invalid.is_empty, (
-            relation_id, role, len(cut.geoms),len(dangles.geoms),len(invalid.geoms))
-        assert not polys.is_empty, "Never invent missing banks from partial source geometry"
-        return unary_union(list(polys.geoms)).intersection(clipping)
-    outer=rings("outer")
-    inner=rings("inner")
-    assert inner.difference(outer).area <= 1e-12, "Island outside the qualified river polygon"
-    result=outer.difference(inner)
-    assert result.is_valid
-    return result
+    relation,elements=read_relation(raw,relation_id,version)
+    assert relation["tags"]["natural"]=="water" and relation["tags"]["type"]=="multipolygon"
+    return polygon_from_members(relation,elements,clipping)
 
 def extract(source_directory, recipe):
     atlas_id,name,bounds,specs=RECIPES[recipe]
@@ -59,14 +40,8 @@ def extract(source_directory, recipe):
         assert hashlib.sha256(raw).hexdigest()==digest, f"Source response changed: {ident}"
         sections.append(parse_relation(raw,ident,version,clipping))
         receipts.append(dict(id=ident,version=version,url=f"https://api.openstreetmap.org/api/0.6/relation/{ident}/full.json",sha256=digest))
-    study_water=orient_polygons(normalize(unary_union(sections)))
-    assert not study_water.is_empty and study_water.is_valid and study_water.geom_type in ("Polygon","MultiPolygon")
-    polygons=[study_water] if study_water.geom_type=="Polygon" else list(study_water.geoms)
-    def points(ring):
-        return [[round(x,7),round(y,7)] for x,y in ring.coords]
-    rings=[[points(p.exterior),*(points(h) for h in p.interiors)] for p in polygons]
-    rounded=MultiPolygon([(r[0],r[1:]) for r in rings])
-    assert rounded.is_valid and not rounded.is_empty, "Grid rounding must not create overlaps or invalid rings"
+    study_water=unary_union(sections)
+    rings=polygon_coordinates(study_water)
     print(f"{recipe}: {len(rings)} context areas, {sum(map(len,rings))} rings, {max(0, sum(s.area for s in sections)-study_water.area):.10g} square degrees of source overlap unioned")
     return dict(license="ODbL-1.0",attribution="© OpenStreetMap contributors",atlasId=atlas_id,
         scope=name,clipBounds=bounds,sources=receipts,type="MultiPolygon",coordinates=rings)

@@ -4,6 +4,18 @@ import kotlin.random.Random
 import kotlin.math.roundToLong
 import java.text.NumberFormat
 
+enum class SourcedMapGeometry(val key: String, val osm: Boolean = false, val allowsOpenPaths: Boolean = false) {
+    COAST("isolated-coast"),
+    CONTOURS("topographic-contours"),
+    WATERFALL("mapped-waterfall", osm = true, allowsOpenPaths = true),
+    VOLCANIC_RIM("mapped-volcanic-rim", osm = true, allowsOpenPaths = true),
+    PROTECTED_AREA("mapped-protected-area", osm = true);
+
+    companion object {
+        fun fromKey(key: String): SourcedMapGeometry? = entries.firstOrNull { it.key == key }
+    }
+}
+
 data class GeographyShape(
     val anchor: MapPoint,
     val frame: MapFrame,
@@ -20,17 +32,19 @@ data class GeographyShape(
     val localWaterIsIce: Boolean = false,
     val localBorderPath: String? = null,
     val localTrailPath: String? = null,
-    val isolatedSourceCoast: Boolean = false,
-    val sourcedTopographicContours: Boolean = false,
-    val sourcedWaterfall: Boolean = false,
-    val sourcedVolcanicRim: Boolean = false,
+    val sourcedGeometry: SourcedMapGeometry? = null,
 ) {
     fun usesLocalSourceBorder(localGeometry: Boolean): Boolean =
         localGeometry && localFieldOverlay && !localBorderPath.isNullOrBlank()
     fun usesLocalMappedTrail(localGeometry: Boolean): Boolean =
         localGeometry && sectionContours && !localTrailPath.isNullOrBlank()
     val sectionContours: Boolean get() = sourcedTopographicContours || (sectionIsFrame && (studyPoint != null || massifContours) && !historicalIce && !mappedCliff)
-    val requiresOsmAttribution: Boolean get() = sourcedWaterfall || sourcedVolcanicRim
+    val isolatedSourceCoast: Boolean get() = sourcedGeometry == SourcedMapGeometry.COAST
+    val sourcedTopographicContours: Boolean get() = sourcedGeometry == SourcedMapGeometry.CONTOURS
+    val sourcedWaterfall: Boolean get() = sourcedGeometry == SourcedMapGeometry.WATERFALL
+    val sourcedVolcanicRim: Boolean get() = sourcedGeometry == SourcedMapGeometry.VOLCANIC_RIM
+    val sourcedProtectedArea: Boolean get() = sourcedGeometry == SourcedMapGeometry.PROTECTED_AREA
+    val requiresOsmAttribution: Boolean get() = sourcedGeometry?.osm == true
     val localFieldOverlay: Boolean get() = historicalIce || sectionContours || mappedCliff
 }
 

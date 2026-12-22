@@ -164,4 +164,28 @@ class SourcedOutlineTest {
             assertTrue("Every runtime row belongs to one coverage class", oneChart >= 0)
         }
     }
+
+    @Test fun validatedHeritageAreasKeepTheirStableReferencesAndShowLicensedOutlines() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val ids = listOf(28, 64, 76, 120, 147, 156, 303, 308)
+        val orig = JSONObject(app.assets.open("world-heritage.json").bufferedReader().use { it.readText() })
+            .getJSONArray("features")
+        val legacy = (0 until orig.length()).associate { i -> orig.getJSONObject(i).let { it.getString("id") to it } }
+        for (id in ids) {
+            val feature = atlas.getValue("heritage-$id")
+            assertEquals("World Heritage", feature.category)
+            assertTrue(feature.sourcedOutline?.note.orEmpty().contains("not a surveyed or official UNESCO"))
+            assertEquals("https://www.openstreetmap.org/copyright", feature.sourcedOutline?.source)
+            val previous = legacy.getValue(feature.id).getJSONArray("maps")
+            feature.maps.forEachIndexed { i, shape ->
+                val map = previous.getJSONArray(i)
+                assertEquals(map.optDouble(5, map.getDouble(0)).toFloat(), shape.anchor.x)
+                assertEquals(map.optDouble(6, map.getDouble(1)).toFloat(), shape.anchor.y)
+                assertTrue(shape.sourcedProtectedArea && shape.requiresOsmAttribution)
+                assertTrue(shape.path.startsWith("M") && shape.path.endsWith("Z"))
+            }
+        }
+        assertTrue(atlas.getValue("heritage-9").maps.all { it.path.isBlank() })
+    }
 }

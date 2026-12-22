@@ -143,11 +143,28 @@ for(const row of volcanicMaps){
 const playableVolcanoes=read('curated-landforms.json').filter(f=>f.category==='Volcanoes')
 assert(playableVolcanoes.every(f=>overlayIds.has(f.id)||volcanicMaps.some(row=>row.id===f.id)),
   'A playable volcano has no qualified local shape')
+const parkBytes=readFileSync(new URL('../sources/heritage-boundaries/protected-areas-wgs84.json',import.meta.url))
+const parkSource=JSON.parse(parkBytes)
+const parkMaps=read('heritage-boundaries-odbl.json')
+assert.equal(parkSource.license,'ODbL-1.0')
+assert.equal(parkMaps.length,parkSource.rows.length)
+const authoritativeHeritage=new Set(read('world-heritage.json').features.map(row=>row.id))
+for (const packed of parkMaps) {
+  const raw=parkSource.rows.find(row=>row.id===packed.id)
+  assert(raw && raw.sourceSha256 && authoritativeHeritage.has(packed.id))
+  assert(packed.kind==='mapped-protected-area' && !overlayIds.has(packed.id))
+  assert.equal(packed.sourceSha256,createHash('sha256').update(parkBytes).digest('hex'))
+  const rings=raw.geometry.coordinates.flat()
+  for(const ring of rings) validateRing(ring)
+  assert.equal(packed.maps.length,2)
+  assert(packed.maps.every(({path,bounds})=>hasTrace(path) && bounds.length===4 &&
+    bounds.every(Number.isFinite) && (path.match(/Z/g)?.length??0)===rings.length))
+}
 const localContours = read('summit-contours.json').length
 const wallIds = read('mutianyu-traces-odbl.json').ids
 console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), protectedAreaIds:parkMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))

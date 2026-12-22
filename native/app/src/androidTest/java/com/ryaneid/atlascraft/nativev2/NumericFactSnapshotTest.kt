@@ -2,6 +2,11 @@ package com.ryaneid.atlascraft.nativev2
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ryaneid.atlascraft.nativev2.domain.Country
+import com.ryaneid.atlascraft.nativev2.domain.GeographyShape
+import com.ryaneid.atlascraft.nativev2.domain.MapFrame
+import com.ryaneid.atlascraft.nativev2.domain.MapPoint
+import com.ryaneid.atlascraft.nativev2.domain.PracticeLocation
+import com.ryaneid.atlascraft.nativev2.domain.SourcedMapGeometry
 import com.ryaneid.atlascraft.nativev2.domain.NumericFactOperand
 import com.ryaneid.atlascraft.nativev2.domain.PracticeChoice
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
@@ -58,5 +63,30 @@ class NumericFactSnapshotTest {
         assertEquals(estimate.copy(numericFacts = emptyList()), recovered)
         assertTrue(recovered.accepts("900"))
         assertFalse(recovered.accepts("899"))
+    }
+
+    @Test
+    fun offlineRoundRetainsMapAttributionAndStillReadsOldNineFieldLocations() {
+        val path = "M10,10L12,10L12,12Z"
+        val plain = GeographyShape(MapPoint(10f, 10f), MapFrame(9f, 9f, 4f, 4f), path)
+        val attributed = plain.copy(sourcedGeometry = SourcedMapGeometry.PROTECTED_AREA)
+        val quiz = PracticeQuestion(
+            PracticeMode.FIND_WATERFALL, null, "Find the studied place", emptyList(), "a", "A",
+            skillId = "qa.saved-map", locations = listOf(
+                PracticeLocation("a", "A", attributed), PracticeLocation("b", "B", plain),
+            ),
+        )
+        val current = freezeQuestions(listOf(quiz))
+        val loaded = restoreQuestions(current, emptyList()).single()
+        assertEquals(quiz, loaded)
+        assertTrue(loaded.locations.first().shape.requiresOsmAttribution)
+        assertFalse(loaded.locations.last().shape.requiresOsmAttribution)
+
+        val legacy = JSONArray(current)
+        legacy.getJSONObject(0).getJSONArray("locations").getJSONArray(0).remove(9)
+        val recovered = restoreQuestions(legacy.toString(), emptyList()).single()
+        assertEquals(plain, recovered.locations.first().shape)
+        assertEquals("a", recovered.answer)
+        assertTrue(recovered.accepts("a"))
     }
 }

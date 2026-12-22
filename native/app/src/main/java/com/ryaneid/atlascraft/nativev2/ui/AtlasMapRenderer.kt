@@ -221,6 +221,7 @@ internal fun ReferenceMap(
                         overlay?.localWaterIsIce == true -> "Summit, elevation contours, historical glacier outlines and 3D section frame"
                         overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         overlay?.sourcedVolcanicRim == true -> "Mapped volcanic rim"
+                        overlay?.sourcedProtectedArea == true -> "Mapped protected-area outline"
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
