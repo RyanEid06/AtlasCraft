@@ -20,9 +20,9 @@
 
 ## 1. Shared location details, Mountains first
 
-- [ ] Update the exact Android test so Everest starts a genuine seven-peak visit, shows no manual study action, earns the existing peak criteria, and allows next/skip without losing progress.
-- [ ] Add a non-Niagara feature test: centered study map first; Facts and Explore side by side below; intentional search alone shows Mark studied. Preserve renderer-unavailable behavior.
-- [ ] Replace the temporary Niagara gate in GeographyScreen/AtlasScreen with shared controls and explicit route intent. Keep photos, detailed fields, broader Great Wall views, data attributions, and existing 3D entry/return.
+- [x] Update the exact Android test so Everest starts a genuine seven-peak visit, shows no manual study action, earns the existing peak criteria, and allows next/skip without losing progress.
+- [x] Add a non-Niagara feature test: centered study map first; Facts and Explore side by side below; intentional search alone shows Mark studied. Preserve renderer-unavailable behavior.
+- [x] Replace the temporary Niagara gate in GeographyScreen/AtlasScreen with shared controls and explicit route intent. Keep photos, detailed fields, broader Great Wall views, data attributions, and existing 3D entry/return.
 - [ ] Add a compact fact model and visible-skill selector, shared foreground timer, and exact regression evidence. Capture Mountain and Waterfalls first, then sample the other geography rooms and their special views.
 
 ## 2. Dedicated study surfaces, Countries first

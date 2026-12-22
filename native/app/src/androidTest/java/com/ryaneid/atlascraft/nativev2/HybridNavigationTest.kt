@@ -169,6 +169,38 @@ class HybridNavigationTest {
     }
 
     @Test
+    fun mountainStudyUsesTheSameMapFirstStandardAndUsefulFacts() = launched {
+        setAtlasQuery("Hoverla")
+        click(await("Hoverla", clickable = true, excludeEditable = true))
+        assertMapFirstActions("Measured local elevation contours and summit reference")
+        click(await("Facts", clickable = true))
+        await("Key facts")
+        await("Elevation: 2,061 m")
+        click(await("Map", clickable = true))
+        await("Measured local elevation contours and summit reference")
+    }
+
+    @Test
+    fun anotherWaterfallUsesTheSameMapFirstStandard() = launched {
+        setAtlasQuery("Victoria Falls")
+        click(await("Waterfalls · Zambia and Zimbabwe", excludeEditable = true))
+        assertMapFirstActions("Mapped waterfall study extent")
+    }
+
+    private fun assertMapFirstActions(mapLabel: String) {
+        val map = await(mapLabel)
+        val facts = await("Facts", clickable = true)
+        val mapBounds = android.graphics.Rect().also(map::getBoundsInScreen)
+        val factBounds = android.graphics.Rect().also(facts::getBoundsInScreen)
+        assertTrue("Facts belongs below the map", factBounds.top >= mapBounds.bottom)
+        val area = await("Explore area", clickable = true)
+        val areaBounds = android.graphics.Rect().also(area::getBoundsInScreen)
+        assertTrue("Facts is on the right", factBounds.centerX() > areaBounds.centerX())
+        assertTrue("Location map does not show zoom buttons",
+            automation.rootInActiveWindow?.find("Zoom in") == null)
+    }
+
+    @Test
     fun atlasSearchIdentifiesBothTypesForSamePlaceName() = launched {
         setAtlasQuery("Mount Rainier")
         await("2 geographic features")
@@ -212,10 +244,10 @@ class HybridNavigationTest {
             setAtlasQuery("Baalbek")
             click(await("Landmarks · Lebanon", excludeEditable = true))
             await("Back", clickable = true)
-            await("Site details", clickable = true)
+            await("Facts", clickable = true)
             await("Baalbek", excludeEditable = true)
             assertNull(automation.rootInActiveWindow?.find("Explore in 3D"))
-            assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
+            assertNull(automation.rootInActiveWindow?.find("Explore area"))
         } finally {
             if (original != null) {
                 packageManager.setComponentEnabledSetting(renderer, original, PackageManager.DONT_KILL_APP)
@@ -297,7 +329,7 @@ class HybridNavigationTest {
         click(await("Byblos"))
         await("Byblos")
         await("Stone tower ruins at the entrance to Byblos port, photographed from the waterfront")
-        assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
+        assertNull(automation.rootInActiveWindow?.find("Explore area"))
     }
 
     @Test
@@ -307,7 +339,7 @@ class HybridNavigationTest {
         click(await("Featured places"))
         click(await("Jeita Grotto", clickable = true))
         await("Illuminated limestone columns and flowstone inside Jeita Grotto")
-        assertNull(automation.rootInActiveWindow?.find("Explore regional terrain"))
+        assertNull(automation.rootInActiveWindow?.find("Explore area"))
     }
 
     @Test
@@ -331,9 +363,7 @@ class HybridNavigationTest {
         // app bar; the result still enters and advances the full seven-peak path.
         click(await("1. Mount Everest", clickable = true, excludeEditable = true))
         await("Peak 1 of 7 · 8,848.86 m")
-        if (automation.rootInActiveWindow?.find("Next peak") == null) {
-            click(await("Mark studied", clickable = true))
-        }
+        assertNull("Guided peak lessons record automatically", automation.rootInActiveWindow?.find("Mark studied"))
         click(await("Next peak", clickable = true))
         await("K2")
         assertTrue(automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK))

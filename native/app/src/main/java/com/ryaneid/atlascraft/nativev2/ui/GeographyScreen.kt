@@ -292,57 +292,48 @@ fun GeographyDirectory(
 
 internal data class PeakStudyStep(val rank: Int, val total: Int = 7, val last: Boolean, val advance: () -> Unit)
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun GeographyDetails(
-    feature: GeographyFeature?, map: MapContent, countries: List<Country>, loadMap: () -> Unit, back: () -> Unit,
-    studied: Boolean, study: () -> Unit, explore: (() -> Unit)? = null,
-    visit: GeographyVisit = GeographyVisit.REFERENCE,
-    exploreLabel: String = "Explore in 3D",
+    feature: GeographyFeature?, map: MapContent, countries: List<Country>, loadMap: () -> Unit,
+    studied: Boolean, knownSkills: Set<String>, study: (Set<String>) -> Unit,
+    explore: (() -> Unit)? = null, visit: GeographyVisit = GeographyVisit.REFERENCE,
     focusedExplore: (() -> Unit)? = null,
-    landmark: CountryLandmark? = null,
-    peakStep: PeakStudyStep? = null,
-    roomLabel: String? = null,
-    studyScope: String = "",
-    allowReferenceStudy: Boolean = false,
-    roomOffersPractice: Boolean = true,
+    landmark: CountryLandmark? = null, peakStep: PeakStudyStep? = null,
+    studyScope: String = "", allowReferenceStudy: Boolean = false, roomOffersPractice: Boolean = true,
     catalogueLoaded: Boolean = false, catalogueFailed: Boolean = false, retryCatalogue: () -> Unit = {},
 ) {
     var showFacts by rememberSaveable(feature?.id) { mutableStateOf(false) }
     var showBroaderMap by rememberSaveable(feature?.id) { mutableStateOf(false) }
     var showFieldSection by rememberSaveable(feature?.id) { mutableStateOf(false) }
+    var showMapOptions by rememberSaveable(feature?.id) { mutableStateOf(false) }
     val preview = landmark?.takeIf { it.photo != null }
-    // A field photograph supports the measured map and 3D model; it must not hide their entry point.
     var showPhoto by rememberSaveable(feature?.id, preview?.photo?.asset) {
         mutableStateOf(preview != null && feature?.fieldSection == null)
     }
     val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
     if (feature == null) {
         Column(Modifier.padding(16.dp)) {
-            TextButton(onClick = back) { Text("Back to Geography") }
             when {
                 catalogueFailed -> {
-                    Text("The geography catalog couldn’t open.")
+                    Text("The geography catalog couldn't open.")
                     OutlinedButton(onClick = retryCatalogue) { Text("Retry geography catalog") }
                 }
-                catalogueLoaded -> Text("This place wasn’t found in the bundled atlas.")
+                catalogueLoaded -> Text("This place wasn't found in the bundled atlas.")
                 else -> Text("Opening geographic feature.")
             }
         }
         return
     }
     val density = LocalDensity.current
-    val bounds = LocalWindowInfo.current.containerSize
-    val width = with(density) { bounds.width.toDp() }
-    val height = with(density) { bounds.height.toDp() }
-    val compactMap = width < 360.dp || height < 480.dp || (width < 440.dp && density.fontScale > 1.25f)
+    val window = LocalWindowInfo.current.containerSize
+    val width = with(density) { window.width.toDp() }
+    val height = with(density) { window.height.toDp() }
+    val compact = width < 360.dp || height < 480.dp || (width < 440.dp && density.fontScale > 1.25f)
     val detailGeometry = map.geometry
     val pacific = featureDetailsUsePacific(studyScope, feature.continent, feature.region)
     val projection = if (pacific) 1 else 0
     val localShape = feature.maps[projection]
-    val openFocused = focusedExplore.takeIf { showFieldSection }
-    val openTerrain = openFocused ?: explore
-    val terrainLabel = if (openFocused != null) "Explore in 3D" else exploreLabel
     val section = feature.fieldSection
     val sectionShape = section?.maps?.getOrNull(projection)
     val focusedShape = when {
@@ -351,288 +342,157 @@ internal fun GeographyDetails(
         showBroaderMap -> localShape.overview ?: localShape
         else -> localShape
     }
-    val summitContourKey = feature.summitContoursMetres.takeIf { it.isNotEmpty() }?.let { levels ->
-        "Contours: " + levels.joinToString(" / ") { format.format(it) } + " m"
-    }
-    val mountain = feature.category == "Mountain ranges" || feature.category == "Mountain peaks"
-    val terrain = mountain || feature.category in setOf("Volcanoes", "Deserts")
+    val focused = focusedExplore.takeIf { showFieldSection }
+    val areaAction = focused ?: explore
+    val mountain = feature.category.startsWith("Mountain")
+    val terrain = mountain || focusedShape.localFieldOverlay || focusedShape.sourcedVolcanicRim
     val water = focusedShape.sourcedWaterfall ||
         feature.category in setOf("Rivers", "Lakes and reservoirs", "Oceans", "Seas", "Waterfalls")
     val referenceVisit = feature.catalogOnly || !roomOffersPractice ||
         (!allowReferenceStudy && feature.category in setOf("World Heritage", "Landmarks", "Polar regions"))
-    val pilot = feature.id == NIAGARA_STUDY_PILOT
-    val pilotLookup = pilot && visit == GeographyVisit.LOOKUP && !referenceVisit && !studied
-    val pilotStudy = pilot && visit == GeographyVisit.STUDY && !referenceVisit
-    NiagaraStudyCredit(enabled = pilotStudy && !studied && detailGeometry != null, save = study)
-    val uriHandler = LocalUriHandler.current
-    val textColors = MaterialTheme.colorScheme
+    val visibleMap = !showFacts && !showPhoto && detailGeometry != null
+    val hasStudyContent = showFacts || visibleMap || (showPhoto && preview != null)
+    val visibleSkills = if (!referenceVisit && hasStudyContent) {
+        visibleGeographySkills(feature, visibleMap, showFacts, peakStep != null)
+    } else emptySet()
+    val pendingSkills = visibleSkills - knownSkills
+    val manualStudy = visit == GeographyVisit.LOOKUP && pendingSkills.isNotEmpty()
+    ForegroundStudyCredit(feature.id to pendingSkills, visit == GeographyVisit.STUDY && pendingSkills.isNotEmpty()) {
+        study(pendingSkills)
+    }
+
+    val colors = MaterialTheme.colorScheme
     val tint = when {
-        textColors.background.luminance() < 0.24f -> textColors.surfaceVariant
-        mountain -> textColors.primaryContainer
+        colors.background.luminance() < 0.24f -> colors.surfaceVariant
+        mountain -> colors.primaryContainer
         terrain -> Color(0xFFEFE5D8)
         water -> Color(0xFFE3F0F7)
-        else -> textColors.secondaryContainer
+        else -> colors.secondaryContainer
     }
+    val uriHandler = LocalUriHandler.current
     var failedSource by remember(feature.id) { mutableStateOf(false) }
-    val source = when {
-        feature.category == "Wonders" && feature.collection?.startsWith("Seven Wonders of the Ancient") == true -> "National Geographic"
-        feature.category == "Wonders" -> "New7Wonders Foundation"
-        feature.category == "Volcanoes" -> if (feature.source?.contains("usgs.gov") == true)
-            "U.S. Geological Survey" else "Smithsonian Global Volcanism Program"
-        feature.category == "Landmarks" -> "Official landmark sources"
-        feature.category == "World Heritage" -> "UNESCO DataHub • World Heritage List • CC BY-SA 4.0"
-        feature.category == "Polar regions" -> "NOAA ETOPO 2022"
-        feature.category == "Waterfalls" -> when (feature.id) {
-            "waterfall-niagara" -> "Canadian Geographical Names Database"
-            "waterfall-yosemite" -> "U.S. Geological Survey"
-            else -> "UNESCO World Heritage Centre"
-        }
-        feature.collection == "The 14 eight-thousanders" -> "UIAA and 8000ers.com"
-        else -> "Natural Earth"
-    }
-    // Large text must not make lesson controls compete with a gesture-consuming map.
-    val scrollLesson = compactMap
-    Column(Modifier.fillMaxSize()
-        .then(if (scrollLesson) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-        .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (!pilot) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (roomLabel == null) GeographyAction(if (compactMap) "Back" else "Back to Geography", mountain, back)
-            if (preview != null) OutlinedButton(onClick = { showPhoto = !showPhoto; showFacts = false }) {
+    fun openSource(url: String) { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }
+    val explicitMapCredit = focusedShape.requiresOsmAttribution || focusedShape.sourcedEnglishHeritageCore
+    val outlineCredit = feature.sourcedOutline?.credit?.takeUnless { explicitMapCredit }
+    val extraMapOptions = preview != null || section != null || localShape.overview != null ||
+        outlineCredit != null || feature.localMapCredit != null || feature.summitContourCredit != null
+
+    if (showMapOptions) ModalBottomSheet(onDismissRequest = { showMapOptions = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Map options", style = MaterialTheme.typography.titleLarge)
+            fun switchVisual() {
+                showFacts = false
+                showMapOptions = false
+            }
+            if (preview != null) OutlinedButton(onClick = { showPhoto = !showPhoto; switchVisual() },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(if (showPhoto) "Focused map" else "Site photo")
             }
-            if (!showPhoto && !showFacts && section != null) {
-                OutlinedButton(onClick = { showFieldSection = !showFieldSection }) {
-                    Text(if (showFieldSection) {
-                        if (feature.category == "Mountain ranges") "Wider range" else "Wider map"
-                    } else section.title)
+            if (section != null) {
+                OutlinedButton(onClick = {
+                    showFieldSection = !showFieldSection
+                    showPhoto = false
+                    switchVisual()
+                }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(if (!showFieldSection) section.title
+                        else if (feature.category == "Mountain ranges") "Wider range" else "Wider map")
+                }
+                Text(section.localLegend)
+                Text(section.factsCaption, style = MaterialTheme.typography.bodySmall)
+                Text(section.credit, style = MaterialTheme.typography.bodySmall)
+                if (section.source.startsWith("https://")) TextButton(onClick = { openSource(section.source) }) {
+                    Text(section.sourceLabel + " ↗")
+                }
+                section.supportingReference?.let { source ->
+                    Text(source.summary)
+                    Text(source.credit, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { openSource(source.url) }) { Text(source.label + " ↗") }
                 }
             }
-            if (!showPhoto && !showFacts && localShape.overview != null) {
-                OutlinedButton(onClick = { showBroaderMap = !showBroaderMap }) {
-                    Text(if (showBroaderMap) "Mutianyu section" else "Wider wall map")
-                }
+            if (localShape.overview != null) OutlinedButton(onClick = {
+                showBroaderMap = !showBroaderMap
+                showPhoto = false
+                switchVisual()
+            }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text(if (showBroaderMap) "Mutianyu section" else "Wider wall map")
             }
-            if (!showPhoto) GeographyAction(
-                if (showFacts) "Map" else if (referenceVisit) "Site details"
-                else "Facts",
-                mountain || roomLabel != null, { showFacts = !showFacts },
-            )
-        }
-        Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = textColors.onSurface)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(listOfNotNull(feature.category, feature.region).joinToString(" \u00b7 "),
-                    style = MaterialTheme.typography.labelMedium)
-                if (pilot) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(feature.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                        if (pilotLookup) OutlinedButton(onClick = study, modifier = Modifier.heightIn(min = 48.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) { Text("Mark studied") }
-                        else if (studied) Text("Studied", style = MaterialTheme.typography.labelSmall)
-                    }
-                } else Text(feature.name, style = MaterialTheme.typography.titleLarge)
-                if (roomLabel != null) {
-                    feature.lengthKm?.let { length ->
-                        Text(format.format(length) + " km · reference length", style = MaterialTheme.typography.labelLarge)
-                    }
-                    if (feature.category == "Rivers") Text("Map: generalized river segments", style = MaterialTheme.typography.bodySmall)
-                    feature.mappedAreaKm2?.let { area ->
-                        val hint = if (feature.hasPartialMappedLakeArea) "mapped area, one part" else "approx. mapped area"
-                        Text(format.format(area) + " km² · " + hint, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                if (peakStep != null) {
-                    val value = if (feature.id == "mountain-peaks-1159105715") "8,848.86"
-                        else feature.elevationM?.let(format::format).orEmpty()
-                    Text("Peak ${peakStep.rank} of ${peakStep.total} · $value m", style = MaterialTheme.typography.labelLarge)
-                }
+            feature.sourcedOutline?.let { data ->
+                Text(data.label)
+                Text(data.note, style = MaterialTheme.typography.bodySmall)
             }
-        }
-        if (peakStep != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (!studied) Button(onClick = study, modifier = Modifier.heightIn(min = 48.dp)) { Text("Mark studied") }
-                val action = when {
-                    peakStep.last && peakStep.total == 7 -> "Back to seven peaks"
-                    peakStep.last -> "Back to peak list"
-                    studied -> "Next peak"
-                    else -> "Skip peak"
-                }
-                if (studied) Button(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
-                else OutlinedButton(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(action) }
-            }
-        }
-        if (!pilot && roomLabel != null && !referenceVisit && peakStep == null && !studied) {
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
-                Button(onClick = study, modifier = Modifier.heightIn(min = 48.dp)) { Text("Mark studied") }
-            }
-        }
-        if (!pilot && scrollLesson && openTerrain != null && !showPhoto) {
-            OutlinedButton(onClick = openTerrain, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(terrainLabel)
-            }
-        }
-        if (showPhoto && preview != null) {
-            val photoLayout = if (scrollLesson) Modifier.fillMaxWidth()
-                else Modifier.weight(1f).verticalScroll(rememberScrollState())
-            Column(photoLayout.padding(bottom = 16.dp)) {
-                LandmarkStory(preview, Modifier.fillMaxWidth())
-            }
-        } else if (!showFacts) {
-            if (detailGeometry != null) GeographyMap(detailGeometry, countries, focusedShape, pacific,
-                river = water, terrain = terrain,
-                modifier = (if (scrollLesson) Modifier.heightIn(min = 210.dp, max = 250.dp) else Modifier.weight(1f)).fillMaxWidth(),
-                showOverviewControl = !pilot && !mountain && roomLabel == null, animateFocus = true,
-                showZoomControls = !pilot,
-                openMapCredit = feature.sourcedOutline?.source?.takeIf { pilot || focusedShape.sourcedEnglishHeritageCore }?.let { url ->
-                    { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }
-                },
-                boundedRegion = mountain || roomLabel != null,
-                localGeometry = (feature.localMapCredit != null && !showBroaderMap) || summitContourKey != null ||
-                    focusedShape.localFieldOverlay || feature.sourcedOutline != null,
-                outlineCategory = feature.category.takeIf {
-                    feature.localMapCredit != null || summitContourKey != null || feature.sourcedOutline != null
-                })
-            else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
-            else Text("Opening the focused map.")
-            section?.let {
-                Text(if (showFieldSection) it.localLegend
-                    else "Blue box or dot: the 3D section.", style = MaterialTheme.typography.bodySmall)
-            }
-            summitContourKey?.let { Text("Dot: summit. $it", style = MaterialTheme.typography.bodySmall) }
-            feature.sourcedOutline?.takeUnless { pilot }?.let {
-                val key = if (focusedShape.studyPoint != null) "Dot: summit reference. " else ""
-                val credit = it.mapCredit.takeIf(String::isNotBlank)?.let { value -> " $value" }.orEmpty()
-                Text("$key${it.label}.$credit", style = MaterialTheme.typography.bodySmall)
-            }
-            feature.localMapCredit?.let {
-                Text(if (showBroaderMap) "Mapped wall fragments across northern China. Coverage is incomplete. © OpenStreetMap contributors (ODbL)."
-                    else "Bold line: Towers 8–10 in 3D. $it", style = MaterialTheme.typography.bodySmall)
-            }
-            if (pilot) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (openTerrain != null) Button(onClick = openTerrain, modifier = Modifier.weight(1.2f).heightIn(min = 48.dp)) {
-                        Text("Explore area")
-                    }
-                    OutlinedButton(onClick = { showFacts = true }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                        Text("Facts")
-                    }
-                }
-            } else if (openTerrain != null && !scrollLesson) {
-                if (terrainLabel == "Explore regional terrain" && referenceVisit) {
-                    TextButton(onClick = openTerrain, modifier = Modifier.fillMaxWidth()) { Text(terrainLabel) }
-                } else {
-                    Button(onClick = openTerrain, modifier = Modifier.fillMaxWidth()) { Text(terrainLabel) }
-                }
-            }
-        } else {
-            val factsLayout = if (scrollLesson) Modifier.fillMaxWidth()
-                else Modifier.weight(1f).verticalScroll(rememberScrollState())
-            if (pilot) {
-                NiagaraPilotFacts(factsLayout.padding(bottom = 12.dp))
-                OutlinedButton(onClick = { showFacts = false },
-                    modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text("Map") }
-            } else Column(factsLayout.padding(bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = textColors.onSurface)) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        feature.collection?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-                        feature.fact?.let { Text(it) }
-                        feature.lengthKm?.let {
-                            Text("Reference length " + format.format(it) + " km")
-                            Text(riverLengthSource, style = MaterialTheme.typography.bodySmall)
-                        }
-                        feature.elevationM?.let {
-                            Text("Reference elevation " + format.format(it) + " m")
-                            Text(feature.elevationSource, style = MaterialTheme.typography.bodySmall)
-                        }
-                        feature.mappedAreaKm2?.let {
-                            val label = if (feature.hasPartialMappedLakeArea) "Approximate mapped area (one part)"
-                                else "Approximate mapped area"
-                            Text(label + " " + format.format(it) + " km²")
-                            Text(feature.mappedLakeAreaSource, style = MaterialTheme.typography.bodySmall)
-                        }
-                        if (summitContourKey != null) {
-                            Text(summitContourKey)
-                            Text("Approximate elevation contours from the 3D terrain data, not the mountain's boundary. " +
-                                (feature.summitContourCredit ?: "Mapzen / Tilezen, USGS SRTM."),
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(feature.sourcedOutline?.let { "${it.note} ${it.credit}" }
-                            ?: feature.localMapCredit ?: if (summitContourKey != null)
-                            "Contour heights are not the reference summit elevation."
-                            else if (feature.maps.first().path.isNotBlank())
-                            "Map: generalized outline for study, not an exact boundary."
-                            else if (section != null) "Wider map: representative point, not a full outline."
-                            else "Map: representative point, not a full outline.")
-                        section?.let {
-                            Text(it.factsCaption)
-                            Text(it.credit, style = MaterialTheme.typography.bodySmall)
-                            OutlinedButton(onClick = {
-                                runCatching { uriHandler.openUri(it.source) }.onFailure { failedSource = true }
-                            }) { Text(it.sourceLabel) }
-                            it.supportingReference?.let { reference ->
-                                Text(reference.summary)
-                                Text(reference.credit, style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton(onClick = {
-                                    failedSource = runCatching { uriHandler.openUri(reference.url) }.isFailure
-                                }) { Text(reference.label) }
-                            }
-                        }
-                        val heightUrl = feature.knownElevationSource?.url
-                        val citedHeight = heightUrl != null && heightUrl == feature.source
-                        val sourcePrefix = if (citedHeight && section != null && source == "Natural Earth")
-                            "Wider map source" else "Source"
-                        Text("$sourcePrefix: $source", style = MaterialTheme.typography.bodySmall)
-                        feature.source?.takeIf { it.startsWith("https://") && it != section?.source }?.let { url ->
-                            val openSource = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }
-                            if (url == heightUrl) {
-                                OutlinedButton(onClick = openSource) { Text("Open height reference") }
-                            } else {
-                                TextButton(onClick = openSource) { Text("Open source (internet)") }
-                            }
-                        }
-                        feature.coordinateSource?.takeIf {
-                            it.startsWith("https://") && it != feature.source && it != section?.source
-                        }?.let { url ->
-                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
-                                Text("Open map reference (internet)")
-                            }
-                        }
-                        feature.sourcedOutline?.referenceSource?.let { url ->
-                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
-                                Text("Open summit reference (internet)")
-                            }
-                        }
-                        if (localShape.requiresOsmAttribution || localShape.sourcedEnglishHeritageCore) feature.sourcedOutline?.source?.let { url ->
-                            TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
-                                Text("Open map data license (internet)")
-                            }
-                        }
-                        if (failedSource) Text("No app could open this source.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (openTerrain != null && !scrollLesson) {
-                if (terrainLabel == "Explore regional terrain" && referenceVisit) {
-                    TextButton(onClick = openTerrain, modifier = Modifier.fillMaxWidth()) { Text(terrainLabel) }
-                } else {
-                    Button(onClick = openTerrain, modifier = Modifier.fillMaxWidth()) { Text(terrainLabel) }
-                }
-            }
-                if (!referenceVisit && roomLabel == null && peakStep == null) {
-                    GeographyAction(if (studied) "Studied" else "Mark studied", mountain, study, !studied)
-                }
-            }
+            outlineCredit?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            feature.localMapCredit?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            feature.summitContourCredit?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            if (failedSource) Text("No browser could open the source.")
         }
     }
-}
 
-@Composable
-private fun GeographyAction(label: String, outlined: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
-    if (outlined) OutlinedButton(onClick = onClick, enabled = enabled,
-        modifier = Modifier.heightIn(min = 48.dp)) { Text(label) }
-    else TextButton(onClick = onClick, enabled = enabled) { Text(label) }
+    Column(Modifier.fillMaxSize()
+        .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+        .padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Card(colors = CardDefaults.cardColors(containerColor = tint, contentColor = colors.onSurface)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(listOfNotNull(feature.category, feature.region).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(feature.name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    if (manualStudy) OutlinedButton(onClick = { study(pendingSkills) },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) {
+                        Text("Mark studied")
+                    } else if (studied) Text("Studied", style = MaterialTheme.typography.labelSmall)
+                }
+                if (peakStep != null || extraMapOptions) FlowRow(Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+                    if (peakStep != null) {
+                        val heightText = if (feature.id == "mountain-peaks-1159105715") "8,848.86"
+                            else feature.elevationM?.let(format::format).orEmpty()
+                        Text("Peak " + peakStep.rank + " of " + peakStep.total + " · " + heightText + " m",
+                            Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelLarge)
+                        val next = when {
+                            peakStep.last && peakStep.total == 7 -> "Back to seven peaks"
+                            peakStep.last -> "Back to peak list"
+                            studied -> "Next peak"
+                            else -> "Skip peak"
+                        }
+                        OutlinedButton(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(next) }
+                    }
+                    if (extraMapOptions) OutlinedButton(onClick = { showMapOptions = true },
+                        modifier = Modifier.heightIn(min = 48.dp)) { Text("Map options") }
+                }
+            }
+        }
+        val visual = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
+        if (showFacts) {
+            GeographyFacts(feature, format, visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState())))
+            OutlinedButton(onClick = { showFacts = false },
+                modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text(if (showPhoto) "Photo" else "Map") }
+        } else {
+            if (showPhoto && preview != null) {
+                Column(visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
+                    LandmarkStory(preview, Modifier.fillMaxWidth())
+                }
+            } else if (detailGeometry != null) {
+                GeographyMap(detailGeometry, countries, focusedShape, pacific,
+                    river = water, terrain = terrain,
+                    modifier = if (compact) Modifier.fillMaxWidth().heightIn(min = 210.dp, max = 250.dp) else visual,
+                    animateFocus = true, boundedRegion = true, showZoomControls = false,
+                    openMapCredit = feature.sourcedOutline?.source?.takeIf { explicitMapCredit }?.let { url ->
+                        { openSource(url) }
+                    },
+                    localGeometry = feature.localMapCredit != null && !showBroaderMap ||
+                        feature.summitContoursMetres.isNotEmpty() || focusedShape.localFieldOverlay || feature.sourcedOutline != null,
+                    outlineCategory = feature.category.takeIf {
+                        feature.localMapCredit != null || feature.summitContoursMetres.isNotEmpty() || feature.sourcedOutline != null
+                    },
+                )
+            } else if (map.failed) TextButton(onClick = loadMap) { Text("Retry map") }
+            else Text("Opening the focused map.")
+            StudyMapActions(areaAction.takeUnless { showPhoto }, "Explore area") { showFacts = true }
+        }
+        if (failedSource && !showMapOptions) Text("No browser could open the source.", style = MaterialTheme.typography.bodySmall)
+    }
 }

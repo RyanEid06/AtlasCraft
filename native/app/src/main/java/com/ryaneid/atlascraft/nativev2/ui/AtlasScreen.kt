@@ -242,8 +242,6 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     val onPractice = roadmapRound || route in setOf(Destination.Practice.name, PRACTICE_TOOLS) ||
         (destinationRoom != null && route == destinationRoom.setup)
     val showPlaying = onPractice && run != null && (destinationRoom == null || pendingRoomSetup == null)
-    val geographyDetailId = entry?.arguments?.getString("id").takeIf { route?.startsWith("geography/") == true }
-    val inlineGeographyBack = geographyDetailId?.startsWith("mountain-") == true
     var atlasLayer by rememberSaveable { mutableStateOf<String?>(null) }
     var atlasReferenceQuery by rememberSaveable { mutableStateOf("") }
     var widgetAnimation by remember { mutableStateOf(0) }
@@ -385,7 +383,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (route != null && !inlineGeographyBack && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
+                        if (route != null && !(fullMap && mapActionInTopBar) && (Destination.entries.none { it.name == route } ||
                                 showPlaying)) {
                             TextButton(onClick = { nav.popBackStack() },
                                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = "Back" }) {
@@ -820,8 +818,9 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             val studiedHere = if (step == null) skill in exposed
                                 else hasStudiedPeak(id, StudiedFacts(studied.orEmpty()))
                             val detailBody: @Composable () -> Unit = {
-                            GeographyDetails(feature, map, catalog.countries, model::loadMap, back = { nav.popBackStack() },
-                                studied = studiedHere,
+                            GeographyDetails(feature, map, catalog.countries, model::loadMap,
+                                studied = studiedHere, knownSkills = exposed,
+                                study = model::markStudied,
                                 visit = GeographyVisit.entries.firstOrNull { it.name == detail.arguments?.getString("visit") }
                                     ?: GeographyVisit.REFERENCE,
                                 peakStep = step,
@@ -829,25 +828,13 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 explore = expedition.takeUnless { localOnly } ?: feature?.takeIf { it.hasRegionalRelief }?.let {
                                     context.regionalReliefAction(it.id)
                                 },
-                                exploreLabel = if (expedition != null && !localOnly) "Explore in 3D" else "Explore regional terrain",
                                 landmark = landmark,
-                                roomLabel = subject?.label,
                                 studyScope = region,
                                 allowReferenceStudy = id in subject?.practice?.featureIds.orEmpty(),
                                 roomOffersPractice = subject == null || feature?.category in subject.allCategories || id in subject.practice.featureIds,
                                 catalogueLoaded = geography.data != null,
                                 catalogueFailed = geography.failed,
-                                retryCatalogue = model::loadGeography,
-                                study = {
-                                    if (feature != null) model.markStudied(buildSet {
-                                        add(skill)
-                                        add("feature.$id.identity")
-                                        if (feature.maps.isNotEmpty()) add("feature.$id.location")
-                                        if (feature.elevationM != null) add("feature.$id.elevation")
-                                        if (feature.lengthKm != null) add("feature.$id.length")
-                                        if (feature.mappedAreaKm2 != null) add("feature.$id.mappedArea")
-                                    })
-                                })
+                                retryCatalogue = model::loadGeography)
                             }
                             when {
                                 feature?.category in mountainCategories -> MountainRoomSurface(detailBody)
@@ -1085,7 +1072,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 } },
                                 loadMap = model::loadMap,
                                 atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.navigate("country/$code") },
-                                feature = { nav.navigate("geography/$it") },
+                                feature = { nav.navigate(featureRoute(it)) },
                                 start = { config -> practice.start(catalog.countries, config); nav.visit(Destination.Practice) },
                                 review = { codes, skill, weaknesses, count, difficulty, contrast ->
                                     practice.startFocusedLearning(catalog.countries, codes, skill, weaknesses, count, difficulty, contrast)

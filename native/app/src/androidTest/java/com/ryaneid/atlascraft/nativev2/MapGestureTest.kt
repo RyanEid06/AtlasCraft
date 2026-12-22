@@ -153,12 +153,15 @@ class MapGestureTest {
             val frame = Rect().also(node::getBoundsInScreen)
             val displayHeight = instrumentation.targetContext.resources.displayMetrics.heightPixels
             assertTrue("Focused mountains map should use at least 45% of the viewport", frame.height() > displayHeight * 0.45f)
-            click(awaitNode("Zoom out"))
-            click(awaitNode("Fit map to region"))
+            assertNull(automation.rootInActiveWindow?.find("Zoom in"))
+            assertNull(automation.rootInActiveWindow?.find("Zoom out"))
+            assertNull(automation.rootInActiveWindow?.find("Fit map to region"))
             assertNull(automation.rootInActiveWindow?.find("Pacific projection"))
             assertNull(automation.rootInActiveWindow?.find("Practice this item"))
             click(awaitNode("Facts"))
-            awaitNode("Source: Natural Earth")
+            awaitNode("Key facts")
+            click(awaitNode("Map"))
+            awaitNode("Focused terrain map")
             assertNull(automation.rootInActiveWindow?.find("Pacific projection"))
             assertNull(automation.rootInActiveWindow?.find("Practice this item"))
         } finally {
