@@ -486,7 +486,7 @@ internal fun GeographyDetails(
                 modifier = (if (scrollLesson) Modifier.heightIn(min = 210.dp, max = 250.dp) else Modifier.weight(1f)).fillMaxWidth(),
                 showOverviewControl = !pilot && !mountain && roomLabel == null, animateFocus = true,
                 showZoomControls = !pilot,
-                openMapCredit = feature.sourcedOutline?.source?.takeIf { pilot }?.let { url ->
+                openMapCredit = feature.sourcedOutline?.source?.takeIf { pilot || focusedShape.sourcedEnglishHeritageCore }?.let { url ->
                     { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }
                 },
                 boundedRegion = mountain || roomLabel != null,
@@ -607,7 +607,7 @@ internal fun GeographyDetails(
                                 Text("Open summit reference (internet)")
                             }
                         }
-                        if (localShape.requiresOsmAttribution) feature.sourcedOutline?.source?.let { url ->
+                        if (localShape.requiresOsmAttribution || localShape.sourcedEnglishHeritageCore) feature.sourcedOutline?.source?.let { url ->
                             TextButton(onClick = { failedSource = runCatching { uriHandler.openUri(url) }.isFailure }) {
                                 Text("Open map data license (internet)")
                             }

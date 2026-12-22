@@ -214,7 +214,7 @@ class GeographyCatalog(private val assets: AssetManager) {
         }
         val outlineRows = listOf(
             "sourced-feature-outlines.json", "waterfall-outlines-odbl.json",
-            "volcanic-rims-odbl.json", "heritage-boundaries-odbl.json",
+            "volcanic-rims-odbl.json", "heritage-boundaries-odbl.json", "heritage-core-ogl.json",
         ).flatMap { file ->
             assets.open(file).bufferedReader().use { reader ->
                 val rows = JSONArray(reader.readText())

@@ -9,7 +9,8 @@ enum class SourcedMapGeometry(val key: String, val osm: Boolean = false, val all
     CONTOURS("topographic-contours"),
     WATERFALL("mapped-waterfall", osm = true, allowsOpenPaths = true),
     VOLCANIC_RIM("mapped-volcanic-rim", osm = true, allowsOpenPaths = true),
-    PROTECTED_AREA("mapped-protected-area", osm = true);
+    PROTECTED_AREA("mapped-protected-area", osm = true),
+    ENGLISH_HERITAGE_CORE("mapped-english-heritage-core");
 
     companion object {
         fun fromKey(key: String): SourcedMapGeometry? = entries.firstOrNull { it.key == key }
@@ -44,6 +45,7 @@ data class GeographyShape(
     val sourcedWaterfall: Boolean get() = sourcedGeometry == SourcedMapGeometry.WATERFALL
     val sourcedVolcanicRim: Boolean get() = sourcedGeometry == SourcedMapGeometry.VOLCANIC_RIM
     val sourcedProtectedArea: Boolean get() = sourcedGeometry == SourcedMapGeometry.PROTECTED_AREA
+    val sourcedEnglishHeritageCore: Boolean get() = sourcedGeometry == SourcedMapGeometry.ENGLISH_HERITAGE_CORE
     val requiresOsmAttribution: Boolean get() = sourcedGeometry?.osm == true
     val localFieldOverlay: Boolean get() = historicalIce || sectionContours || mappedCliff
 }

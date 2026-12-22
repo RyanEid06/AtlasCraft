@@ -177,11 +177,28 @@ for (const packed of parkMaps) {
   assert(packed.maps.every(({path,bounds})=>hasTrace(path) && bounds.length===4 &&
     bounds.every(Number.isFinite) && (path.match(/Z/g)?.length??0)===rings.length))
 }
+const englishBytes=readFileSync(new URL('../sources/english-heritage/core-areas-wgs84.json',import.meta.url))
+const englishSource=JSON.parse(englishBytes)
+const englishMaps=read('heritage-core-ogl.json')
+const englishDigest=createHash('sha256').update(englishBytes).digest('hex')
+assert.equal(englishSource.license,'OGL-3.0')
+assert.equal(englishMaps.length,englishSource.rows.length)
+assert.equal(new Set(englishMaps.map(row=>row.id)).size,englishMaps.length)
+for(const row of englishMaps){
+  const src=englishSource.rows.find(r=>r.id===row.id)
+  assert(src?.landClass==='Core Area' && authoritativeHeritage.has(row.id))
+  assert(!parkSource.has(row.id) && !overlayIds.has(row.id))
+  assert(row.kind==='mapped-english-heritage-core' && row.sourceSha256===englishDigest)
+  const rings=src.geometry.coordinates.flat()
+  for(const ring of rings) validateRing(ring)
+  assert(row.maps.length===2 && row.maps.every(map=>hasTrace(map.path) &&
+    (map.path.match(/Z/g)?.length??0)===rings.length))
+}
 const localContours = read('summit-contours.json').length
 const wallIds = read('mutianyu-traces-odbl.json').ids
 console.log(JSON.stringify({
   definition:'Raw source rows, before canonical aliases and runtime composition. Existing localized overlays listed separately.',
   countries:base,
   features:categoryRows,
-  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), protectedAreaIds:parkMaps.map(row=>row.id), protectedAreaWonderAliases:[...areaAliases.values()].flat(), summitContourRows:localContours, greatWallTraceIds:wallIds},
+  extraGeometry:{sourcedOutlineRows:variants.length, sourcedOutlineIds:[...overlayIds], waterfallOutlineIds:waterfallMaps.map(row=>row.id), riverContextIds:[...contextIds], volcanicRimIds:volcanicMaps.map(row=>row.id), protectedAreaIds:parkMaps.map(row=>row.id), protectedAreaWonderAliases:[...areaAliases.values()].flat(), englishHeritageCoreIds:englishMaps.map(row=>row.id), summitContourRows:localContours, greatWallTraceIds:wallIds},
 },null,2))

@@ -1,0 +1,37 @@
+# Approved study layout implementation plan
+
+> For agentic workers: use executing-plans to implement each checked task in order with exact Android proof.
+
+**Goal:** Apply the approved Niagara study experience throughout AtlasCraft without replacing existing learning, map, or Godot routes.
+
+**Architecture:** Share the location-detail scaffold and compact facts/links, then reuse lifecycle-aware study credit on dedicated lesson routes. Keep the navigation and themes owned by the existing rooms. Record only facts actually presented; existing study IDs, progress and level practice remain the source of truth.
+
+**Tech Stack:** Native Kotlin/Compose, existing Navigation, lifecycle-aware coroutines, Room, JVM and offline Android instrumentation.
+
+**Spec:** Joseph approved the real map-first Niagara screens. Use the existing themed place title, then the focused map, then Explore area on the left when it exists and Facts on the right. No local-map +/-/reset controls. Real facts in short bullets with one clear optional Internet source. Manual Mark studied is for deliberate single-item search only; a guided study visit records after five seconds of eligible foreground reading without navigating away. The trail/readout (such as 0/17), subjects, offline maps and existing 3D content are not redesigned.
+
+## Constraints and checks
+
+- Preserve all routes and stable item IDs. Move variant map/field/photograph controls into a discoverable Map options entry without removing their destinations.
+- No automatic credit for reference-only, search, replay, practice, placeholder or background screens. Preserve completed credit on restart; do not change quiz scoring, question-selection policy or level-unlock requirements.
+- Preserve required data credits in the map/source path. Populate fact bullets from pinned catalog/curated evidence, never guess missing metrics.
+- Preserve safe screen insets, readable action labels and accessible controls on compact or large-text layouts.
+- Tests on the dedicated offline emulator only. Keep original Godot PCK unchanged. Signed ARM64, final CI and release are separate gated tasks, with a 300 MB ceiling.
+
+## 1. Shared location details, Mountains first
+
+- [ ] Update the exact Android test so Everest starts a genuine seven-peak visit, shows no manual study action, earns the existing peak criteria, and allows next/skip without losing progress.
+- [ ] Add a non-Niagara feature test: centered study map first; Facts and Explore side by side below; intentional search alone shows Mark studied. Preserve renderer-unavailable behavior.
+- [ ] Replace the temporary Niagara gate in GeographyScreen/AtlasScreen with shared controls and explicit route intent. Keep photos, detailed fields, broader Great Wall views, data attributions, and existing 3D entry/return.
+- [ ] Add a compact fact model and visible-skill selector, shared foreground timer, and exact regression evidence. Capture Mountain and Waterfalls first, then sample the other geography rooms and their special views.
+
+## 2. Dedicated study surfaces, Countries first
+
+- [ ] Prove a new country remains unlearned after leaving before dwell, saves after eligible foreground reading, and does not auto-advance the sequence. The one-item search retains manual credit.
+- [ ] Carry the same durable credit rules to FocusedStudyScreen (including roadmap, Daily/Puzzle and paused-round entry), Flashcards and WorldFacts. Show explicit Next/review controls without another Mark button; never auto-credit an unrevealed answer.
+- [ ] Replay Europe and seven peaks, then every applicable room mode. Confirm stats, learned-only correct targets, optional unfamiliar distractors, data persistence and quiz-only level completion.
+
+## 3. Release review
+
+- [ ] Capture the compact layout, Android offline regressions, and real 3D entry/orbit/return on a representative unchanged scene. Document physical-only or retention checks still open.
+- [ ] Recheck sourced 2D gaps and data rights before any release. Build/verify the exact signed ARM64, then authorized GitHub CI and package delivery separately.

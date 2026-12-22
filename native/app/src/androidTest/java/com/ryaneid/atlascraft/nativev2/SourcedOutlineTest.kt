@@ -193,6 +193,37 @@ class SourcedOutlineTest {
         assertEquals(park.maps.map { it.path }, wonder.maps.map { it.path })
     }
 
+    @Test fun englishHeritageShowsOnlyVerifiedCoreAreasWithTheirOwnAttribution() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
+        val atlas = app.geography.load().features.associateBy { it.id }
+        val original = JSONObject(app.assets.open("world-heritage.json").bufferedReader().use { it.readText() })
+            .getJSONArray("features")
+        val legacy = (0 until original.length()).associate { i ->
+            original.getJSONObject(i).let { it.getString("id") to it.getJSONArray("maps") }
+        }
+        val confirmed = listOf(370, 371, 425, 488, 496, 426, 795, 373, 1028, 1030, 1084, 428, 1303, 422, 1594)
+        for (id in confirmed) {
+            val feature = atlas.getValue("heritage-$id")
+            assertEquals("World Heritage", feature.category)
+            assertEquals("Mapped heritage core area", feature.sourcedOutline?.label)
+            val credit = feature.sourcedOutline?.credit.orEmpty()
+            assertTrue("Both named sources must retain attribution",
+                "Historic England" in credit && "Ordnance Survey" in credit)
+            assertTrue(feature.sourcedOutline?.note.orEmpty().contains("not the buffer zone"))
+            assertEquals(2, feature.maps.size)
+            for ((index, map) in feature.maps.withIndex()) {
+                val originalMap = legacy.getValue(feature.id).getJSONArray(index)
+                assertEquals(originalMap.optDouble(5, originalMap.getDouble(0)).toFloat(), map.anchor.x)
+                assertEquals(originalMap.optDouble(6, originalMap.getDouble(1)).toFloat(), map.anchor.y)
+                assertTrue(map.path.startsWith("M") && map.path.endsWith("Z"))
+                assertFalse("The government-licensed property shapes are not OSM", map.requiresOsmAttribution)
+            }
+        }
+        for (id in listOf(372, 430, 1029, 1215)) {
+            assertTrue("Unqualified geography stays a reference", atlas.getValue("heritage-$id").maps.all { it.path.isBlank() })
+        }
+    }
+
     @Test fun validatedHeritageAreasKeepTheirStableReferencesAndShowLicensedOutlines() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as AtlasApplication
         val atlas = app.geography.load().features.associateBy { it.id }

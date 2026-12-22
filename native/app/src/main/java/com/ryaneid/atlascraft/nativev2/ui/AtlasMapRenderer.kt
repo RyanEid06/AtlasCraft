@@ -225,6 +225,7 @@ internal fun ReferenceMap(
                         overlay?.sourcedWaterfall == true -> "Mapped waterfall study extent"
                         overlay?.sourcedVolcanicRim == true -> "Mapped volcanic rim"
                         overlay?.sourcedProtectedArea == true -> "Mapped protected-area outline"
+                        overlay?.sourcedEnglishHeritageCore == true -> "Mapped heritage core area"
                         overlay?.localWaterPath != null -> "Summit, elevation contours, mapped water outline and 3D section frame"
                         overlay?.historicalIce == true -> "Historical glacier outline and 3D section frame"
                         overlay?.mappedCliff == true -> "Mapped cliff, summit and 3D section frame"
@@ -356,7 +357,7 @@ internal fun ReferenceMap(
                     // border over a winding river. At park study scale retain land and sea
                     // as context, but don't render the generalised political boundaries.
                     val neutralParkContext = overlay?.let {
-                        it.sourcedProtectedArea && viewport.width <= it.frame.width * 3 &&
+                        (it.sourcedProtectedArea || it.sourcedEnglishHeritageCore) && viewport.width <= it.frame.width * 3 &&
                             viewport.height <= it.frame.height * 3
                     } == true
                     fun paintPath(path: Path, color: Color) {
@@ -625,15 +626,26 @@ internal fun ReferenceMap(
         val showsOsmData = overlay?.requiresOsmAttribution == true || locations.any { it.shape.requiresOsmAttribution } ||
             (frameWithTraces != null && (atlasTraceLayer == null || showAtlasTraces(atlasTraceLayer, frameWithTraces.width, worldWidth)) &&
                 osmTraces.any { trace -> trace.bounds?.let { frameWithTraces.overlaps(it, 0f) } == true })
-        if (showsOsmData) {
-            Text("© OpenStreetMap contributors · ODbL",
-                modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
-                    .then(if (openMapCredit == null) Modifier else Modifier.clickable(
-                        onClickLabel = "Open map data licence in browser", onClick = openMapCredit,
-                    ))
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-                color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+        val showsEnglishHeritage = overlay?.sourcedEnglishHeritageCore == true ||
+            locations.any { it.shape.sourcedEnglishHeritageCore }
+        if (showsOsmData || showsEnglishHeritage) {
+            Column(Modifier.align(Alignment.BottomEnd).padding(4.dp),
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val credits = listOfNotNull(
+                    "© OpenStreetMap contributors · ODbL".takeIf { showsOsmData },
+                    ("© Historic England 2026. Contains Ordnance Survey data " +
+                        "© Crown copyright and database right 2026.").takeIf { showsEnglishHeritage },
+                )
+                credits.forEach { credit ->
+                    Text(credit, modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                        .then(if (openMapCredit == null) Modifier else Modifier.clickable(
+                            onClickLabel = "Open map data licence in browser", onClick = openMapCredit,
+                        ))
+                        .padding(horizontal = 5.dp, vertical = 2.dp),
+                        color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall)
+                }
+            }
         }
         Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { regionPicker() }
         if (showZoomControls && !keepScope) Column(
