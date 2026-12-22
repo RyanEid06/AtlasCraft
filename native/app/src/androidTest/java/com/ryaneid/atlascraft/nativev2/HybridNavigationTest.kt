@@ -345,7 +345,7 @@ class HybridNavigationTest {
     fun lebanonProfileOpensItsShowcaseBeforeTheGenericTerrain() = launched {
         setAtlasQuery("Lebanon")
         click(await("Lebanon", excludeEditable = true))
-        click(await("Featured places"))
+        click(await("Explore places"))
         await("7 places")
         click(await("Byblos"))
         await("Byblos")
@@ -357,7 +357,7 @@ class HybridNavigationTest {
     fun lebanonJeitaShowsAnOfflineCavePhotoWithoutGenericTerrain() = launched {
         setAtlasQuery("Lebanon")
         click(await("Lebanon", excludeEditable = true))
-        click(await("Featured places"))
+        click(await("Explore places"))
         click(await("Jeita Grotto", clickable = true))
         await("Illuminated limestone columns and flowstone inside Jeita Grotto")
         assertNull(automation.rootInActiveWindow?.find("Explore area"))

@@ -22,8 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -106,10 +104,7 @@ internal fun FocusedStudyScreen(
                 if (name != null) Text(name, style = MaterialTheme.typography.headlineSmall)
                 val needsMap = attribute == "location" || attribute == "identity"
                 val needsFlag = attribute == "flag"
-                val answerBounds = Modifier.onGloballyPositioned { coordinates ->
-                    answerVisible = coordinates.size.height > 0 &&
-                        coordinates.boundsInWindow().height >= coordinates.size.height * 0.75f
-                }
+                val answerBounds = Modifier.studyViewport(0.75f) { answerVisible = it }
                 Text(fact ?: "This fact is not available in the local study view.",
                     modifier = if (needsFlag) Modifier else answerBounds)
                 if (fact != null && CountryMeasure.entries.any { it.skill == attribute }) {
@@ -121,10 +116,7 @@ internal fun FocusedStudyScreen(
                 val geometry = map.geometry
                 if (needsMap && geometry != null) {
                     val mapViewport = Modifier.fillMaxWidth().heightIn(max = 200.dp).aspectRatio(1.65f)
-                        .onGloballyPositioned { coordinates ->
-                            mapVisible = coordinates.size.height > 0 &&
-                                coordinates.boundsInWindow().height >= coordinates.size.height * 0.5f
-                        }
+                        .studyViewport(0.5f) { mapVisible = it }
                     if (country != null) QuizMap(geometry, setOf("c:${country.continent}"), countries,
                         MapHighlights(selection = country.code), focusCodes = mapFocus,
                         viewport = mapViewport, keepScope = true, showZoomControls = false) {}

@@ -112,28 +112,38 @@ internal fun GeographyFacts(
     feature: GeographyFeature, format: NumberFormat, modifier: Modifier = Modifier,
 ) {
     val content = remember(feature, format) { geographyFactsContent(feature, format) }
-    val browser = LocalUriHandler.current
-    var couldNotOpen by remember(feature.id) { mutableStateOf(false) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Key facts", style = MaterialTheme.typography.titleLarge)
                 if (content.bullets.isEmpty()) Text("No extra facts are available offline for this place.")
-                for (fact in content.bullets) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("•", color = MaterialTheme.colorScheme.primary)
-                        Text(fact, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                for (fact in content.bullets) StudyFactBullet(fact)
             }
         }
-        if (content.browserUrl != null && content.browserLabel != null) OutlinedButton(onClick = {
-            couldNotOpen = runCatching { browser.openUri(content.browserUrl) }.isFailure
-        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            )) { Text(content.browserLabel) }
-        if (couldNotOpen) Text("No browser could open the source.", style = MaterialTheme.typography.bodySmall)
+        if (content.browserUrl != null && content.browserLabel != null) {
+            StudySourceLink(content.browserLabel, content.browserUrl)
+        }
+    }
+}
+
+@Composable
+internal fun StudySourceLink(label: String, url: String) {
+    val browser = LocalUriHandler.current
+    var couldNotOpen by remember(url) { mutableStateOf(false) }
+    OutlinedButton(onClick = {
+        couldNotOpen = runCatching { browser.openUri(url) }.isFailure
+    }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        )) { Text(label) }
+    if (couldNotOpen) Text("No browser could open the source.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun StudyFactBullet(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("\u2022", color = MaterialTheme.colorScheme.primary)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     }
 }

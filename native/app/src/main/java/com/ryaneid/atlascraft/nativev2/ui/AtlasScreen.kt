@@ -152,6 +152,8 @@ private fun NavHostController.openScopedRoom(route: String, region: String) {
 private fun geographyRoute(category: String, region: String = "") =
     "geography?category=" + Uri.encode(category) + "&region=" + Uri.encode(region)
 
+private fun countryProfileRoute(code: String, visit: GeographyVisit) = "country/" + Uri.encode(code) + "?visit=" + visit.name
+
 private fun featureRoute(
     id: String, subject: String = "", region: String = "", peakStudy: Boolean = false,
     visit: GeographyVisit = GeographyVisit.STUDY,
@@ -307,7 +309,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
     val active = when {
-        (destinationRoom != null && route == destinationRoom.learn) || route == "country/{code}" ||
+        (destinationRoom != null && route == destinationRoom.learn) || route?.startsWith("country/") == true ||
             route == "flashcards" || route == "country-compare" || fullMap ||
             route?.startsWith("geography") == true || route == "featured/{code}" ||
             route == "landmark/{id}" || route == ATLAS_REFERENCE ||
@@ -369,7 +371,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             (destinationRoom != null && route == destinationRoom.learn) -> "Learn"
                         destinationRoom != null || route == PRACTICE_TOOLS -> "Practice"
                         route == ATLAS_REFERENCE -> "Map reference"
-                        route == "country/{code}" -> "Country profile"
+                        route?.startsWith("country/") == true -> "Country profile"
                         route == "featured/{code}" -> "Featured places"
                         route == "landmark/{id}" -> "Landmark"
                         route == "Profile" -> "Preferences"
@@ -513,7 +515,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             CountryRoomSurface {
                                 CountryStudy(catalog.countries, map, studied, model::loadMap, model::markStudied,
                                     openRoom = { nav.navigate(COUNTRY_PRACTICE) },
-                                    openCountryProfile = { code -> nav.navigate("country/$code") },
+                                    openCountryProfile = { code, visit -> nav.navigate(countryProfileRoute(code, visit)) },
                                 ) { region ->
                                     practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, scopes = region))
                                     nav.navigate(COUNTRY_SETUP)
@@ -661,7 +663,12 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             LaunchedEffect(Unit) { model.loadMap(); model.loadGeography() }
                             val openCountry: (Country) -> Unit = {
                                 model.camera.selected = it.code
-                                nav.navigate("country/${it.code}")
+                                nav.navigate(countryProfileRoute(it.code, GeographyVisit.REFERENCE))
+                            }
+                            val openListedCountry: (Country) -> Unit = {
+                                model.camera.selected = it.code
+                                val visit = if (atlasReferenceQuery.isNotBlank()) GeographyVisit.LOOKUP else GeographyVisit.REFERENCE
+                                nav.navigate(countryProfileRoute(it.code, visit))
                             }
                             val studiedCountries = remember(studied) {
                                 studied.orEmpty().mapTo(mutableSetOf()) { it.substringAfter('.').substringBefore('.') }
@@ -692,7 +699,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             if (wide) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
                                     mapContent(Modifier.weight(1.2f).padding(12.dp))
-                                    AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
+                                    AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openListedCountry,
                                         features, map.geometry, atlasLayer, { atlasLayer = it }, openListedFeature,
                                         atlasReferenceQuery, { atlasReferenceQuery = it },
                                         Modifier.weight(1f), model.camera.scope,
@@ -700,7 +707,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                         onGeography = openGeography, onCompare = { nav.navigate("country-compare") })
                                 }
                             } else {
-                                AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openCountry,
+                                AtlasDirectory(catalog, studiedCountries, model::loadCatalog, openListedCountry,
                                     features, map.geometry, atlasLayer, { atlasLayer = it }, openListedFeature,
                                         atlasReferenceQuery, { atlasReferenceQuery = it },
                                     scope = model.camera.scope, onFlashcards = { nav.navigate("flashcards") },
@@ -893,126 +900,25 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 }
                             }
                         }
-                        composable("country/{code}") { detail ->
+                        composable("country/{code}?visit={visit}", arguments = listOf(
+                            navArgument("visit") { defaultValue = GeographyVisit.REFERENCE.name },
+                        )) { detail ->
                             LaunchedEffect(Unit) { model.loadGeography(); model.loadMap() }
                             val country = catalog.countries.firstOrNull { it.code == detail.arguments?.getString("code") }
-                            Page {
-                                TextButton(onClick = { nav.popBackStack() }) { Text("Back to Atlas") }
-                                if (country == null) CatalogStatus(catalog, model::loadCatalog) else {
-                                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surface)) {
-                                        Column(Modifier.fillMaxWidth().padding(16.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally) {
-                                            CountryFlag(country.code, Modifier.size(104.dp, 65.dp), description = "Flag of ${country.name}")
-                                            Text(country.name, Modifier.fillMaxWidth().semantics { heading() },
-                                                style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-                                            Text(listOf(country.subregion, country.continent).distinct().joinToString(" · "),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                                            Text(country.capital, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-                                        }
-                                    }
-                                    OutlinedButton(onClick = { nav.navigate("featured/${country.code}") },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Featured places") }
-                                    map.geometry?.let { geometry ->
-                                        QuizMap(geometry, setOf("c:${country.continent}"), catalog.countries,
-                                            MapHighlights(selection = country.code), focusCodes = setOf(country.code),
-                                            viewport = Modifier.fillMaxWidth().height(208.dp),
-                                            onSelect = { code -> if (code != country.code) nav.navigate("country/$code") })
-                                    } ?: if (map.failed) {
-                                        TextButton(onClick = model::loadMap) { Text("Retry map") }
-                                    } else Text("Opening the country map.")
-                                    val profileSkills = setOf("name", "location", "flag", "continent", "subregion")
-                                        .mapTo(mutableSetOf()) { "country.${country.code}.$it" }
-                                    if (studied.orEmpty().containsAll(profileSkills)) {
-                                        Button(onClick = {
-                                            practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = setOf(country.code)))
-                                            nav.visit(Destination.Practice)
-                                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Practice this country") }
-                                    } else {
-                                        Button(onClick = { model.markStudied(profileSkills) }, enabled = map.geometry != null,
-                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Mark country studied") }
-                                    }
-                                    OutlinedButton(onClick = { nav.navigate("country-compare") },
-                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compare countries") }
-                                    Text("At a glance", style = MaterialTheme.typography.titleLarge)
-                                    if (country.fact.isNotBlank()) StudyCard { Text(country.fact) }
-
-                                    StudyCard {
-                                        Text("Capital", style = MaterialTheme.typography.titleMedium)
-                                        Text(country.capital, style = MaterialTheme.typography.titleLarge)
-                                        country.capitalRoles.forEach { (city, role) -> Text("$city • $role") }
-                                        country.capitalSource?.let { Text("Reference: $it", style = MaterialTheme.typography.bodySmall) }
-                                        PronunciationActions(country, profile.quizSound)
-                                        val introductions = studied
-                                        when {
-                                            introductions == null -> Text("Opening progress…")
-                                            country.capitalSkill in introductions -> Text("Capital studied")
-                                            else -> Button(onClick = { model.introduce(country) }) { Text("Mark capital studied") }
-                                        }
-                                    }
-                                    geography.data?.let { data ->
-                                        val stats = data.countries[country.code]
-                                        if (stats != null) {
-                                            val format = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
-                                            val population = stats.population
-                                            val landKm2 = stats.landKm2
-                                            val neighbors = stats.neighbors.mapNotNull { code -> catalog.countries.firstOrNull { it.code == code }?.name }
-                                            StudyCard {
-                                                Text("Geography", style = MaterialTheme.typography.titleMedium)
-                                                population?.let { Text("Population (${data.year}) ${format.format(it)}") }
-                                                landKm2?.let { Text("Land area (${data.year}) ${format.format(it)} km²") }
-                                                if (population != null && landKm2 != null && landKm2 > 0) {
-                                                    Text("Density ${format.format(population / landKm2)} people/km² of land (population ÷ land area)")
-                                                }
-                                                if (neighbors.isNotEmpty()) Text("Mapped land neighbors · ${neighbors.joinToString(", ")}")
-                                                if (population != null || landKm2 != null) Text(
-                                                    "World Bank · World Development Indicators, ${data.year} observations",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                )
-                                                val facts = buildSet {
-                                                    if (population != null) add("country.${country.code}.population")
-                                                    if (landKm2 != null) add("country.${country.code}.area")
-                                                    if (population != null && landKm2 != null && landKm2 > 0) add("country.${country.code}.density")
-                                                    if (neighbors.isNotEmpty()) add("country.${country.code}.neighbors")
-                                                }
-                                                if (facts.isNotEmpty()) {
-                                                    val saved = studied.orEmpty().containsAll(facts)
-                                                    TextButton(onClick = { model.markStudied(facts) }, enabled = !saved) {
-                                                        Text(if (saved) "Geography facts studied" else "Mark geography facts studied")
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        data.territories[country.code]?.let { details ->
-                                            StudyCard {
-                                                Text("Languages and time zones", style = MaterialTheme.typography.titleMedium)
-                                                val languageName: (String) -> String = { tag ->
-                                                    Locale.forLanguageTag(tag.replace('_', '-')).displayName.ifBlank { tag }
-                                                }
-                                                if (details.officialLanguages.isNotEmpty()) {
-                                                    Text("Official languages · ${details.officialLanguages.joinToString(", ", transform = languageName)}")
-                                                }
-                                                if (details.regionalOrDeFactoLanguages.isNotEmpty()) {
-                                                    Text("Regional or de facto · ${details.regionalOrDeFactoLanguages.joinToString(", ", transform = languageName)}")
-                                                }
-                                                if (details.currencies.isNotEmpty()) {
-                                                    Text("Currencies (${data.currencyDate}) · ${details.currencies.joinToString(", ")}")
-                                                }
-                                                if (details.zones.isNotEmpty()) Text("IANA time zones · ${details.zones.joinToString(", ")}")
-                                            }
-                                        }
-                                    }
-                                    StudyCard {
-                                        Text("Learning progress", style = MaterialTheme.typography.titleMedium)
-                                        for (topic in listOf("location", "flag", "capital", "continent", "subregion", "population", "area", "neighbors")) {
-                                            val id = "country.${country.code}.$topic"
-                                            val recall = skillProgress[id] ?: RecallState()
-                                            Text("${topic.replaceFirstChar { it.titlecase() }} · ${recall.status(reviewDay, id in exposed).label}")
-                                        }
-                                    }
-
-                                }
+                            val visit = GeographyVisit.entries.firstOrNull { it.name == detail.arguments?.getString("visit") }
+                                ?: GeographyVisit.REFERENCE
+                            CountryRoomSurface {
+                                if (country == null) Page { CatalogStatus(catalog, model::loadCatalog) }
+                                else CountryProfileStudy(country, catalog.countries, map, geography.data, visit, studied,
+                                    skillProgress, reviewDay, profile.quizSound, model::loadMap, model::markStudied,
+                                    openCountry = { code -> nav.navigate(countryProfileRoute(code,
+                                        if (visit == GeographyVisit.STUDY) GeographyVisit.STUDY else GeographyVisit.REFERENCE)) },
+                                    explorePlaces = { nav.navigate("featured/" + country.code) },
+                                    compare = { nav.navigate("country-compare") },
+                                    practice = {
+                                        practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, countryCodes = setOf(country.code)))
+                                        nav.visit(Destination.Practice)
+                                    })
                             }
                         }
                         fun NavGraphBuilder.practiceRoute(path: String, room: PracticeRoomSpec? = null) {
@@ -1071,7 +977,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     popUpTo("learning/{page}") { inclusive = true }
                                 } },
                                 loadMap = model::loadMap,
-                                atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.navigate("country/$code") },
+                                atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.navigate(countryProfileRoute(code, GeographyVisit.STUDY)) },
                                 feature = { nav.navigate(featureRoute(it)) },
                                 start = { config -> practice.start(catalog.countries, config); nav.visit(Destination.Practice) },
                                 review = { codes, skill, weaknesses, count, difficulty, contrast ->

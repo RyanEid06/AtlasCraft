@@ -169,6 +169,34 @@ class MapGestureTest {
         }
     }
 
+    @Test
+    fun countryProfileUsesTheMapFirstStudyActions() {
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val activity = instrumentation.startActivitySync(intent)
+        try {
+            openMapReference()
+            enterSearch("Search countries, capitals or regions", "Lebanon")
+            awaitNode("1 country")
+            click(awaitNode("Lebanon", excludeEditable = true))
+            awaitNode("Beirut", excludeEditable = true)
+            val map = Rect().also(awaitNode("World country map")::getBoundsInScreen)
+            val explore = Rect().also(awaitNode("Explore places")::getBoundsInScreen)
+            val facts = Rect().also(awaitNode("Facts")::getBoundsInScreen)
+            assertTrue("Country actions belong below the map", minOf(explore.top, facts.top) >= map.bottom)
+            assertTrue("Facts stays on the right", facts.centerX() > explore.centerX())
+            assertNull(automation.rootInActiveWindow?.find("Zoom in"))
+            assertNull(automation.rootInActiveWindow?.find("Fit map to region"))
+            click(awaitNode("Facts"))
+            awaitNode("Key facts")
+            click(awaitNode("Map"))
+            click(awaitNode("Explore places"))
+            awaitNode("7 places")
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
     private fun openMapReference() {
         click(awaitNode("Preferences"))
         click(awaitNode("Map reference"))

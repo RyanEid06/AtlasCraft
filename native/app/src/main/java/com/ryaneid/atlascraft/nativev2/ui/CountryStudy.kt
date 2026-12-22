@@ -71,7 +71,7 @@ internal fun CountryStudy(
     loadMap: () -> Unit,
     markStudied: (Set<String>) -> Unit,
     openRoom: () -> Unit,
-    openCountryProfile: (String) -> Unit,
+    openCountryProfile: (String, GeographyVisit) -> Unit,
     openPractice: (Set<String>) -> Unit,
 ) {
     // This only restores the view. Actual learning evidence lives in the existing study store.
@@ -215,7 +215,8 @@ internal fun CountryStudy(
                     if (credited) Button(onClick = ::moveNext, modifier = Modifier.heightIn(min = 48.dp)) { Text("Next country") }
                     else OutlinedButton(onClick = ::moveNext, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip") }
                 } else {
-                    OutlinedButton(onClick = { openCountryProfile(current.code) },
+                    OutlinedButton(onClick = { openCountryProfile(current.code,
+                                if (intentionalLookup) GeographyVisit.LOOKUP else GeographyVisit.STUDY) },
                         modifier = Modifier.heightIn(min = 48.dp)) { Text("Country profile") }
                     if (credited) Text("Studied", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     else if (intentionalLookup) OutlinedButton(
