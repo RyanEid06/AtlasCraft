@@ -640,14 +640,16 @@ internal fun ReferenceMap(
         if (showsOsmData || showsEnglishHeritage) {
             Column(Modifier.align(Alignment.BottomEnd).padding(4.dp),
                 horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val osmCredit = "© OpenStreetMap contributors · ODbL".takeIf { showsOsmData }
                 val credits = listOfNotNull(
-                    "© OpenStreetMap contributors · ODbL".takeIf { showsOsmData },
+                    osmCredit,
                     ("© Historic England 2026. Contains Ordnance Survey data " +
                         "© Crown copyright and database right 2026.").takeIf { showsEnglishHeritage },
                 )
                 credits.forEach { credit ->
                     Text(credit, modifier = Modifier
-                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp))
+                        .then(if (credit == osmCredit) Modifier else
+                            Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(4.dp)))
                         .then(if (openMapCredit == null) Modifier else Modifier.clickable(
                             onClickLabel = "Open map data licence in browser", onClick = openMapCredit,
                         ))

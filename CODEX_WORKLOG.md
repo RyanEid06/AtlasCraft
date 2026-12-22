@@ -1351,3 +1351,20 @@ comparison is pending. The dark edge coloration is a separate art issue.
 
 - R9 passed all 75 exact Android cases on the dedicated offline emulator in 260.194 s, plus 15 source smoke and 10 targeted cases. JVM and x86/ARM64 lint passed; all 83 shared content assets match exactly between APKs. This is emulator evidence, not a claim of full ARM64 physical-device QA.
 - Saved a new Desktop file, AtlasCraft-2.4.0-private-preview-arm64.apk (132,446,562 bytes; SHA-256 4D971E909FA4E5E67A246AD99E0DC4331A77E8022765651B367F0B646CFBAD01). Verified alignment, single arm64-v8a ABI, normal release package/version, permanent signer and that the Desktop copy matched the verified staging artifact. No GitHub publication. Remaining full-map visual/source coverage is tracked separately.
+
+### Dec 22 21:18 Beirut | Clean split visual review only
+
+- Joseph selected Clean split and requested a flag next to Lebanon and a colon. Places keep a right-aligned title, a modest category icon on the left, and whitespace above the preview instead of the extra ruled line. Flags are added only for an exact single-country match; non-country and cross-border locations remain plain. The shared Learn header divider stays.
+- The previously delivered private Desktop APK was removed at Joseph's request after verifying the exact filename and SHA. No replacement release APK will be made or placed on the Desktop before his next direction. R10 is an offline debug emulator preview for screenshot and regression verification only.
+
+- 21:23 Beirut: real R10 proof caught the flag split from its country on a second line. R11 reserves only the needed place-title width and keeps the flag glued to the country with a nonbreaking space. The exact R11 QA build (E9F1DC6691AB815F99FBDC9F56B33BC4E8686A0C98E56035160A8D429DE858C7) passed JVM/debug-lint and its offline Baalbek screenshot shows the final one-line header and no lower line. Screenshot delivered; no new signed release APK or Desktop APK.
+
+### Dec 22 21:34 Beirut | Full Baalbek lookup and final credit placement
+
+- Joseph superseded the tentative startup/Facts layout and chose to retain the existing bottom-right OpenStreetMap wording, color, and behavior, with no white background. No startup notice or additional Facts attribution was added.
+- Exact R12 emulator APK D1059EF05F717B71BB6F47C88C1B6816AD311EC2B89D334FDA0C7B72E9105768 built with offline JVM checks and debug lint. The real trace went Map reference → Baalbek search results → Landmarks Baalbek map → Facts → Map; the two map screenshots matched byte-for-byte. All five captures were delivered. R11 had passed all 75 Android regressions; R12 was independently verified through the actual lookup, not reported as another full run. No replacement release APK or Desktop delivery.
+
+### Dec 22 21:51 Beirut | Official release #2 authorized
+
+- Joseph approved packaging the current study/lookup build as the second official GitHub release and requested a direct download after hosted CI. Unfinished 2D and 3D work now belongs in v3; do not claim worldwide visual completion. No Desktop copy. Keep immutable v1 untouched.
+- Freeze the approved R12 source (clean split and readable credit without a box). Run exact offline Android regression and ARM64 release checks, link the hosted native and legacy CI on the same SHA, and verify the existing release key and uploaded APK hash before publishing the immutable release.

@@ -95,7 +95,6 @@ internal fun CountryProfileStudy(
                     },
                 )
                 if (!factsOpen) {
-                    StudyPreviewDivider()
                     val geometry = map.geometry
                     if (geometry != null) {
                         QuizMap(geometry, setOf("c:" + country.continent), countries, MapHighlights(selection = country.code),

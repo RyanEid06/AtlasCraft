@@ -1,9 +1,8 @@
 # AtlasCraft - World Geography
 
-AtlasCraft 2.3.1 Hybrid is an offline Android geography game (Android 7.0/API 24 and later). Home, Atlas, Practice and Progress cover **197 country entries**, World and Pacific maps, **42 ordinary practice modes** plus guided daily challenge, daily puzzle, daily replay and skill review. It keeps practice, preferences and learning evidence locally. It contains no account, analytics or network permission.
+AtlasCraft 2.4.0 is an offline Android geography game (Android 7.0/API 24 and later). It includes **197 country outlines**, World and Pacific maps, and **14 themed study roadmaps** across **47 supported practice modes**. Dashboard, Learn, Practice and Stats keep learning progress and settings on the device. There is no account, analytics, or network permission.
 
-The Hybrid redesign keeps Home, Atlas, Practice and Progress familiar. Daily Learning opens with a real flag and place details; Browse Countries pairs each flag with the country and capital. Atlas keeps the map first, with searchable map layers and a list for named places. The Atlas also has flashcards, two-country comparison and physical geography reference views. The Rivers collection pairs its directory with projected river courses. Saved sets, set history, daily learning and local reminders remain available. Progress includes a mastery map, mistake notebook, learning paths and measured recall summaries. The learning track puts the next recommended level first and keeps practice levels available independently. Optional English pronunciation uses an installed offline Android voice only.
-
+Start in Learn with a subject roadmap or a custom regional study session. Guided lessons save visible study automatically; completing the practice round advances the trail, and completed levels can be reviewed. Map reference is a separate browse and lookup tool: pick a map layer and region, or search for a place. Location details lead with a map or photo, then Facts and an exploration action where available. OpenStreetMap credit stays visible on maps that use that data.
 **Study first.** Use a guided lesson or mark material studied in Atlas to
 unlock practice. Home's **Review what I've learned** uses all recorded study,
 not just this week's activity. The correct answer has to be from studied
@@ -13,7 +12,7 @@ daily puzzle opens once you have studied a country on the map.
 
 The **Daily Puzzle** gives you up to five map guesses and its own solve streak. Three optional practice challenges draw on studied material without affecting that streak. The learning track leads from orientation through map, flag, capital and mixed recall. The home-screen widget has one action and resumes available play.
 
-Zoom into the Atlas to reveal landmarks and physical features. Guides cover all 197 countries and 11 detailed offline 3D expeditions. Thousands of other reference points use coarse measured regional terrain, not individual landmark models. See the [expedition sources and build notes](native/expedition/README.md).
+Zoom into the Atlas to reveal landmarks and physical features. Worldwide 2D outlines and bespoke 3D models are not complete; the remaining map and visual work is planned for v3. Guides cover all 197 countries and 11 detailed offline 3D expeditions. Thousands of other reference points use coarse measured regional terrain, not individual landmark models. See the [expedition sources and build notes](native/expedition/README.md).
 
 ### Build, test and update
 

@@ -200,10 +200,7 @@ internal fun CountryStudy(
                 )
             }
         }
-        if (current != null) {
-            item { StudyPreviewDivider() }
-            countryStudyMap()
-        }
+        if (current != null) countryStudyMap()
         if (current != null && currentSkill != null) item {
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 itemVerticalAlignment = Alignment.CenterVertically) {

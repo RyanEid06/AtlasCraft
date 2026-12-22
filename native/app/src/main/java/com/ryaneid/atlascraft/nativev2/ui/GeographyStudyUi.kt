@@ -1,15 +1,16 @@
 package com.ryaneid.atlascraft.nativev2.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -32,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.ryaneid.atlascraft.nativev2.domain.Country
 import com.ryaneid.atlascraft.nativev2.domain.GeographyFeature
 import com.ryaneid.atlascraft.nativev2.domain.hasPartialMappedLakeArea
 import com.ryaneid.atlascraft.nativev2.domain.knownElevationSource
+import com.ryaneid.atlascraft.nativev2.domain.normalize
 import java.text.NumberFormat
 import kotlinx.coroutines.delay
 
@@ -80,37 +83,56 @@ internal fun StudyIdentityHeader(
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().padding(
         horizontal = if (eyebrow == null) 4.dp else 6.dp,
-        vertical = if (eyebrow == null) 4.dp else 8.dp,
+        vertical = if (eyebrow == null) 8.dp else 10.dp,
     ),
         verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            leading?.invoke()
-            eyebrow?.let {
-                Text(it, Modifier.weight(0.85f), color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.titleMedium)
-            }
-            Column(Modifier.weight(1f), horizontalAlignment = if (eyebrow == null) Alignment.Start else Alignment.End) {
-                Text(title, titleModifier.semantics { heading() }, color = colors.onSurface,
-                    textAlign = if (eyebrow == null) TextAlign.Start else TextAlign.End,
-                    style = if (eyebrow == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-                subtitle?.takeIf(String::isNotBlank)?.let {
-                    Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val titleMaxWidth = maxWidth * 0.50f
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                leading?.invoke()
+                eyebrow?.let {
+                    Text(it, Modifier.weight(1f), color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium)
                 }
+                val titleWidth = if (eyebrow == null) Modifier.weight(1f) else Modifier.widthIn(max = titleMaxWidth)
+                Column(titleWidth, horizontalAlignment = if (eyebrow == null) Alignment.Start else Alignment.End) {
+                    Text(title, titleModifier.semantics { heading() }, color = colors.onSurface,
+                        textAlign = if (eyebrow == null) TextAlign.Start else TextAlign.End,
+                        style = if (eyebrow == null) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+                    subtitle?.takeIf(String::isNotBlank)?.let {
+                        Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                trailing?.invoke()
             }
-            trailing?.invoke()
         }
         footer?.let { Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium) }
     }
 }
 
-@Composable
-internal fun StudyPreviewDivider() {
-    HorizontalDivider(
-        modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 4.dp),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
-    )
+internal fun studyPlaceLabel(category: String, region: String?, countries: List<Country>): String {
+    val icon = when (category) {
+        "Landmarks", "World Heritage" -> "🏛"
+        "Wonders" -> "✨"
+        "Mountain peaks", "Mountain ranges" -> "⛰"
+        "Volcanoes" -> "🌋"
+        "Rivers", "Waterfalls", "Lakes and reservoirs" -> "💧"
+        "Oceans", "Seas", "Bays and gulfs", "Straits and channels" -> "🌊"
+        "Islands", "Peninsulas and capes" -> "🏝"
+        "Deserts" -> "🏜"
+        "Polar regions" -> "❄"
+        "Cities", "Capitals" -> "🏙"
+        else -> "🧭"
+    }
+    val place = region?.trim()?.takeIf(String::isNotEmpty) ?: return "$icon $category"
+    val key = normalize(place)
+    val code = countries.singleOrNull { normalize(it.name) == key }?.code?.uppercase()
+    val flag = code?.takeIf { it.length == 2 && it.all { ch -> ch in 'A'..'Z' } }?.let { iso ->
+        buildString { iso.forEach { appendCodePoint(0x1F1E6 + (it - 'A')) } }
+    }
+    val location = if (flag == null) place else "$flag\u00a0$place"
+    return "$icon $category: $location"
 }
 
 @Composable

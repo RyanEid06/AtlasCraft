@@ -1,7 +1,6 @@
 # AtlasCraft release checklist
 
-This is the release order agreed on December 21, 2026. Do not skip ahead:
-**Second release: B. Study roadmaps, then A1. Sourced 2D coverage, then C. Signed GitHub release. A2. Further 3D art follows in later updates.**
+**December 22 decision:** official release #2 covers the verified study and lookup experience with the existing offline maps and 3D. Broader 2D coverage, bespoke 3D, and worldwide landmark showcases are v3 work. Do not present deferred visuals as complete. Rights and attribution for shipped assets, exact-build checks, and signed delivery remain release gates.
 Tick an item only with evidence for the stated artifact and test. The
 [follow-through worklog](FOLLOW_THROUGH.md) retains detailed QA history and
 the [verification ledger](VERIFICATION.md) distinguishes observed evidence
@@ -311,7 +310,7 @@ unchanged. A visible trail does not prove every full session.
   regional selection and resume. Retest the familiar Europe and seven-peak
   workflow plus widget and Daily Puzzle on the final app.
 
-## A1. Finish the sourced 2D map before the second release
+## A1. Sourced 2D map follow-through (remaining coverage moves to v3)
 
 - [x] Inventory exact native runtime by visible category: countries and dependencies as polygons; rivers and walls as courses; lakes, islands, deserts, ranges and appropriate coastal water as shapes; peaks and volcanoes as measured contours or mapped summit/crater sections. A building pin is valid. A city or point reference is not a fake boundary.
   Initial observed runtime inventory is in the Dec 22 R13 worklog. It is a
@@ -324,9 +323,9 @@ unchanged. A visible trail does not prove every full session.
   for the asset boundary and redistribution terms.
 - [ ] Record World and Pacific shape coverage separately, including source, stable feature ID, compact/zoomed visibility, and rendered crop evidence. Do not count a box, buffer around a pin, regional renderer record, or duplicate alias as a verified real outline.
 - [ ] Preserve original coordinates, feature IDs, clip/camera paths, practice scope, and current 3D entry points. Existing 3D app behavior remains a regression gate; new bespoke 3D visuals, more seven-place country portfolios, and art sign-off are separate follow-up work.
-- [ ] Resolve missing map sources and redistribution terms before publishing; disclose any actual point-only classes that remain and never call them complete 2D geometry.
+- [ ] Resolve redistribution terms for shipped content before publishing. Missing outlines may be deferred to v3; disclose the current point-only classes and do not call them complete.
 
-## C. Final CI, signing and delivery after B and A1
+## C. Final CI, signing and GitHub delivery
 
 - [ ] Review the production source and diff. Keep intermediate models,
   captured QA frames, personal data and signing material out of Git.
@@ -342,7 +341,5 @@ unchanged. A visible trail does not prove every full session.
 - [ ] Verify the final existing-key ARM64 signed APK, actual size below the
   owner ceiling of **300,000,000 bytes**, one ABI, hash, manifests and
   payload match. Build into a fresh output directory; inspect for large
-  unreferenced incremental ZIP slots. Copy only the final approved APK
-  to the Windows Desktop and verify its checksum again.
-- [ ] Report the exact result, tests and any real remaining gaps. Do not
-  call the build done if a requirement in this checklist is still open.
+  unreferenced incremental ZIP slots. Publish only the final approved APK as a GitHub release asset, then verify the download checksum again. No Desktop delivery.
+- [ ] Report the exact result, tests and any real remaining gaps. Do not call deferred v3 work or untested physical-device checks done.

@@ -425,7 +425,7 @@ internal fun GeographyDetails(
         .padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         StudyIdentityHeader(
             title = feature.name,
-            eyebrow = listOfNotNull(feature.category, feature.region).joinToString(" · "),
+            eyebrow = studyPlaceLabel(feature.category, feature.region, countries),
             trailing = {
                 if (manualStudy) OutlinedButton(onClick = { study(pendingSkills) },
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -448,7 +448,6 @@ internal fun GeographyDetails(
             }
             OutlinedButton(onClick = peakStep.advance, modifier = Modifier.heightIn(min = 48.dp)) { Text(next) }
         }
-        if (!showFacts) StudyPreviewDivider()
         val visual = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()
         if (showFacts) {
             Column(visual.then(if (compact) Modifier else Modifier.verticalScroll(rememberScrollState())),
