@@ -189,7 +189,11 @@ class MapGestureTest {
             assertNull(automation.rootInActiveWindow?.find("Fit map to region"))
             click(awaitNode("Facts"))
             awaitNode("Key facts")
-            click(awaitNode("Map"))
+            val mapReturn = generateSequence(awaitNode("Map")) { it.parent }.first { it.isClickable }
+            val mapReturnBounds = Rect().also(mapReturn::getBoundsInScreen)
+            val density = instrumentation.targetContext.resources.displayMetrics.density
+            assertTrue("The full Facts return target stays above the tab bar", mapReturnBounds.height() >= 47 * density)
+            click(mapReturn)
             click(awaitNode("Explore places"))
             awaitNode("7 places")
         } finally {

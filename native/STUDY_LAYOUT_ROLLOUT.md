@@ -29,8 +29,9 @@
 
 - [x] Prove a new country remains unlearned after skipping before dwell, saves after eligible foreground reading, and does not auto-advance. Typed one-item search retains manual credit. Add exact recovery of a frozen round after timed focused study.
 - [ ] Finish auditing shared FocusedStudyScreen from all entry points (roadmap, Daily Puzzle and paused round); paused-round recovery passed, other entries still require explicit checks.
-- [ ] Apply the map-first structure and explicit entry intent to Country Profile. Keep Featured Places, pronunciation, comparisons and sources reachable without extra map controls.
-- [ ] Extend durable foreground credit to Flashcards and WorldFacts. Show explicit Next/review controls without another Mark button; never auto-credit an unrevealed answer.
+- [x] Apply the map-first structure and explicit entry intent to Country Profile. Preserve Featured Places, pronunciation, comparisons and sources. Exact profile R1 passed 69 offline tests; a screen review prompted a pinned Facts return, and the existing route ID is preserved in the next candidate.
+- [x] Extend durable foreground credit to Flashcards and World Facts. Verified a capital revealed briefly does not count, a held answer saves, and typed World Facts lookup remains manual. Candidate passed 71/71 offline Android checks.
+- [ ] Audit and migrate the last older guided lesson surfaces: Daily Challenge and legacy Learning Studio. Keep Daily Puzzle streak, saved assignment, explicit Next and practice rewards separate.
 - [ ] Replay Europe and seven peaks, then every applicable room mode. Confirm stats, learned-only correct targets, optional unfamiliar distractors, data persistence and quiz-only level completion.
 
 ## 3. Release review

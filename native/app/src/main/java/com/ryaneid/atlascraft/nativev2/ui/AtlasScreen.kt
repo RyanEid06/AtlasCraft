@@ -60,11 +60,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.Lifecycle
@@ -135,8 +133,6 @@ import com.ryaneid.atlascraft.nativev2.ui.rooms.worldfacts.worldFactRoom
 import com.ryaneid.atlascraft.nativev2.widget.AtlasWidget
 import com.ryaneid.atlascraft.nativev2.widget.WidgetRoute
 import com.ryaneid.atlascraft.nativev2.widget.scheduleReminder
-import java.text.NumberFormat
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -152,7 +148,13 @@ private fun NavHostController.openScopedRoom(route: String, region: String) {
 private fun geographyRoute(category: String, region: String = "") =
     "geography?category=" + Uri.encode(category) + "&region=" + Uri.encode(region)
 
-private fun countryProfileRoute(code: String, visit: GeographyVisit) = "country/" + Uri.encode(code) + "?visit=" + visit.name
+private const val COUNTRY_VISIT = "country.profile.visit"
+
+private fun NavHostController.openCountryProfile(code: String, visit: GeographyVisit) {
+    // Keep the historic route ID so saved back stacks remain readable on upgrade.
+    navigate("country/" + Uri.encode(code))
+    currentBackStackEntry?.savedStateHandle?.set(COUNTRY_VISIT, visit.name)
+}
 
 private fun featureRoute(
     id: String, subject: String = "", region: String = "", peakStudy: Boolean = false,
@@ -309,7 +311,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { practice.pause() }
     val fullMap = route == "atlas-map"
     val active = when {
-        (destinationRoom != null && route == destinationRoom.learn) || route?.startsWith("country/") == true ||
+        (destinationRoom != null && route == destinationRoom.learn) || route == "country/{code}" ||
             route == "flashcards" || route == "country-compare" || fullMap ||
             route?.startsWith("geography") == true || route == "featured/{code}" ||
             route == "landmark/{id}" || route == ATLAS_REFERENCE ||
@@ -371,7 +373,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             (destinationRoom != null && route == destinationRoom.learn) -> "Learn"
                         destinationRoom != null || route == PRACTICE_TOOLS -> "Practice"
                         route == ATLAS_REFERENCE -> "Map reference"
-                        route?.startsWith("country/") == true -> "Country profile"
+                        route == "country/{code}" -> "Country profile"
                         route == "featured/{code}" -> "Featured places"
                         route == "landmark/{id}" -> "Landmark"
                         route == "Profile" -> "Preferences"
@@ -515,7 +517,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             CountryRoomSurface {
                                 CountryStudy(catalog.countries, map, studied, model::loadMap, model::markStudied,
                                     openRoom = { nav.navigate(COUNTRY_PRACTICE) },
-                                    openCountryProfile = { code, visit -> nav.navigate(countryProfileRoute(code, visit)) },
+                                    openCountryProfile = { code, visit -> nav.openCountryProfile(code, visit) },
                                 ) { region ->
                                     practice.configure(PracticeConfig(PracticeMode.FIND_COUNTRY, scopes = region))
                                     nav.navigate(COUNTRY_SETUP)
@@ -610,7 +612,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             composable(subject.learnRoute) { roomEntry ->
                                 val region by roomEntry.savedStateHandle.getStateFlow(ROOM_SCOPE, "").collectAsStateWithLifecycle()
                                 subject.practice.surface {
-                                    Flashcards(catalog.countries, region, studied.orEmpty(), model::introduce,
+                                    Flashcards(catalog.countries, region, studied, model::introduce,
                                         focusedDeck = subject.deck, banner = subject.banner,
                                         openPractice = { nav.openScopedRoom(subject.practiceRoute, it) },
                                         close = { nav.popBackStack() })
@@ -663,12 +665,12 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             LaunchedEffect(Unit) { model.loadMap(); model.loadGeography() }
                             val openCountry: (Country) -> Unit = {
                                 model.camera.selected = it.code
-                                nav.navigate(countryProfileRoute(it.code, GeographyVisit.REFERENCE))
+                                nav.openCountryProfile(it.code, GeographyVisit.REFERENCE)
                             }
                             val openListedCountry: (Country) -> Unit = {
                                 model.camera.selected = it.code
                                 val visit = if (atlasReferenceQuery.isNotBlank()) GeographyVisit.LOOKUP else GeographyVisit.REFERENCE
-                                nav.navigate(countryProfileRoute(it.code, visit))
+                                nav.openCountryProfile(it.code, visit)
                             }
                             val studiedCountries = remember(studied) {
                                 studied.orEmpty().mapTo(mutableSetOf()) { it.substringAfter('.').substringBefore('.') }
@@ -850,7 +852,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                             }
                         }
                         composable("flashcards") {
-                            Flashcards(catalog.countries, model.camera.scope, studied.orEmpty(), model::introduce) {
+                            Flashcards(catalog.countries, model.camera.scope, studied, model::introduce) {
                                 nav.popBackStack()
                             }
                         }
@@ -900,19 +902,19 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                 }
                             }
                         }
-                        composable("country/{code}?visit={visit}", arguments = listOf(
-                            navArgument("visit") { defaultValue = GeographyVisit.REFERENCE.name },
-                        )) { detail ->
+                        composable("country/{code}") { detail ->
                             LaunchedEffect(Unit) { model.loadGeography(); model.loadMap() }
                             val country = catalog.countries.firstOrNull { it.code == detail.arguments?.getString("code") }
-                            val visit = GeographyVisit.entries.firstOrNull { it.name == detail.arguments?.getString("visit") }
+                            val visitName by detail.savedStateHandle.getStateFlow(COUNTRY_VISIT, GeographyVisit.REFERENCE.name)
+                                .collectAsStateWithLifecycle()
+                            val visit = GeographyVisit.entries.firstOrNull { it.name == visitName }
                                 ?: GeographyVisit.REFERENCE
                             CountryRoomSurface {
                                 if (country == null) Page { CatalogStatus(catalog, model::loadCatalog) }
                                 else CountryProfileStudy(country, catalog.countries, map, geography.data, visit, studied,
-                                    skillProgress, reviewDay, profile.quizSound, model::loadMap, model::markStudied,
-                                    openCountry = { code -> nav.navigate(countryProfileRoute(code,
-                                        if (visit == GeographyVisit.STUDY) GeographyVisit.STUDY else GeographyVisit.REFERENCE)) },
+                                    skillProgress, exposed, reviewDay, profile.quizSound, model::loadMap, model::markStudied,
+                                    openCountry = { code -> nav.openCountryProfile(code,
+                                        if (visit == GeographyVisit.STUDY) GeographyVisit.STUDY else GeographyVisit.REFERENCE) },
                                     explorePlaces = { nav.navigate("featured/" + country.code) },
                                     compare = { nav.navigate("country-compare") },
                                     practice = {
@@ -977,7 +979,7 @@ fun AtlasScreen(model: AtlasViewModel, practice: PracticeViewModel, target: Widg
                                     popUpTo("learning/{page}") { inclusive = true }
                                 } },
                                 loadMap = model::loadMap,
-                                atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.navigate(countryProfileRoute(code, GeographyVisit.STUDY)) },
+                                atlas = { code -> if (code == null) nav.visit(Destination.Atlas) else nav.openCountryProfile(code, GeographyVisit.STUDY) },
                                 feature = { nav.navigate(featureRoute(it)) },
                                 start = { config -> practice.start(catalog.countries, config); nav.visit(Destination.Practice) },
                                 review = { codes, skill, weaknesses, count, difficulty, contrast ->

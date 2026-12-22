@@ -439,6 +439,88 @@ class HybridNavigationTest {
         verifyDeckRoom("Capitals", "South Asia", "Show capital", "Practice these capitals", "Capital match")
     }
 
+    @Test
+    fun capitalDeckCreditsOnlyARevealedAnswerAfterReading() {
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        val country = app.catalog.load().first { it.continent == "Asia" }
+        val skill = "country." + country.code + ".capital"
+        withUnstudied(app, setOf(skill)) {
+            launched {
+                click(await("Learn", clickable = true))
+                touch(revealByTouch("Capitals"))
+                click(await("Region: World", clickable = true))
+                touch(revealByTouch("Asia"))
+                await(country.name)
+                assertTrue(!runBlocking { skill in app.learning.introductions().first() })
+                touch(revealByTouch("Show capital"))
+                await(country.capital)
+                assertNull("The revealed flashcard has no manual credit button",
+                    automation.rootInActiveWindow?.find("Mark studied"))
+                touch(revealByTouch("Hide answer"))
+                assertTrue("Hiding a just-revealed answer does not save it",
+                    !runBlocking { skill in app.learning.introductions().first() })
+                touch(revealByTouch("Show capital"))
+                await("Studied")
+                assertTrue(runBlocking { skill in app.learning.introductions().first() })
+                await(country.capital)
+            }
+        }
+    }
+
+    @Test
+    fun worldFactsCreditsBrowsingButKeepsTypedLookupManual() {
+        val app = instrumentation.targetContext.applicationContext as AtlasApplication
+        val browseSkill = "country.AF.population"
+        val lookupSkill = "country.AL.population"
+        withUnstudied(app, setOf(browseSkill, lookupSkill)) {
+            launched {
+                click(await("Learn", clickable = true))
+                touch(revealByTouch("World facts"))
+                await("World facts lab")
+                await("Search countries to study")
+                clickReady("Afghanistan")
+                await("Choose another country")
+                assertNull("A browsed fact has no manual credit button",
+                    automation.rootInActiveWindow?.find("Mark studied"))
+                assertTrue(!runBlocking { browseSkill in app.learning.introductions().first() })
+                await("Studied")
+                assertTrue(runBlocking { browseSkill in app.learning.introductions().first() })
+                touch(revealByTouch("Choose another country"))
+                val label = await("Search countries to study")
+                val field = generateSequence(label) { it.parent }.firstOrNull { it.isVisibleToUser && it.isEditable }
+                    ?: automation.rootInActiveWindow?.visibleEditables()?.singleOrNull()
+                    ?: error("Missing World Facts search")
+                assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                    putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "Albania")
+                }))
+                clickReady("Albania", excludeEditable = true)
+                await("Mark studied", clickable = true)
+                assertTrue(!runBlocking { lookupSkill in app.learning.introductions().first() })
+            }
+        }
+    }
+
+    private fun withUnstudied(app: AtlasApplication, skills: Set<String>, action: () -> Unit) {
+        assumeTrue(app.packageName.endsWith(".releaseqa"))
+        val original = runBlocking {
+            ByteArrayOutputStream().use { buffer ->
+                app.backup.export(buffer)
+                app.backup.preview(buffer.toByteArray().inputStream())
+            }
+        }
+        val clean = BackupPreview(original.profile, original.roundCount, original.setCount, original.exportedAt,
+            original.schema, original.formatVersion, original.attempts, original.tables.mapValues { (table, rows) ->
+                if (table in setOf("skill_introduction", "skill_progress"))
+                    rows.filterNot { it.getAsString("skillId") in skills } else rows
+            })
+        try {
+            runBlocking { assertTrue(app.backup.restore(clean)) }
+            action()
+        } finally {
+            runBlocking { assertTrue(app.backup.restore(original)) }
+        }
+    }
+
     private fun verifyDeckRoom(room: String, subregion: String, revealAnswer: String, practice: String, mode: String) {
         click(await("Learn", clickable = true))
         click(await(room, clickable = true))
@@ -589,12 +671,12 @@ class HybridNavigationTest {
         try { check() } finally { instrumentation.runOnMainSync { activity.finish() } }
     }
 
-    private fun clickReady(label: String) {
+    private fun clickReady(label: String, excludeEditable: Boolean = false) {
         // A Compose transition can invalidate the first clickable node snapshot.
         // Reacquire the semantic button rather than substituting an unchecked screen tap.
         reveal(label)
         repeat(12) {
-            val node = automation.rootInActiveWindow?.find(label, clickable = true)
+            val node = automation.rootInActiveWindow?.find(label, clickable = true, excludeEditable = excludeEditable)
             val target = generateSequence(node) { it.parent }.firstOrNull { it.isEnabled && it.isClickable }
             if (target?.refresh() == true && target.isVisibleToUser &&
                 target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return

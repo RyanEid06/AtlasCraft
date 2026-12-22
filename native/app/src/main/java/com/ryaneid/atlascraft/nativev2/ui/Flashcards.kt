@@ -44,7 +44,7 @@ internal enum class DeckKind(val label: String, val skill: String) {
 internal fun Flashcards(
     countries: List<Country>,
     scope: String,
-    introductions: List<String>,
+    introductions: List<String>?,
     markStudied: (Country, String) -> Unit,
     focusedDeck: DeckKind? = null,
     banner: (@Composable () -> Unit)? = null,
@@ -58,9 +58,17 @@ internal fun Flashcards(
     var current by rememberSaveable(activeScope) { mutableIntStateOf(0) }
     var faceUp by rememberSaveable(activeScope) { mutableStateOf(false) }
     var deck by rememberSaveable(focusedDeck) { mutableStateOf(focusedDeck ?: DeckKind.Capitals) }
-    val known = remember(introductions) { introductions.toHashSet() }
+    val known = remember(introductions) { introductions?.toHashSet() }
     var drag by remember { mutableFloatStateOf(0f) }
     val card = order.getOrNull(current)
+    val creditKey = card?.let { "country." + it.code + "." + deck.skill }
+    var chooserObscures by remember { mutableStateOf(false) }
+    var answerVisible by remember(creditKey, faceUp) { mutableStateOf(false) }
+    var promptVisible by remember(creditKey, faceUp) { mutableStateOf(false) }
+    val studied = creditKey != null && known?.contains(creditKey) == true
+    ForegroundStudyCredit(creditKey, known != null && !studied && faceUp && !chooserObscures && answerVisible && promptVisible) {
+        card?.let { markStudied(it, deck.skill) }
+    }
 
     fun move(delta: Int) {
         if (order.isEmpty()) return
@@ -74,7 +82,7 @@ internal fun Flashcards(
     ) {
         if (focused) {
             banner?.invoke()
-            StudyRegionControls(countries, activeScope, { activeScope = it })
+            StudyRegionControls(countries, activeScope, { activeScope = it }, reportChooserVisible = { chooserObscures = it })
         } else {
             OutlinedButton(onClick = close) { Text("Back to Atlas") }
             Text("Flashcards", style = MaterialTheme.typography.headlineMedium)
@@ -109,11 +117,11 @@ internal fun Flashcards(
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                if (deck == DeckKind.Flags) CountryFlag(card.code, Modifier.size(160.dp, 96.dp),
+                if (deck == DeckKind.Flags) CountryFlag(card.code, Modifier.size(160.dp, 96.dp).studyViewport(0.65f) { promptVisible = it },
                     description = if (faceUp) "Flag of ${card.name}" else "Flag to identify")
                 else {
                     if (focusedDeck == DeckKind.Capitals) Text("Capital of", style = MaterialTheme.typography.labelLarge)
-                    Text(card.name, style = MaterialTheme.typography.titleLarge)
+                    Text(card.name, Modifier.studyViewport(0.75f) { promptVisible = it }, style = MaterialTheme.typography.titleLarge)
                 }
                 if (faceUp) {
                     val answer = when (deck) {
@@ -121,15 +129,13 @@ internal fun Flashcards(
                         DeckKind.Flags -> card.name
                         DeckKind.Regions -> listOf(card.subregion, card.continent).joinToString(" · ")
                     }
-                    Text(answer, style = MaterialTheme.typography.titleLarge)
-                    val studied = "country.${card.code}.${deck.skill}" in known
+                    Text(answer, Modifier.studyViewport(0.75f) { answerVisible = it && answer.isNotBlank() },
+                        style = MaterialTheme.typography.titleLarge)
                     if (studied) Text("Studied")
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
                         OutlinedButton(onClick = { faceUp = false }, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text("Hide answer")
                         }
-                        if (!studied) Button(onClick = { markStudied(card, deck.skill) },
-                            modifier = Modifier.heightIn(min = 48.dp)) { Text("Mark studied") }
                     }
                 } else {
                     Button(onClick = { faceUp = true }, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {

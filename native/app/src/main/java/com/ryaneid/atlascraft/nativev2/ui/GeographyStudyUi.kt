@@ -21,6 +21,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -147,3 +149,8 @@ internal fun StudyFactBullet(text: String, modifier: Modifier = Modifier) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     }
 }
+
+internal fun Modifier.studyViewport(minimum: Float, shown: (Boolean) -> Unit): Modifier =
+    onGloballyPositioned { position ->
+        shown(position.size.height > 0 && position.boundsInWindow().height >= position.size.height * minimum)
+    }

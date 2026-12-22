@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
@@ -20,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,8 @@ import com.ryaneid.atlascraft.nativev2.domain.CountryStatistics
 import com.ryaneid.atlascraft.nativev2.domain.PracticeMode
 import com.ryaneid.atlascraft.nativev2.domain.normalize
 import com.ryaneid.atlascraft.nativev2.domain.StudyRegion
+import com.ryaneid.atlascraft.nativev2.ui.ForegroundStudyCredit
+import com.ryaneid.atlascraft.nativev2.ui.studyViewport
 import com.ryaneid.atlascraft.nativev2.ui.rooms.StudyRegionControls
 import com.ryaneid.atlascraft.nativev2.ui.rooms.PracticeRoomSpec
 import com.ryaneid.atlascraft.nativev2.ui.rooms.RoomBanner
@@ -107,6 +111,8 @@ internal fun WorldFactLearning(
     var query by rememberSaveable { mutableStateOf("") }
     var selection by rememberSaveable { mutableStateOf("") }
     var scope by rememberSaveable { mutableStateOf("") }
+    var intentionalLookup by rememberSaveable { mutableStateOf(false) }
+    var chooserObscures by remember { mutableStateOf(false) }
     val known = remember(studied) { studied?.toHashSet() }
     val results = remember(countries, data, query, measure, scope) {
         val term = normalize(query)
@@ -116,9 +122,11 @@ internal fun WorldFactLearning(
             .sortedBy { it.name }.toList()
     }
     val selected = countries.firstOrNull { it.code == selection }
+    val list = rememberLazyListState()
+    LaunchedEffect(selection) { list.scrollToItem(0) }
     val formatter = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 } }
     WorldFactSurface {
-        LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(16.dp),
+        LazyColumn(Modifier.fillMaxSize().imePadding(), state = list, contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (selected == null && query.isBlank()) item("banner") {
                 RoomBanner(R.drawable.art_facts_room, "World facts lab", "Study the numbers behind the map")
@@ -128,7 +136,8 @@ internal fun WorldFactLearning(
                     scope = it
                     selection = ""
                     query = ""
-                })
+                    intentionalLookup = false
+                }, reportChooserVisible = { chooserObscures = it })
             }
             item("measures") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -145,25 +154,30 @@ internal fun WorldFactLearning(
                 item("detail") {
                     val value = measure.read(data.countries[selected.code])
                     val key = "country.${selected.code}.${measure.skill}"
+                    var valueVisible by remember(key) { mutableStateOf(false) }
+                    val recorded = known?.contains(key) == true
+                    ForegroundStudyCredit(key, !intentionalLookup && !chooserObscures && !recorded &&
+                        known != null && value != null && valueVisible) { study(setOf(key)) }
                     Card {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(selected.name, style = MaterialTheme.typography.titleLarge)
                             Text(measure.label, style = MaterialTheme.typography.labelLarge)
                             if (value == null) Text("No value in this snapshot.")
                             else {
-                                Text(formatter.format(value), style = MaterialTheme.typography.headlineMedium)
+                                Text(formatter.format(value), Modifier.studyViewport(0.8f) { valueVisible = it },
+                                    style = MaterialTheme.typography.headlineMedium)
                                 Text(measure.unit)
                                 if (measure == CountryMeasure.Density) Text("Population divided by land area.")
                                 Text("World Bank, ${data.year} observations", style = MaterialTheme.typography.bodySmall)
-                                if (known != null && key in known) Text("Studied",
+                                if (recorded) Text("Studied",
                                     Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                                else Button(onClick = { study(setOf(key)) }, enabled = known != null,
+                                else if (intentionalLookup) Button(onClick = { study(setOf(key)) }, enabled = known != null,
                                     modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) { Text("Mark studied") }
                             }
                         }
                     }
                 }
-                item("change-country") { RoomRow("Choose another country") { selection = ""; query = "" } }
+                item("change-country") { RoomRow("Choose another country") { selection = ""; query = ""; intentionalLookup = false } }
                 item("practice") { RoomRow("Practice world facts") { practice(scope) } }
             } else {
                 item("search") {
@@ -172,7 +186,11 @@ internal fun WorldFactLearning(
                 }
                 if (results.isEmpty()) item("empty") { Text("No matching country with this fact.") }
                 items(results, key = Country::code) { country ->
-                    RoomRow(country.name) { selection = country.code; query = "" }
+                    RoomRow(country.name) {
+                        intentionalLookup = query.isNotBlank()
+                        selection = country.code
+                        query = ""
+                    }
                 }
             }
         }

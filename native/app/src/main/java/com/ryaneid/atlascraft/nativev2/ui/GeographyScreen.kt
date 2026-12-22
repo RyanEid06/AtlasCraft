@@ -357,7 +357,7 @@ internal fun GeographyDetails(
     } else emptySet()
     val pendingSkills = visibleSkills - knownSkills
     val manualStudy = visit == GeographyVisit.LOOKUP && pendingSkills.isNotEmpty()
-    ForegroundStudyCredit(feature.id to pendingSkills, visit == GeographyVisit.STUDY && pendingSkills.isNotEmpty()) {
+    ForegroundStudyCredit(feature.id to pendingSkills, visit == GeographyVisit.STUDY && !showMapOptions && pendingSkills.isNotEmpty()) {
         study(pendingSkills)
     }
 

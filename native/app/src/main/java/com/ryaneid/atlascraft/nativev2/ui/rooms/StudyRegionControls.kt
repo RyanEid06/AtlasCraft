@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import com.ryaneid.atlascraft.nativev2.domain.StudyRegion
 @Composable
 internal fun StudyRegionControls(
     countries: List<Country>, scope: String, choose: (String) -> Unit, includeAntarctica: Boolean = false,
+    reportChooserVisible: ((Boolean) -> Unit)? = null,
 ) {
     val selected = StudyRegion.fromKey(scope) ?: StudyRegion.World
     val continents = remember(countries, includeAntarctica) {
@@ -38,6 +40,7 @@ internal fun StudyRegionControls(
             .filter(String::isNotBlank).distinct().sorted()
     }
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    if (reportChooserVisible != null) LaunchedEffect(dialog) { reportChooserVisible(dialog != null) }
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedButton(onClick = { dialog = "continent" }, modifier = Modifier.heightIn(min = 48.dp)) {
             Text("Region: " + selected.continent.ifEmpty { "World" })
